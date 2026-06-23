@@ -1,0 +1,27 @@
+---
+description: Core stack boundaries and workflow for go-bug-tracker
+globs:
+alwaysApply: true
+---
+
+# Core boundaries
+
+- Backend is **Go** (Fiber v2). No Node/Bun server for core APIs.
+- Frontend is **React 19 + Vite + TanStack Router** in `ui/`. **Bun only** (`bun install`,
+  `bun run`, `bunx`). Never npm/pnpm/yarn; never commit a non-bun lockfile.
+- **OpenAPI 3** (`docs/openapi.yaml`) is the single source of truth for the HTTP API.
+- Database is **SQLite** (`modernc.org/sqlite`) with **golang-migrate** migrations in `migrations/`.
+
+# The ingest/digest split (non-negotiable)
+
+- The Sentry-compatible ingest endpoint must stay fast and side-effect-light: authenticate via
+  `sentry_key`, enforce quota, parse the envelope, persist raw items, enqueue a digest job, return.
+- Grouping, denormalization, storage of the `Event`/`Issue`, retention eviction, and alerting all
+  happen in the **digest worker** (`internal/digest`), never in the HTTP handler.
+
+# Workflow
+
+1. Read `docs/roadmap.md` + `docs/tasks.md` before starting.
+2. Implement against `docs/steering/*` contracts and `docs/openapi.yaml`.
+3. Add/update tests with every change.
+4. Update `docs/tasks.md` after each step; update `docs/roadmap.md` when a phase completes.

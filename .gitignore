@@ -1,0 +1,23 @@
+# Build output
+/app.bin
+/tmp/
+/server
+
+# Runtime data (SQLite + WAL, blobs, uploaded artifacts)
+/data/
+
+# Env
+.env
+.env.local
+
+# Embedded frontend build (built in CI/Docker)
+/ui/dist/
+
+# Go
+*.test
+*.out
+coverage.*
+
+# OS / editor
+.DS_Store
+*.swp

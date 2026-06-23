@@ -1,0 +1,106 @@
+# Tasks
+
+Granular checklist tied to `docs/roadmap.md`. Mark `[x]` done, `[~]` in-progress, `[-]` dropped
+(with a one-line note). Update after each finished step. Phases unlock roughly in order, but UI and
+backend tasks within a phase can interleave.
+
+## Phase 0 — Foundations
+- [ ] `internal/config`: typed config struct + env parsing (godotenv in dev) + validation (required `SESSION_SECRET`, `BASE_URL`)
+- [ ] `internal/log`: slog setup (level from env, JSON in prod, text in dev)
+- [ ] `internal/ids`: ULID generator + tests
+- [ ] `internal/storage/sqlite`: open (WAL, busy_timeout), golang-migrate runner, read/write pools
+- [ ] `migrations/0001_init`: users, auth_sessions, api_tokens, projects, project_keys
+- [ ] `cmd/server`: bootstrap (config→db→migrate→services→http+workers), graceful shutdown, `migrate` subcommand
+- [ ] `internal/jobs`: jobs table migration, enqueue/lease/complete/fail, worker pool, backoff, tests (`-race`)
+- [ ] `internal/transport/http`: Fiber app, middleware (request-id, logging, recover, CSRF), `/healthz`, error envelope
+- [ ] embed `ui/dist` via go:embed + SPA fallback (prod) / proxy passthrough (dev)
+- [ ] `internal/auth`: argon2id hash/verify, users repo, sessions, login/logout, bootstrap admin
+- [ ] `internal/projects`: project + project_keys CRUD, DSN rendering from BASE_URL
+- [ ] UI: wire paraglide-js (vite plugin, project.inlang, `messages/{en,vi}.json`, generated `src/translate`, biome-ignore generated dir)
+- [ ] UI: app shell/layout, login page, project list + create, project settings (DSN + SDK snippet)
+- [ ] `docs/openapi.yaml`: auth + projects paths
+- [ ] gates green; README dev instructions verified
+
+## Phase 1 — Error ingestion core
+- [ ] `internal/ingest`: parse `X-Sentry-Auth` / querystring / envelope `dsn` → resolve sentry_key
+- [ ] project lookup `(project_id, sentry_key)`; 403 with expected-DSN body on mismatch
+- [ ] content-encoding decoders (gzip/deflate/br) as streams with dual size caps → 413
+- [ ] streaming envelope parser (header line + length-or-newline payloads); skip unknown item types
+- [ ] persist retained items to blob store (temp); enqueue digest job; `200 {"id":…}`
+- [ ] legacy `/store/` handler (bare event JSON)
+- [ ] CORS/OPTIONS for browser SDKs
+- [ ] `internal/digest`: job consumer, payload normalize/validate
+- [ ] grouping: extract type/value (last exception, synthetic→function, logmessage fallback), compose key, fingerprint `{{ default }}`, sha256, find/create Grouping+Issue
+- [ ] `migrations`: issues, groupings, events, turning_points, comments
+- [ ] persist Event (inline/blob), denormalized columns, counts, first/last seen; first_seen turning point
+- [ ] idempotency on `(project_id, event_id)`
+- [ ] fixtures: capture real envelopes (python/go/js/node) → `internal/ingest/testdata/`
+- [ ] tests: parser (incl. truncated/oversized/compressed), auth, grouping table, end-to-end ingest→digest
+
+## Phase 2 — Issue experience
+- [ ] issue list API: filters, cursor pagination, sort, per-issue volume series
+- [ ] issue detail API: latest/specific event, neighbors, activity (turning points + comments)
+- [ ] state actions API: resolve / resolve-in-next-release / mute(until) / unmute / assign
+- [ ] regression detection in digest (resolved issue + newer release → reopen + alert)
+- [ ] comments API
+- [ ] `event_tags` table + indexing; tag filter + free-text `key:value` query parser
+- [ ] UI: issue list (filters via nuqs, severity, sparkline, empty/loading states)
+- [ ] UI: issue detail (stacktrace in-app/system + highlighted line + context, breadcrumbs, tags, contexts, request/user)
+- [ ] UI: state controls, assignment, comments, activity timeline
+- [ ] basic email-on-new-issue / regression hook (precursor to Phase 10)
+- [ ] tests + openapi + i18n keys
+
+## Phase 3 — Quota, rate limiting & retention
+- [ ] quota counters (per-project + global; 5min/hour/month) + `is_quota_exceeded`
+- [ ] ingest returns 429 + `X-Sentry-Rate-Limits` (+ `Retry-After` fallback)
+- [ ] retention eviction (age + relevance scoring; never_evict for first-seen/regression); sweep job
+- [ ] client_report accounting; ingest stats endpoint
+- [ ] tests: quota math, 429 matrix, eviction keeps caps + preserves markers
+
+## Phase 4 — JS source maps
+- [ ] artifact upload API (per release): source + sourcemap → blob store; `sourcemap_artifacts`
+- [ ] source-map resolver (VLQ mappings) in digest: minified frame → original; source context
+- [ ] grouping uses resolved frames; UI indicator for resolved vs raw
+- [ ] tests with a real minified bundle + map fixture
+
+## Phase 5 — Releases & health
+- [ ] releases + deploys API/UI; event→release association
+- [ ] session/sessions ingestion → session_aggregates; crash-free + adoption calc
+- [ ] per-release regression; release detail + health UI
+- [ ] tests: session rollups, crash-free math
+
+## Phase 6 — Performance & tracing
+- [ ] transaction/span ingestion (item type=transaction); spans table
+- [ ] trace assembly (trace_id/parent_span_id); link to errors via contexts.trace
+- [ ] performance list (slow txns, p50/75/95/99, throughput); trace waterfall UI
+- [ ] tests: percentile calc, trace assembly
+
+## Phase 7 — Profiling
+- [ ] profile ingestion + blob storage; aggregation
+- [ ] flamegraph UI tied to transactions
+- [ ] tests
+
+## Phase 8 — Monitors
+- [ ] cron check_in ingestion; schedule (crontab/interval) eval → missed/late/timeout (scheduled job)
+- [ ] uptime checks + HTTP poller (SSRF-guarded) + results history
+- [ ] monitors UI + alert integration
+- [ ] tests: schedule eval edge cases, SSRF guard
+
+## Phase 9 — Dashboards
+- [ ] time-series aggregation (volume, top issues, trends, crash-free over time)
+- [ ] dashboard UI with widgets; project + global
+- [ ] tests
+
+## Phase 10 — Alerting engine
+- [ ] alert_rules + alert_deliveries; rule evaluation (new_issue/regression/unmute/volume_spike/monitor_fail) with conditions
+- [ ] channels: email, webhook (generic + sentry-compatible payload), slack (app + actions)
+- [ ] delivery via jobs (retry/backoff); digest/batching; delivery log UI
+- [ ] tests: rule matching, batching, delivery retries
+
+## Phase 11 — Hardening & operability
+- [ ] 2FA (TOTP) enroll/verify; API token management UI
+- [ ] data scrubbing rules (server-side) before storage
+- [ ] audit log + UI; security headers/CSP; SSRF allowlist config
+- [ ] backup/restore docs; index/N+1 perf pass
+- [ ] optional: Postgres adapter behind repository interface
+- [ ] security-review skill pass

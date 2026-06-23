@@ -1,0 +1,32 @@
+---
+description: React frontend conventions for go-bug-tracker
+globs: ["ui/**"]
+alwaysApply: false
+---
+
+# Frontend conventions (ui/)
+
+- **Routing**: TanStack Router, file-based in `ui/src/routes/`. Route tree
+  `ui/src/routeTree.gen.ts` is generated — never edit by hand.
+- **URL state**: `nuqs` for filters/search/pagination that belong in the URL (issue list filters,
+  time ranges). **Cross-route state**: Zustand stores in `ui/src/stores/`.
+- **Forms**: TanStack Form for multi-field forms; Zod for validation (messages via `m.*`).
+- **UI primitives**: shadcn/ui (Radix + Tailwind) in `ui/src/components/ui/`. `cn()` for class merge.
+- **Styling**: Tailwind v4 with `@theme` tokens in `ui/src/styles.css`. Follow `docs/ui-style-spec.md`.
+- **Data fetching**: typed client in `ui/src/lib/api.ts` against `docs/openapi.yaml`. Dev proxies
+  `/api` → `http://localhost:8080` (see `vite.config.ts`).
+- **i18n**: paraglide-js. All user-visible strings via `import { m } from '#/translate/messages.js'`.
+  Add keys to `ui/messages/{en,vi}.json`. Never hardcode strings.
+- **Affordances**: add `cursor-pointer` to every clickable element; pair with
+  `disabled:cursor-not-allowed`.
+- **Imports**: use the `#/*` alias (canonical) — `@/*` exists only for `shadcn add`.
+
+# Domain UI surfaces
+
+Issue list (filter by state/level/env/release), issue detail (stacktrace, breadcrumbs, tags,
+events, activity), performance (trace waterfall, slow transactions), releases (health, adoption),
+dashboards, project settings (DSN keys, alert rules), monitors (crons/uptime).
+
+# Gates
+
+`bun run format` · `bunx biome check` · `bun run test` · `bunx tsc --noEmit`

@@ -1,0 +1,13 @@
+commands:
+  - name: client
+    color: blue
+    cmd: bun
+    args: ["--cwd=ui", "run", "dev"]
+    startAfter: "1s"
+    restartTries: -1
+    restartAfter: "2s"
+
+  - name: server
+    color: green
+    cmd: go
+    args: ["run", "github.com/air-verse/air@v1.64.5", "-c", ".air.toml"]

@@ -1,0 +1,13 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+cmd = "go build -o ./tmp/main ./cmd/server"
+bin = "./tmp/main"
+include_ext = ["go", "sql"]
+exclude_dir = ["tmp", "ui", "node_modules", ".git", "data", "docs", ".vscode", ".cursor", ".claude", ".agents"]
+exclude_regex = ["_test\\.go$"]
+poll = false
+rerun_delay = 500
+send_interrupt = true
+clean_on_exit = true

@@ -1,0 +1,396 @@
+openapi: 3.1.0
+info:
+  title: go-bug-tracker API
+  version: 0.1.0
+  description: >
+    Two surfaces: (1) the Sentry-compatible **ingest** API under `/api/{project_id}/...`
+    whose shapes are dictated by Sentry SDKs, and (2) our **App API** under `/api/_/...`
+    used by the SPA and API tokens. This contract is the source of truth and grows with
+    `docs/roadmap.md`; paths below cover ingest + Phases 0–2.
+servers:
+  - url: "{baseUrl}"
+    variables:
+      baseUrl:
+        default: http://localhost:8080
+
+tags:
+  - name: ingest
+  - name: auth
+  - name: projects
+  - name: issues
+  - name: events
+
+paths:
+  # ---------------- Ingest (Sentry-compatible) ----------------
+  /api/{project_id}/envelope/:
+    post:
+      tags: [ingest]
+      summary: Ingest a Sentry envelope (modern, primary)
+      description: >
+        Newline-delimited envelope. Auth via `X-Sentry-Auth` header, `?sentry_key=`
+        querystring, or envelope `dsn`. Supports gzip/deflate/br with dual size caps.
+        Returns immediately; grouping/storage happen asynchronously.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - in: header
+          name: X-Sentry-Auth
+          schema: { type: string }
+          example: "Sentry sentry_version=7, sentry_key=PUBLIC_KEY, sentry_client=sentry.python/2.0"
+        - in: query
+          name: sentry_key
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/x-sentry-envelope:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { id: { type: string, description: event_id } }
+        "400": { description: Malformed envelope }
+        "403": { description: Invalid sentry_key / project mismatch }
+        "413": { description: Payload too large (compressed or decompressed cap) }
+        "429":
+          description: Rate limited
+          headers:
+            X-Sentry-Rate-Limits: { schema: { type: string } }
+            Retry-After: { schema: { type: integer } }
+
+  /api/{project_id}/store/:
+    post:
+      tags: [ingest]
+      summary: Ingest a single event (legacy store endpoint)
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema: { type: object, properties: { id: { type: string } } }
+        "403": { description: Invalid sentry_key }
+        "429": { description: Rate limited }
+
+  # ---------------- App API: auth ----------------
+  /api/_/auth/login:
+    post:
+      tags: [auth]
+      summary: Log in (sets session cookie)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserEnvelope"
+        "401": { $ref: "#/components/responses/Error" }
+
+  /api/_/auth/logout:
+    post:
+      tags: [auth]
+      summary: Log out
+      security: [{ sessionCookie: [] }]
+      responses:
+        "204": { description: Logged out }
+
+  /api/_/auth/me:
+    get:
+      tags: [auth]
+      summary: Current user
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  # ---------------- App API: projects ----------------
+  /api/_/projects:
+    get:
+      tags: [projects]
+      summary: List projects
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Project" }
+    post:
+      tags: [projects]
+      summary: Create a project
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                platform: { type: string }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Project" } }
+
+  /api/_/projects/{id}:
+    get:
+      tags: [projects]
+      summary: Get a project (incl. DSN keys)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Project" } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  # ---------------- App API: issues ----------------
+  /api/_/projects/{id}/issues:
+    get:
+      tags: [issues]
+      summary: List issues (filter + cursor pagination)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { in: query, name: status, schema: { type: string, enum: [unresolved, resolved, ignored] } }
+        - { in: query, name: level, schema: { type: string } }
+        - { in: query, name: environment, schema: { type: string } }
+        - { in: query, name: release, schema: { type: string } }
+        - { in: query, name: query, schema: { type: string }, description: "free-text + key:value tags" }
+        - { in: query, name: sort, schema: { type: string, enum: [last_seen, first_seen, events, users] } }
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer, default: 50, maximum: 100 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Issue" } }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+
+  /api/_/issues/{id}:
+    get:
+      tags: [issues]
+      summary: Get issue detail
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Issue" } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/issues/{id}/resolve:
+    post:
+      tags: [issues]
+      summary: Resolve an issue
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                in_next_release: { type: boolean, default: false }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Issue" } }
+
+  /api/_/issues/{id}/mute:
+    post:
+      tags: [issues]
+      summary: Mute (ignore) an issue
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                until: { type: string, format: date-time, nullable: true }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Issue" } }
+
+  # ---------------- App API: events ----------------
+  /api/_/issues/{id}/events/latest:
+    get:
+      tags: [events]
+      summary: Latest event for an issue (full payload)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Event" } }
+
+components:
+  parameters:
+    ProjectId:
+      in: path
+      name: project_id
+      required: true
+      schema: { type: string }
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: Error envelope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+    bearerToken:
+      type: http
+      scheme: bearer
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+    PageMeta:
+      type: object
+      properties:
+        page:
+          type: object
+          properties:
+            next: { type: string, nullable: true }
+            prev: { type: string, nullable: true }
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        display_name: { type: string }
+        role: { type: string, enum: [admin, member] }
+    UserEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/User" }
+    ProjectKey:
+      type: object
+      properties:
+        id: { type: string }
+        sentry_key: { type: string }
+        label: { type: string }
+        dsn: { type: string, description: "rendered from BASE_URL + project_id + sentry_key" }
+        is_active: { type: boolean }
+    Project:
+      type: object
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        name: { type: string }
+        platform: { type: string }
+        issue_count: { type: integer }
+        retention_max_events: { type: integer }
+        keys:
+          type: array
+          items: { $ref: "#/components/schemas/ProjectKey" }
+        created_at: { type: string, format: date-time }
+    Issue:
+      type: object
+      properties:
+        id: { type: string }
+        short_id: { type: integer }
+        title: { type: string, description: "calculated_type: calculated_value" }
+        culprit: { type: string }
+        level: { type: string, enum: [fatal, error, warning, info, debug] }
+        status: { type: string, enum: [unresolved, resolved, ignored] }
+        is_muted: { type: boolean }
+        assignee_id: { type: string, nullable: true }
+        times_seen: { type: integer }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        first_release: { type: string, nullable: true }
+        last_release: { type: string, nullable: true }
+    Event:
+      type: object
+      description: "Denormalized fields plus the raw Sentry event payload under `data`."
+      properties:
+        id: { type: string }
+        event_id: { type: string }
+        issue_id: { type: string }
+        timestamp: { type: string, format: date-time }
+        level: { type: string }
+        platform: { type: string }
+        environment: { type: string, nullable: true }
+        release: { type: string, nullable: true }
+        data: { type: object, additionalProperties: true, description: "raw Sentry v7 event JSON" }

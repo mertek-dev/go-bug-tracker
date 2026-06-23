@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go build ./...)",
+      "Bash(go vet ./...)",
+      "Bash(go test ./...)",
+      "Bash(go test ./...:*)",
+      "Bash(go run ./cmd/server:*)",
+      "Bash(go mod tidy)",
+      "Bash(go mod download)",
+      "Bash(gofmt:*)",
+      "Bash(bun --cwd=ui run *)",
+      "Bash(bun --cwd ui run *)",
+      "Bash(bunx biome:*)",
+      "Bash(bunx tsc --noEmit)",
+      "Bash(bunx @redocly/cli lint docs/openapi.yaml)",
+      "Bash(make dev)",
+      "Bash(make build)",
+      "Bash(make test)",
+      "WebFetch(domain:develop.sentry.dev)",
+      "WebFetch(domain:docs.sentry.io)"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+---
+description: Go backend conventions for go-bug-tracker
+globs: ["**/*.go", "migrations/**", "cmd/**", "internal/**"]
+alwaysApply: false
+---
+
+# Go conventions
+
+- **Layering**: `cmd/server` (bootstrap) → `internal/transport/http` (Fiber, the only Fiber importer)
+  → domain packages (`internal/ingest`, `internal/digest`, `internal/issues`, `internal/events`,
+  `internal/projects`, `internal/auth`, `internal/alerts`, ...) → `internal/storage/{sqlite,blob}`.
+- Domain packages expose a service struct + a repository interface. They take `context.Context` on
+  every I/O method. They never import Fiber or `internal/transport`.
+- Errors: wrap with `fmt.Errorf("...: %w", err)`. Sentinel errors via `errors.Is`. Map to HTTP
+  envelopes only in the transport layer (`internal/transport/http/error.go`).
+- IDs: ULID (`github.com/oklog/ulid/v2`) for internal primary keys; preserve the SDK's `event_id`
+  (UUID) as a separate column.
+- Config comes from env via `internal/config` (godotenv in dev). No `os.Getenv` scattered in domains.
+- Logging: stdlib `slog` configured in `internal/log`. Structured fields, no `fmt.Println`.
+- SQL: hand-written queries in `internal/<domain>/repo_sqlite.go` (or a `store` package). No ORM.
+  Keep SQL portable enough that a Postgres adapter is feasible later; isolate SQLite-isms.
+
+# Ingestion specifics
+
+- Envelope parsing is **streaming** with dual size caps (compressed + decompressed). See
+  `docs/steering/ingestion-protocol.md`. Support `gzip`, `deflate`, `br` content-encodings.
+- Grouping = `type + value + transaction` → SHA-256 hash → `Grouping` row → `Issue`, with
+  fingerprint `{{ default }}` substitution. See `docs/steering/grouping.md`.
+
+# Testing
+
+- Table-driven tests, `t.Run` subtests, `*_test.go` beside the code. `-race` for concurrency.
+- Gates: `go build ./...`, `go vet ./...`, `go test ./...`.

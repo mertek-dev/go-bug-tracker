@@ -13,8 +13,10 @@ Legend: ☐ not started · ◐ in progress · ☑ done
 - `internal/config`, `internal/log`, `internal/ids`.
 - `internal/storage/sqlite` (open, WAL, golang-migrate runner) + `cmd/server migrate`.
 - `internal/jobs` durable SQLite queue + bounded worker pool (retry/backoff).
-- `internal/transport/http` Fiber app, middleware (request-id, logging, recover), `/healthz`,
-  embedded `ui/dist` + SPA fallback **behind a `prod` build tag** (dev builds compile without dist).
+- `internal/transport/http` Fiber app, middleware (request-id, logging, recover), `/healthz`.
+- **Frontend serving (not embedded)**: serve built `ui/dist` as files from `DIST_DIR` (Fiber
+  filesystem middleware, SPA fallback); `cmd/run` entrypoint injects runtime env (`env.js`) at
+  container boot. Frontend changes never recompile the backend.
 - `internal/auth`: users, argon2id, sessions, login/logout, CSRF, **first-run setup wizard**
   (`/setup` when no users) + optional `BOOTSTRAP_ADMIN_*` env pre-seed.
 - `internal/projects`: project CRUD, **numeric `project_number` sequence**, `project_keys`

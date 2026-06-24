@@ -39,8 +39,9 @@ tracker. Go (Fiber) backend, React (TanStack Router) frontend in `ui/`. This fil
   is the numeric `project_number`, not the internal ULID.)
 - Allocate `short_id` or bump denormalized counters with read-then-write — use atomic
   `UPDATE … RETURNING` / `SET x = x + ?` (SQLite is single-writer; digest workers race otherwise).
-- `//go:embed ui/dist` without a `prod` build tag + dev stub — dev builds (`go build ./...`, air)
-  must compile when `ui/dist` is absent.
+- `go:embed` the SPA into the binary. The built `ui/dist` is served as **plain files** from
+  `DIST_DIR` (Fiber filesystem middleware); the `cmd/run` entrypoint injects runtime env (`env.js`,
+  `window.__ENV__`) at container boot. A frontend change must never recompile the Go binary.
 - Decompress request bodies without enforcing BOTH compressed and decompressed size limits
   (decompression-bomb guard — see `docs/steering/ingestion-protocol.md`).
 - Add Session Replay, native (dSYM/PDB) symbolication, or multi-tenant orgs/teams without an

@@ -12,14 +12,15 @@ backend tasks within a phase can interleave.
 - [x] `migrations/0001_init`: users, auth_sessions, api_tokens, projects (incl. `project_number` UNIQUE + `next_short_id`), project_keys
 - [x] `cmd/server`: bootstrap (config→db→migrate→pool→http), graceful shutdown, `migrate` subcommand
 - [x] `internal/jobs`: jobs table migration (0002), enqueue/dequeue(lease)/complete/fail, worker pool, exp backoff, tests (`-race`)
-- [~] `internal/transport/http`: Fiber `Server` (only Fiber importer), middleware (request-id, logging, recover), `/healthz` (DB ping), error envelope — CSRF + session middleware pending (with auth)
-- [ ] embed `ui/dist` via go:embed **behind a `prod` build tag** + a dev-tag stub (so `go build ./...`/air compile without dist); SPA fallback in prod, Vite proxy in dev
-- [ ] `internal/auth`: argon2id hash/verify, users repo, sessions, login/logout, CSRF
-- [ ] `internal/auth`: first-run setup (`GET /setup/status`, `POST /setup` when no users) + optional `BOOTSTRAP_ADMIN_*` env pre-seed
-- [ ] `internal/projects`: project + project_keys CRUD, `project_number` allocation, DSN rendering (BASE_URL + project_number + key)
+- [x] `internal/transport/http`: Fiber `Server` (only Fiber importer), middleware (request-id, logging, recover, **CSRF**, **session auth**), `/healthz` (DB ping), error envelope
+- [x] frontend serving (NOT embedded): `DIST_DIR` static serving via Fiber filesystem middleware + SPA fallback; `cmd/run` entrypoint injects `env.js` (`window.__ENV__`) at boot; `.dockerignore` + 3-stage Dockerfile (`COPY --exclude=ui/`); `ui/src/env.ts` + `index.html` wiring
+- [x] `internal/auth`: argon2id hash/verify, users repo, sessions, login/logout, CSRF
+- [x] `internal/auth`: first-run setup (`GET /setup/status`, `POST /setup` when no users) + optional `BOOTSTRAP_ADMIN_*` env pre-seed
+- [x] `internal/projects`: project + project_keys CRUD, `project_number` allocation, DSN rendering (BASE_URL + project_number + key)
+- [x] `internal/transport/http`: App API routes (setup, auth login/logout/me, project list/create/get) — verified live end-to-end
 - [ ] UI: wire paraglide-js (vite plugin, project.inlang, `messages/{en,vi}.json`, generated `src/translate`, biome-ignore generated dir)
 - [ ] UI: app shell/layout, **setup wizard**, login page, project list + create, project settings (DSN + SDK snippet)
-- [ ] `docs/openapi.yaml`: setup + auth + projects paths
+- [x] `docs/openapi.yaml`: setup + auth + projects paths
 - [ ] gates green; README dev instructions verified
 
 ## Phase 1 — Error ingestion core

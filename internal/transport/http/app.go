@@ -57,6 +57,7 @@ func New(p Params) *Server {
 
 	s.registerSystemRoutes(app)
 	s.registerAPIRoutes(app)
+	s.registerStaticRoutes(app, p.Config.DistDir) // must be last (catch-all SPA fallback)
 
 	s.app = app
 	return s

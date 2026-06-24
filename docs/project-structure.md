@@ -2,7 +2,9 @@
 
 ```
 .
-├── cmd/server/                 # bootstrap: config→db→migrate→services→http+workers; `migrate` subcommand
+├── cmd/
+│   ├── server/                 # bootstrap: config→db→migrate→services→http+workers; `migrate` subcommand
+│   └── run/                    # container entrypoint: inject runtime env (env.js) into dist, then exec server
 ├── internal/                   # backend (no imports outside the repo's domain rules)
 │   ├── config/                 # env parsing + validation
 │   ├── log/                    # slog setup
@@ -37,6 +39,7 @@
 │   │   ├── routes/             #   file-based routes (issues, performance, releases, monitors, dashboards, settings, login)
 │   │   ├── components/         #   reusable components
 │   │   │   └── ui/             #   shadcn/ui primitives
+│   │   ├── env.ts             #   runtime config reader (window.__ENV__ + import.meta.env fallback)
 │   │   ├── lib/                #   api client (typed to docs/openapi.yaml), helpers
 │   │   ├── stores/             #   Zustand (auth, ui, selection)
 │   │   ├── translate/          #   paraglide generated bundle (do not edit)
@@ -44,7 +47,7 @@
 │   ├── messages/               #   i18n source: en.json (canonical), vi.json
 │   ├── public/                 #   static assets
 │   ├── package.json · vite.config.ts · tsconfig.json · biome.json · bun.lock
-│   └── dist/                   #   build output (gitignored; embedded into the binary)
+│   └── dist/                   #   build output (gitignored; served as files via DIST_DIR, NOT embedded)
 ├── docs/
 │   ├── steering/               #   product-vision, architecture, domain-model, ingestion-protocol,
 │   │                           #   grouping, api-conventions, security-model, testing-strategy

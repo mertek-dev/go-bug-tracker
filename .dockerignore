@@ -1,0 +1,14 @@
+.git
+.github
+/data
+/tmp
+/dist
+*.bin
+/server
+/run
+ui/node_modules
+ui/dist
+ui/.tanstack
+.env
+.env.local
+docs

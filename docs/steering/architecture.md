@@ -92,10 +92,23 @@ scope for now.
 
 ## Frontend integration
 
-`ui/` is a React SPA. In dev, Vite proxies `/api` → `:8080`. In production, `ui/dist` is embedded
-into the Go binary via `go:embed` and served by the same Fiber app (SPA fallback to `index.html`).
+`ui/` is a React SPA. In dev, Vite serves it (its own port) and proxies `/api` → `:8080`.
 
-> **Dev-build trap**: `go:embed ui/dist` fails to compile when `dist/` is absent (the dev case),
-> which would break `make dev`/air. Guard it: put the embed behind a `prod` build tag with a
-> dev-tag stub that serves nothing (the SPA comes from Vite in dev), and have CI/Docker build the UI
-> before the tagged Go build. `internal/transport/http` must compile with **and** without the tag.
+**Production serving — NOT embedded.** The built SPA is served as **plain files** from `DIST_DIR`
+by Fiber's filesystem middleware (SPA fallback to `index.html`); it is deliberately **not**
+`go:embed`-ed. Rationale: embedding makes any frontend change recompile the Go binary, and bakes
+config in at build time. Instead:
+
+- The Dockerfile builds the SPA in its own stage and `COPY`s `dist/` into the runtime image as a
+  **separate layer**; the Go build stage uses `COPY --exclude=ui/` so frontend edits never bust the
+  Go build cache.
+- **Runtime config injection at container boot**: the `cmd/run` entrypoint collects `VITE_*` env
+  vars, writes `{DIST_DIR}/env.js` (`window.__ENV__ = {...}`), rewrites the `<script src="/env.js">`
+  tag in `index.html` with a content hash (cache-bust) + SRI integrity, then `exec`s `./server`.
+  The SPA reads `window.__ENV__` (with `import.meta.env` fallback) via `ui/src/env.ts`. This lets one
+  image be reconfigured per deployment without a rebuild.
+- `internal/transport/http` serves `DIST_DIR` if present; if absent (dev), it logs and skips, since
+  Vite serves the SPA. `/api/*` and `/healthz` are excluded from the SPA fallback so they keep
+  returning JSON.
+
+Reference implementation for this pattern: the sibling `simple-pay` project.

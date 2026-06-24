@@ -19,6 +19,7 @@ type Config struct {
 	DatabaseURL   string
 	SessionSecret string
 	LogLevel      string
+	DistDir       string // built SPA directory served in production (empty/missing in dev)
 
 	// Ingestion limits (decompression-bomb guard enforces both envelope caps).
 	MaxEnvelopeCompressedBytes int64
@@ -66,6 +67,7 @@ func Load() (*Config, error) {
 		DataDir:       getStr("DATA_DIR", "./data"),
 		SessionSecret: os.Getenv("SESSION_SECRET"),
 		LogLevel:      getStr("LOG_LEVEL", "info"),
+		DistDir:       getStr("DIST_DIR", "./dist"),
 
 		MaxEnvelopeCompressedBytes: getInt64("MAX_ENVELOPE_COMPRESSED_BYTES", 20<<20),
 		MaxEnvelopeBytes:           getInt64("MAX_ENVELOPE_BYTES", 100<<20),

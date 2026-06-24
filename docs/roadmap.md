@@ -85,7 +85,7 @@ UI `source-mapped` badge + per-frame indicator + source context in the stacktrac
 **Exit:** a `@sentry/react` production error shows original source frames, not minified. ✓
 (verified: `app.min.js:1:11 in n` → `src/checkout.ts:6 in total` with source context)
 
-## Phase 5 — Settings & account management ☐
+## Phase 5 — Settings & account management ◐
 **Goal:** a real Settings area — manage your profile, add/manage users, and manage teams. Scope
 decision (locked): **single organization, global roles (`admin` | `member`), no per-team access
 isolation.** (Lifts the "no invites / no member management" gap; multi-org + per-team RBAC stay out.)

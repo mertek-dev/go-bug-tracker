@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bug, FolderKanban, LogOut } from "lucide-react";
+import { Bug, FolderKanban, LogOut, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "#/components/ui/button";
 import { useAuth } from "#/stores/auth";
@@ -24,13 +24,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 					</div>
 					<span className="font-semibold">{m.app_name()}</span>
 				</div>
-				<nav className="flex-1 p-2">
+				<nav className="flex-1 space-y-1 p-2">
 					<Link
 						to="/projects"
 						className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-muted text-sm hover:bg-elevated hover:text-fg [&.active]:bg-elevated [&.active]:text-fg"
 					>
 						<FolderKanban className="size-4" />
 						{m.nav_projects()}
+					</Link>
+					<Link
+						to="/settings"
+						className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-muted text-sm hover:bg-elevated hover:text-fg [&.active]:bg-elevated [&.active]:text-fg"
+					>
+						<Settings className="size-4" />
+						{m.nav_settings()}
 					</Link>
 				</nav>
 				<div className="border-border border-t p-3">

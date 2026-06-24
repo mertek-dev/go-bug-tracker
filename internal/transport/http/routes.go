@@ -29,6 +29,25 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 
 	api.Get("/users", s.requireAuth, s.handleListUsers)
 
+	acct := api.Group("/account", s.requireAuth)
+	acct.Patch("/profile", s.handleUpdateProfile)
+	acct.Post("/password", s.handleChangePassword)
+	acct.Get("/sessions", s.handleListSessions)
+	acct.Delete("/sessions/:id", s.handleRevokeSession)
+
+	// Member + invite management is admin-only.
+	mem := api.Group("/members", s.requireAuth, s.requireAdmin)
+	mem.Get("/", s.handleListMembers)
+	mem.Post("/invite", s.handleInviteMember)
+	mem.Get("/invites", s.handleListInvitations)
+	mem.Delete("/invites/:id", s.handleRevokeInvitation)
+	mem.Patch("/:id", s.handleUpdateMember)
+	mem.Delete("/:id", s.handleRemoveMember)
+
+	// Public invite acceptance (no session yet).
+	api.Get("/invites/:token", s.handleGetInvite)
+	api.Post("/invites/:token/accept", s.handleAcceptInvite)
+
 	team := api.Group("/teams", s.requireAuth)
 	team.Get("/", s.handleListTeams)
 	team.Post("/", s.handleCreateTeam)

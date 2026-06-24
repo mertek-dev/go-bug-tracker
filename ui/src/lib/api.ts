@@ -129,6 +129,33 @@ export interface Comment {
 	created_at: string;
 }
 
+export interface Member {
+	id: string;
+	email: string;
+	display_name: string;
+	role: "admin" | "member";
+	is_active: boolean;
+	created_at: string;
+}
+
+export interface Invitation {
+	id: string;
+	email: string;
+	role: "admin" | "member";
+	token: string;
+	created_at: string;
+	expires_at: string;
+}
+
+export interface Session {
+	id: string;
+	created_at: string;
+	expires_at: string;
+	user_agent?: string;
+	ip?: string;
+	current: boolean;
+}
+
 export interface Artifact {
 	id: string;
 	release: string;
@@ -155,7 +182,7 @@ function getCookie(name: string): string | undefined {
 	return match ? decodeURIComponent(match[1]) : undefined;
 }
 
-type Method = "GET" | "POST" | "PUT" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 async function call(
 	method: Method,
@@ -228,6 +255,30 @@ export const api = {
 		request<User>("POST", "/auth/login", b),
 	logout: () => request<void>("POST", "/auth/logout"),
 	me: () => request<User>("GET", "/auth/me"),
+
+	updateProfile: (b: { display_name: string; email: string }) =>
+		request<User>("PATCH", "/account/profile", b),
+	changePassword: (b: { current_password: string; new_password: string }) =>
+		request<void>("POST", "/account/password", b),
+	listSessions: () => request<Session[]>("GET", "/account/sessions"),
+	revokeSession: (id: string) =>
+		request<void>("DELETE", `/account/sessions/${id}`),
+
+	listMembers: () => request<Member[]>("GET", "/members/"),
+	inviteMember: (b: { email: string; role: string }) =>
+		request<Invitation>("POST", "/members/invite", b),
+	listInvitations: () => request<Invitation[]>("GET", "/members/invites"),
+	revokeInvitation: (id: string) =>
+		request<void>("DELETE", `/members/invites/${id}`),
+	updateMember: (id: string, b: { role?: string; is_active?: boolean }) =>
+		request<Member>("PATCH", `/members/${id}`, b),
+	removeMember: (id: string) => request<void>("DELETE", `/members/${id}`),
+	getInvite: (token: string) =>
+		request<{ email: string; role: string }>("GET", `/invites/${token}`),
+	acceptInvite: (
+		token: string,
+		b: { display_name: string; password: string },
+	) => request<User>("POST", `/invites/${token}/accept`, b),
 
 	listTeams: () => request<Team[]>("GET", "/teams/"),
 	createTeam: (b: { name: string; slug?: string }) =>

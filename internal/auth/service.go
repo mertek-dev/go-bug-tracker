@@ -16,10 +16,19 @@ var (
 	ErrUserInactive       = errors.New("user is inactive")
 	ErrWeakPassword       = errors.New("password must be at least 8 characters")
 	ErrInvalidEmail       = errors.New("invalid email address")
+	ErrEmailTaken         = errors.New("that email address is already in use")
+	ErrInvitationNotFound = errors.New("invitation not found or already used")
+	ErrInvitationExpired  = errors.New("invitation has expired")
+	ErrInvalidRole        = errors.New("role must be admin or member")
+	ErrLastAdmin          = errors.New("cannot remove or demote the last active admin")
+	ErrSelfTarget         = errors.New("you cannot perform this action on your own account")
 )
 
 // DefaultSessionTTL is how long a login session lasts.
 const DefaultSessionTTL = 30 * 24 * time.Hour
+
+// InvitationTTL is how long an invite link stays valid.
+const InvitationTTL = 7 * 24 * time.Hour
 
 // Service implements authentication: setup, login/logout, and session validation.
 type Service struct {
@@ -103,6 +112,214 @@ func (s *Service) ListUsers(ctx context.Context) ([]User, error) {
 // GetUser returns one account by id, or ErrUserNotFound.
 func (s *Service) GetUser(ctx context.Context, id string) (*User, error) {
 	return s.repo.GetUserByID(ctx, id)
+}
+
+// UpdateProfile changes a user's display name and email.
+func (s *Service) UpdateProfile(ctx context.Context, id, displayName, email string) (*User, error) {
+	email = strings.TrimSpace(strings.ToLower(email))
+	if !strings.Contains(email, "@") {
+		return nil, ErrInvalidEmail
+	}
+	displayName = strings.TrimSpace(displayName)
+	if displayName == "" {
+		displayName = email
+	}
+	if err := s.repo.UpdateProfile(ctx, id, displayName, email); err != nil {
+		if isUniqueViolation(err) {
+			return nil, ErrEmailTaken
+		}
+		return nil, err
+	}
+	return s.repo.GetUserByID(ctx, id)
+}
+
+// ChangePassword verifies the current password before setting a new one.
+func (s *Service) ChangePassword(ctx context.Context, id, current, next string) error {
+	u, err := s.repo.GetUserByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := VerifyPassword(current, u.PasswordHash); err != nil {
+		return ErrInvalidCredentials
+	}
+	if len(next) < 8 {
+		return ErrWeakPassword
+	}
+	hash, err := HashPassword(next)
+	if err != nil {
+		return err
+	}
+	return s.repo.UpdatePassword(ctx, id, hash)
+}
+
+// ListSessions returns a user's active sessions, newest first.
+func (s *Service) ListSessions(ctx context.Context, userID string) ([]Session, error) {
+	return s.repo.ListSessions(ctx, userID)
+}
+
+// RevokeSession deletes one of the user's own sessions (ownership enforced).
+func (s *Service) RevokeSession(ctx context.Context, userID, sessionID string) error {
+	sess, err := s.repo.GetSession(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	if sess.UserID != userID {
+		return ErrSessionNotFound
+	}
+	return s.repo.DeleteSession(ctx, sessionID)
+}
+
+func isUniqueViolation(err error) bool {
+	return err != nil && strings.Contains(strings.ToLower(err.Error()), "unique")
+}
+
+func validRole(role string) bool { return role == RoleAdmin || role == RoleMember }
+
+// Invite creates a pending invitation for an email + role. Re-inviting an email
+// replaces any prior pending invite. Fails if an account already uses the email.
+func (s *Service) Invite(ctx context.Context, email, role, invitedBy string) (*Invitation, error) {
+	email = strings.TrimSpace(strings.ToLower(email))
+	if !strings.Contains(email, "@") {
+		return nil, ErrInvalidEmail
+	}
+	if role == "" {
+		role = RoleMember
+	}
+	if !validRole(role) {
+		return nil, ErrInvalidRole
+	}
+	if _, err := s.repo.GetUserByEmail(ctx, email); err == nil {
+		return nil, ErrEmailTaken
+	} else if !errors.Is(err, ErrUserNotFound) {
+		return nil, err
+	}
+	if err := s.repo.DeletePendingInvitationsForEmail(ctx, email); err != nil {
+		return nil, err
+	}
+	now := s.now()
+	inv := Invitation{
+		ID:        ids.New(),
+		Email:     email,
+		Role:      role,
+		Token:     newToken(),
+		InvitedBy: invitedBy,
+		CreatedAt: now,
+		ExpiresAt: now.Add(InvitationTTL),
+	}
+	if err := s.repo.CreateInvitation(ctx, inv); err != nil {
+		return nil, err
+	}
+	return &inv, nil
+}
+
+// ListInvitations returns pending invitations.
+func (s *Service) ListInvitations(ctx context.Context) ([]Invitation, error) {
+	return s.repo.ListPendingInvitations(ctx)
+}
+
+// RevokeInvitation deletes a pending invitation.
+func (s *Service) RevokeInvitation(ctx context.Context, id string) error {
+	return s.repo.DeleteInvitation(ctx, id)
+}
+
+// GetInvitation validates an invite token (exists + not expired) for the accept page.
+func (s *Service) GetInvitation(ctx context.Context, token string) (*Invitation, error) {
+	inv, err := s.repo.GetInvitationByToken(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	if s.now().After(inv.ExpiresAt) {
+		return nil, ErrInvitationExpired
+	}
+	return inv, nil
+}
+
+// AcceptInvitation consumes an invite: it creates the user (active, with the
+// invited role), marks the invite accepted, and starts a session so the invitee
+// is signed in.
+func (s *Service) AcceptInvitation(ctx context.Context, token, displayName, password, userAgent, ip string) (*Session, *User, error) {
+	inv, err := s.GetInvitation(ctx, token)
+	if err != nil {
+		return nil, nil, err
+	}
+	u, err := s.createUser(ctx, inv.Email, password, displayName, inv.Role)
+	if err != nil {
+		return nil, nil, err
+	}
+	_ = s.repo.MarkInvitationAccepted(ctx, inv.ID, s.now())
+	sess, err := s.startSession(ctx, u, userAgent, ip)
+	if err != nil {
+		return nil, nil, err
+	}
+	return sess, u, nil
+}
+
+// ListMembers returns all accounts (active + inactive) for the admin member list.
+func (s *Service) ListMembers(ctx context.Context) ([]User, error) {
+	return s.repo.ListUsers(ctx)
+}
+
+// SetRole changes a user's global role, guarding against demoting the last admin.
+func (s *Service) SetRole(ctx context.Context, actorID, id, role string) error {
+	if !validRole(role) {
+		return ErrInvalidRole
+	}
+	u, err := s.repo.GetUserByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if u.Role == RoleAdmin && role != RoleAdmin {
+		if err := s.guardLastAdmin(ctx); err != nil {
+			return err
+		}
+	}
+	return s.repo.UpdateRole(ctx, id, role)
+}
+
+// SetActive activates/deactivates a user. Cannot deactivate yourself or the last admin.
+func (s *Service) SetActive(ctx context.Context, actorID, id string, active bool) error {
+	if !active && id == actorID {
+		return ErrSelfTarget
+	}
+	u, err := s.repo.GetUserByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !active && u.Role == RoleAdmin {
+		if err := s.guardLastAdmin(ctx); err != nil {
+			return err
+		}
+	}
+	return s.repo.SetActive(ctx, id, active)
+}
+
+// RemoveMember deletes a user. Cannot remove yourself or the last active admin.
+func (s *Service) RemoveMember(ctx context.Context, actorID, id string) error {
+	if id == actorID {
+		return ErrSelfTarget
+	}
+	u, err := s.repo.GetUserByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if u.Role == RoleAdmin && u.IsActive {
+		if err := s.guardLastAdmin(ctx); err != nil {
+			return err
+		}
+	}
+	return s.repo.DeleteUser(ctx, id)
+}
+
+// guardLastAdmin returns ErrLastAdmin when only one active admin remains.
+func (s *Service) guardLastAdmin(ctx context.Context) error {
+	n, err := s.repo.CountActiveAdmins(ctx)
+	if err != nil {
+		return err
+	}
+	if n <= 1 {
+		return ErrLastAdmin
+	}
+	return nil
 }
 
 // Login verifies credentials and starts a session. It returns ErrInvalidCredentials

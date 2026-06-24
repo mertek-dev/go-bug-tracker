@@ -129,6 +129,222 @@ paths:
               schema: { $ref: "#/components/schemas/UserEnvelope" }
         "401": { $ref: "#/components/responses/Error" }
 
+  /api/_/account/profile:
+    patch:
+      tags: [account]
+      summary: Update the current user's profile
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name: { type: string }
+                email: { type: string, format: email }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserEnvelope" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/account/password:
+    post:
+      tags: [account]
+      summary: Change the current user's password
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 8 }
+      responses:
+        "204": { description: Password changed }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/account/sessions:
+    get:
+      tags: [account]
+      summary: List the current user's active sessions
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Session" } }
+
+  /api/_/account/sessions/{id}:
+    delete:
+      tags: [account]
+      summary: Revoke one of the current user's sessions
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Revoked }
+        "404": { $ref: "#/components/responses/Error" }
+
+  # ---------------- App API: members + invitations (admin) ----------------
+  /api/_/members:
+    get:
+      tags: [members]
+      summary: List members (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Member" } }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/_/members/invite:
+    post:
+      tags: [members]
+      summary: Invite a user by email + role (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string, enum: [admin, member], default: member }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Invitation" } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/members/invites:
+    get:
+      tags: [members]
+      summary: List pending invitations (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Invitation" } }
+
+  /api/_/members/invites/{id}:
+    delete:
+      tags: [members]
+      summary: Revoke a pending invitation (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Revoked }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/members/{id}:
+    patch:
+      tags: [members]
+      summary: Update a member's role and/or active status (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { type: string, enum: [admin, member] }
+                is_active: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Member" } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [members]
+      summary: Remove a member (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Removed }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/_/invites/{token}:
+    get:
+      tags: [members]
+      summary: Validate an invite token (public)
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      email: { type: string }
+                      role: { type: string, enum: [admin, member] }
+        "404": { $ref: "#/components/responses/Error" }
+        "410": { $ref: "#/components/responses/Error" }
+
+  /api/_/invites/{token}/accept:
+    post:
+      tags: [members]
+      summary: Accept an invitation — creates the account and signs in (public)
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_name, password]
+              properties:
+                display_name: { type: string }
+                password: { type: string, minLength: 8 }
+      responses:
+        "201":
+          description: Created + signed in (session cookie set)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserEnvelope" }
+        "404": { $ref: "#/components/responses/Error" }
+        "410": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /api/_/setup/status:
     get:
       tags: [auth]
@@ -652,6 +868,33 @@ components:
       type: object
       properties:
         data: { $ref: "#/components/schemas/User" }
+    Session:
+      type: object
+      properties:
+        id: { type: string }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        user_agent: { type: string }
+        ip: { type: string }
+        current: { type: boolean, description: "true for the requesting device's session" }
+    Member:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        display_name: { type: string }
+        role: { type: string, enum: [admin, member] }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+    Invitation:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [admin, member] }
+        token: { type: string, description: "embed in the accept link: /accept-invite?token=…" }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
     ProjectKey:
       type: object
       properties:

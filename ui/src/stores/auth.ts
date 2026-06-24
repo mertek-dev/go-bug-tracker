@@ -16,6 +16,8 @@ interface AuthState {
 		display_name?: string;
 	}) => Promise<void>;
 	logout: () => Promise<void>;
+	/** Replace the current user after a profile edit. */
+	setUser: (user: User) => void;
 }
 
 export const useAuth = create<AuthState>((set) => ({
@@ -55,4 +57,6 @@ export const useAuth = create<AuthState>((set) => ({
 		await api.logout();
 		set({ user: null });
 	},
+
+	setUser: (user) => set({ user }),
 }));

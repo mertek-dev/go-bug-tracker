@@ -35,6 +35,15 @@ func currentUser(c *fiber.Ctx) *auth.User {
 	return u
 }
 
+// requireAdmin rejects non-admin users. Must be chained after requireAuth.
+func (s *Server) requireAdmin(c *fiber.Ctx) error {
+	u := currentUser(c)
+	if u == nil || u.Role != auth.RoleAdmin {
+		return apiErr(fiber.StatusForbidden, "forbidden", "admin role required")
+	}
+	return c.Next()
+}
+
 func (s *Server) setSessionCookie(c *fiber.Ctx, sid string, ttl time.Duration) {
 	c.Cookie(&fiber.Cookie{
 		Name:     sessionCookieName,

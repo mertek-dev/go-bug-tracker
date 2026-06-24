@@ -19,6 +19,18 @@ type User struct {
 	CreatedAt    time.Time
 }
 
+// Invitation is a pending request for someone to join (single org). It is
+// consumed when the invitee accepts and a user is created.
+type Invitation struct {
+	ID        string
+	Email     string
+	Role      string
+	Token     string
+	InvitedBy string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
 // Session is a server-side login session referenced by an opaque cookie value.
 type Session struct {
 	ID        string

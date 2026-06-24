@@ -76,16 +76,17 @@ backend tasks within a phase can interleave.
 - [x] grouping uses resolved frames (resolver runs before `ComputeGrouping`); UI indicator — `source-mapped` badge + per-frame dot + original source context in `Stacktrace` — **headless-verified**
 - [x] tests (`-race`): VLQ round-trip, sourcemap parse/resolve-by-column/context-window, blob put/get/idempotent, service upload+resolve end-to-end (fixture), digest resolver-wiring (grouping + storage use resolved JSON); OpenAPI artifacts paths + Artifact schema (redocly valid)
 
-## Phase 5 — Settings & account management
+## Phase 5 — Settings & account management ◐
 Scope (locked): single org · global roles (admin/member) · no per-team isolation.
-- [ ] `/settings` shell + sub-nav (Profile · Security · Members · Teams · Organization); admin-only gating
-- [ ] Profile: update display_name/email/password; list + revoke active sessions
-- [ ] Security: 2FA (TOTP) enroll/verify + API token management (owned here, not Hardening)
-- [ ] Members: invite (signed link or temp password) + list + role (admin/member) + deactivate/remove
+- [~] `/settings` shell + sub-nav (Profile · Security · Members live; Teams · Organization added as built); admin-only Members tab gated — **headless-verified**
+- [x] Profile: update display_name/email/password (`PATCH /account/profile`, `POST /account/password`) — **live-verified**
+- [~] Security: active **sessions** list + revoke (`GET/DELETE /account/sessions`) done + verified; 2FA (TOTP) + API token management pending
+- [x] Members: **invite** (signed link, migration 0009 `invitations`) + accept (`/accept-invite` → creates user + signs in) + list + role (admin/member) + deactivate/remove; last-admin + self guards — **live-verified** (invite→accept→login, 403 for members, 409 last-admin)
 - [ ] Teams: create/rename/delete + assign projects (management UI)
 - [ ] Organization: single-org settings (name + defaults)
-- [ ] enforce global role server-side on mutating admin endpoints (first authz beyond authenticated)
-- [ ] tests + i18n + OpenAPI
+- [x] enforce global role server-side: `requireAdmin` on all `/members` mutations (first authz beyond authenticated) — **live-verified** (member → 403)
+- [x] tests (`-race`): UpdateProfile, ChangePassword, sessions; Invite/Accept (replace-pending, expired, single-use), last-admin/self guards, RemoveMember; OpenAPI account+members+invites paths + Member/Invitation/Session schemas (redocly valid)
+- [~] i18n: en+vi keys for shipped settings UI (profile/security/members + accept page); teams/org pending
 
 ## Phase 6 — Releases & health
 - [ ] releases + deploys API/UI; event→release association

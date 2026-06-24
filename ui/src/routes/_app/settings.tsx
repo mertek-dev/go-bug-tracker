@@ -1,0 +1,48 @@
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { useAuth } from "#/stores/auth";
+import { m } from "#/translate/messages.js";
+
+export const Route = createFileRoute("/_app/settings")({
+	component: SettingsLayout,
+});
+
+const tabClass =
+	"cursor-pointer border-b-2 px-3 py-2 font-medium text-sm transition-colors";
+
+function SettingsTab({ to, label }: { to: string; label: string }) {
+	return (
+		<Link
+			to={to}
+			className={tabClass}
+			activeProps={{ className: "border-accent text-fg" }}
+			inactiveProps={{
+				className: "border-transparent text-muted hover:text-fg",
+			}}
+		>
+			{label}
+		</Link>
+	);
+}
+
+function SettingsLayout() {
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	return (
+		<div className="px-6 py-8">
+			<h1 className="mb-5 font-semibold text-lg">{m.settings_title()}</h1>
+			<nav className="mb-6 flex gap-1 border-border border-b">
+				<SettingsTab to="/settings/profile" label={m.settings_nav_profile()} />
+				<SettingsTab
+					to="/settings/security"
+					label={m.settings_nav_security()}
+				/>
+				{isAdmin ? (
+					<SettingsTab
+						to="/settings/members"
+						label={m.settings_nav_members()}
+					/>
+				) : null}
+			</nav>
+			<Outlet />
+		</div>
+	);
+}

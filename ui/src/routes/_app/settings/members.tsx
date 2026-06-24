@@ -1,0 +1,241 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { type FormEvent, useEffect, useState } from "react";
+import { Button } from "#/components/ui/button";
+import { Card } from "#/components/ui/card";
+import { Field } from "#/components/ui/field";
+import { Input } from "#/components/ui/input";
+import { Select } from "#/components/ui/select";
+import { Spinner } from "#/components/ui/spinner";
+import { ApiError, api, type Invitation, type Member } from "#/lib/api";
+import { useAuth } from "#/stores/auth";
+import { m } from "#/translate/messages.js";
+
+export const Route = createFileRoute("/_app/settings/members")({
+	component: MembersPage,
+});
+
+function inviteLink(token: string): string {
+	return `${window.location.origin}/accept-invite?token=${token}`;
+}
+
+function MembersPage() {
+	const meId = useAuth((s) => s.user?.id);
+	const [members, setMembers] = useState<Member[] | null>(null);
+	const [invites, setInvites] = useState<Invitation[]>([]);
+	const [error, setError] = useState("");
+	const [busy, setBusy] = useState("");
+
+	const [email, setEmail] = useState("");
+	const [role, setRole] = useState("member");
+	const [inviteBusy, setInviteBusy] = useState(false);
+	const [copied, setCopied] = useState("");
+
+	async function reload() {
+		const [ms, invs] = await Promise.all([
+			api.listMembers(),
+			api.listInvitations(),
+		]);
+		setMembers(ms ?? []);
+		setInvites(invs ?? []);
+	}
+
+	useEffect(() => {
+		reload().catch((e) =>
+			setError(e instanceof ApiError ? e.message : m.common_error_network()),
+		);
+	}, []);
+
+	async function act(key: string, fn: () => Promise<unknown>) {
+		setBusy(key);
+		setError("");
+		try {
+			await fn();
+			await reload();
+		} catch (e) {
+			setError(e instanceof ApiError ? e.message : m.common_error_generic());
+		} finally {
+			setBusy("");
+		}
+	}
+
+	async function invite(e: FormEvent) {
+		e.preventDefault();
+		setInviteBusy(true);
+		setError("");
+		try {
+			await api.inviteMember({ email, role });
+			setEmail("");
+			setRole("member");
+			await reload();
+		} catch (err) {
+			setError(
+				err instanceof ApiError ? err.message : m.common_error_generic(),
+			);
+		} finally {
+			setInviteBusy(false);
+		}
+	}
+
+	async function copy(token: string) {
+		await navigator.clipboard.writeText(inviteLink(token));
+		setCopied(token);
+		setTimeout(() => setCopied(""), 1500);
+	}
+
+	if (members === null) {
+		return (
+			<div className="grid place-items-center py-16">
+				<Spinner />
+			</div>
+		);
+	}
+
+	return (
+		<div className="max-w-3xl space-y-6">
+			{error ? <p className="text-error text-sm">{error}</p> : null}
+
+			<Card className="p-5">
+				<h2 className="font-medium">{m.members_title()}</h2>
+				<p className="mt-0.5 mb-4 text-muted text-sm">{m.members_desc()}</p>
+				<ul className="divide-y divide-border">
+					{members.map((u) => {
+						const isSelf = u.id === meId;
+						return (
+							<li key={u.id} className="flex items-center gap-3 py-3">
+								<div className="min-w-0 flex-1">
+									<div className="flex items-center gap-2">
+										<span className="truncate font-medium text-sm">
+											{u.display_name}
+										</span>
+										{isSelf ? (
+											<span className="text-muted text-xs">
+												({m.members_you()})
+											</span>
+										) : null}
+										{!u.is_active ? (
+											<span className="rounded bg-elevated px-1.5 py-0.5 text-[10px] text-muted uppercase">
+												{m.members_status_inactive()}
+											</span>
+										) : null}
+									</div>
+									<div className="truncate text-muted text-xs">{u.email}</div>
+								</div>
+								<Select
+									aria-label={m.members_invite_role()}
+									className="w-32"
+									value={u.role}
+									disabled={isSelf || busy === u.id}
+									onChange={(e) =>
+										act(u.id, () =>
+											api.updateMember(u.id, { role: e.target.value }),
+										)
+									}
+								>
+									<option value="admin">{m.members_role_admin()}</option>
+									<option value="member">{m.members_role_member()}</option>
+								</Select>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={isSelf || busy === u.id}
+									onClick={() =>
+										act(u.id, () =>
+											api.updateMember(u.id, { is_active: !u.is_active }),
+										)
+									}
+								>
+									{u.is_active ? m.members_deactivate() : m.members_activate()}
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={isSelf || busy === u.id}
+									onClick={() => {
+										if (confirm(m.members_confirm_remove()))
+											act(u.id, () => api.removeMember(u.id));
+									}}
+								>
+									{m.members_remove()}
+								</Button>
+							</li>
+						);
+					})}
+				</ul>
+			</Card>
+
+			<Card className="p-5">
+				<h2 className="font-medium">{m.members_invite_title()}</h2>
+				<p className="mt-0.5 mb-4 text-muted text-sm">
+					{m.members_invite_desc()}
+				</p>
+				<form onSubmit={invite} className="flex flex-wrap items-end gap-3">
+					<Field id="invite_email" label={m.members_invite_email()}>
+						<Input
+							id="invite_email"
+							type="email"
+							required
+							value={email}
+							onChange={(e) => setEmail(e.target.value)}
+							className="w-64"
+						/>
+					</Field>
+					<Field id="invite_role" label={m.members_invite_role()}>
+						<Select
+							id="invite_role"
+							className="w-32"
+							value={role}
+							onChange={(e) => setRole(e.target.value)}
+						>
+							<option value="member">{m.members_role_member()}</option>
+							<option value="admin">{m.members_role_admin()}</option>
+						</Select>
+					</Field>
+					<Button type="submit" disabled={inviteBusy}>
+						{m.members_invite_button()}
+					</Button>
+				</form>
+
+				{invites.length > 0 ? (
+					<div className="mt-5">
+						<h3 className="mb-2 font-medium text-muted text-xs uppercase tracking-wide">
+							{m.members_invites_pending()}
+						</h3>
+						<ul className="divide-y divide-border">
+							{invites.map((inv) => (
+								<li key={inv.id} className="flex items-center gap-3 py-2.5">
+									<div className="min-w-0 flex-1">
+										<div className="truncate text-sm">{inv.email}</div>
+										<div className="text-muted text-xs">
+											{inv.role === "admin"
+												? m.members_role_admin()
+												: m.members_role_member()}
+										</div>
+									</div>
+									<Button
+										variant="ghost"
+										size="sm"
+										onClick={() => copy(inv.token)}
+									>
+										{copied === inv.token
+											? m.members_invite_copied()
+											: m.members_invite_copy()}
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={busy === inv.id}
+										onClick={() =>
+											act(inv.id, () => api.revokeInvitation(inv.id))
+										}
+									>
+										{m.members_invite_revoke()}
+									</Button>
+								</li>
+							))}
+						</ul>
+					</div>
+				) : null}
+			</Card>
+		</div>
+	);
+}

@@ -22,8 +22,23 @@ type Repository interface {
 	GetUserByEmail(ctx context.Context, email string) (*User, error)
 	GetUserByID(ctx context.Context, id string) (*User, error)
 
+	UpdateProfile(ctx context.Context, id, displayName, email string) error
+	UpdatePassword(ctx context.Context, id, passwordHash string) error
+	UpdateRole(ctx context.Context, id, role string) error
+	SetActive(ctx context.Context, id string, active bool) error
+	DeleteUser(ctx context.Context, id string) error
+	CountActiveAdmins(ctx context.Context) (int, error)
+
+	CreateInvitation(ctx context.Context, inv Invitation) error
+	GetInvitationByToken(ctx context.Context, token string) (*Invitation, error)
+	ListPendingInvitations(ctx context.Context) ([]Invitation, error)
+	DeleteInvitation(ctx context.Context, id string) error
+	DeletePendingInvitationsForEmail(ctx context.Context, email string) error
+	MarkInvitationAccepted(ctx context.Context, id string, at time.Time) error
+
 	CreateSession(ctx context.Context, s Session) error
 	GetSession(ctx context.Context, id string) (*Session, error)
+	ListSessions(ctx context.Context, userID string) ([]Session, error)
 	DeleteSession(ctx context.Context, id string) error
 	DeleteExpiredSessions(ctx context.Context, now time.Time) error
 }
@@ -96,6 +111,173 @@ func (r *repo) scanUser(row *sql.Row) (*User, error) {
 	u.IsActive = active != 0
 	u.CreatedAt = time.UnixMilli(createdMS)
 	return &u, nil
+}
+
+func (r *repo) UpdateProfile(ctx context.Context, id, displayName, email string) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE users SET display_name = ?, email = ? WHERE id = ?`, displayName, email, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+func (r *repo) UpdatePassword(ctx context.Context, id, passwordHash string) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE users SET password_hash = ? WHERE id = ?`, passwordHash, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+func (r *repo) UpdateRole(ctx context.Context, id, role string) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE users SET role = ? WHERE id = ?`, role, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+func (r *repo) SetActive(ctx context.Context, id string, active bool) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE users SET is_active = ? WHERE id = ?`, boolToInt(active), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+func (r *repo) DeleteUser(ctx context.Context, id string) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+func (r *repo) CountActiveAdmins(ctx context.Context) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM users WHERE role = ? AND is_active = 1`, RoleAdmin).Scan(&n)
+	return n, err
+}
+
+func (r *repo) CreateInvitation(ctx context.Context, inv Invitation) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO invitations (id, email, role, token, invited_by, created_at, expires_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		inv.ID, inv.Email, inv.Role, inv.Token, nullIfEmpty(inv.InvitedBy),
+		inv.CreatedAt.UnixMilli(), inv.ExpiresAt.UnixMilli())
+	return err
+}
+
+func (r *repo) GetInvitationByToken(ctx context.Context, token string) (*Invitation, error) {
+	var inv Invitation
+	var invitedBy sql.NullString
+	var createdMS, expiresMS int64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, email, role, token, COALESCE(invited_by, ''), created_at, expires_at
+		 FROM invitations WHERE token = ? AND accepted_at IS NULL`, token).
+		Scan(&inv.ID, &inv.Email, &inv.Role, &inv.Token, &invitedBy, &createdMS, &expiresMS)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrInvitationNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	inv.InvitedBy = invitedBy.String
+	inv.CreatedAt = time.UnixMilli(createdMS)
+	inv.ExpiresAt = time.UnixMilli(expiresMS)
+	return &inv, nil
+}
+
+func (r *repo) ListPendingInvitations(ctx context.Context) ([]Invitation, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, email, role, token, COALESCE(invited_by, ''), created_at, expires_at
+		 FROM invitations WHERE accepted_at IS NULL ORDER BY created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Invitation
+	for rows.Next() {
+		var inv Invitation
+		var createdMS, expiresMS int64
+		if err := rows.Scan(&inv.ID, &inv.Email, &inv.Role, &inv.Token, &inv.InvitedBy, &createdMS, &expiresMS); err != nil {
+			return nil, err
+		}
+		inv.CreatedAt = time.UnixMilli(createdMS)
+		inv.ExpiresAt = time.UnixMilli(expiresMS)
+		out = append(out, inv)
+	}
+	return out, rows.Err()
+}
+
+func (r *repo) DeleteInvitation(ctx context.Context, id string) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM invitations WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrInvitationNotFound
+	}
+	return nil
+}
+
+func (r *repo) DeletePendingInvitationsForEmail(ctx context.Context, email string) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM invitations WHERE email = ? AND accepted_at IS NULL`, email)
+	return err
+}
+
+func (r *repo) MarkInvitationAccepted(ctx context.Context, id string, at time.Time) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE invitations SET accepted_at = ? WHERE id = ?`, at.UnixMilli(), id)
+	return err
+}
+
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func (r *repo) ListSessions(ctx context.Context, userID string) ([]Session, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, user_id, created_at, expires_at, COALESCE(user_agent,''), COALESCE(ip,'')
+		 FROM auth_sessions WHERE user_id = ? ORDER BY created_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Session
+	for rows.Next() {
+		var s Session
+		var createdMS, expiresMS int64
+		if err := rows.Scan(&s.ID, &s.UserID, &createdMS, &expiresMS, &s.UserAgent, &s.IP); err != nil {
+			return nil, err
+		}
+		s.CreatedAt = time.UnixMilli(createdMS)
+		s.ExpiresAt = time.UnixMilli(expiresMS)
+		out = append(out, s)
+	}
+	return out, rows.Err()
 }
 
 func (r *repo) CreateSession(ctx context.Context, s Session) error {

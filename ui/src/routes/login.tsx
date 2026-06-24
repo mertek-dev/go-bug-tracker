@@ -53,6 +53,7 @@ function LoginPage() {
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}
 						autoComplete="email"
+						autoFocus
 					/>
 				</Field>
 				<Field id="password" label={m.login_password_label()}>

@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
 
-  "app_name": "Bug Tracker",
+  "app_name": "Go Bug Tracker",
 
   "common_loading": "Loading…",
   "common_retry": "Retry",
@@ -49,5 +49,40 @@
   "project_snippet_desc": "Initialize the SDK with your DSN:",
   "project_settings_title": "Settings",
   "project_retention_label": "Max retained events",
-  "project_waiting_events": "Waiting for the first event…"
+  "project_waiting_events": "Waiting for the first event…",
+
+  "field_required": "required",
+
+  "new_project_title": "Create a new project",
+  "new_project_subtitle": "Choose a platform, then configure the details.",
+  "np_platform_label": "Platform",
+  "np_platform_hint": "Select the language or framework your app uses.",
+  "np_search_placeholder": "Search platforms…",
+  "np_details_label": "Project details",
+  "np_name_label": "Project name",
+  "np_slug_label": "Short name",
+  "np_slug_hint": "Used in URLs. Auto-generated from the name.",
+  "np_team_label": "Team",
+  "np_team_new": "New team",
+  "np_team_name_placeholder": "Team name",
+  "np_alerts_label": "Alerts",
+  "np_alerts_hint": "Preview only — alert delivery is enabled in a later release.",
+  "np_alert_freq_title": "Set your alert frequency",
+  "np_alert_high": "Alert me on high priority issues",
+  "np_alert_threshold_pre": "When there are more than",
+  "np_alert_threshold_mid": "a unique error in",
+  "np_alert_metric_occurrences": "occurrences of",
+  "np_alert_metric_users": "users affected by",
+  "np_alert_later": "I'll create my own alerts later",
+  "np_interval_1m": "one minute",
+  "np_interval_1h": "one hour",
+  "np_interval_1d": "one day",
+  "np_interval_1w": "one week",
+  "np_interval_30d": "30 days",
+  "np_notify_via": "Notify via",
+  "np_notify_email": "Email",
+  "np_connect_slack": "Connect Slack",
+  "np_connect_discord": "Connect Discord",
+  "np_create_button": "Create project",
+  "np_select_platform_first": "Select a platform first"
 }

@@ -16,9 +16,16 @@ export interface ProjectKey {
 	is_active: boolean;
 }
 
+export interface Team {
+	id: string;
+	name: string;
+	slug: string;
+}
+
 export interface Project {
 	id: string;
 	project_number: number;
+	team_id: string;
 	slug: string;
 	name: string;
 	platform: string;
@@ -95,8 +102,17 @@ export const api = {
 		request<User>("POST", "/auth/login", b),
 	logout: () => request<void>("POST", "/auth/logout"),
 	me: () => request<User>("GET", "/auth/me"),
+
+	listTeams: () => request<Team[]>("GET", "/teams/"),
+	createTeam: (b: { name: string; slug?: string }) =>
+		request<Team>("POST", "/teams/", b),
+
 	listProjects: () => request<Project[]>("GET", "/projects/"),
-	createProject: (b: { name: string; platform?: string }) =>
-		request<Project>("POST", "/projects/", b),
+	createProject: (b: {
+		name: string;
+		platform?: string;
+		slug?: string;
+		team_id?: string;
+	}) => request<Project>("POST", "/projects/", b),
 	getProject: (id: string) => request<Project>("GET", `/projects/${id}`),
 };

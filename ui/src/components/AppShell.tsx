@@ -16,8 +16,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 	}
 
 	return (
-		<div className="grid min-h-screen grid-cols-[220px_1fr]">
-			<aside className="flex flex-col border-border border-r bg-surface">
+		<div className="grid h-screen grid-cols-[220px_1fr] overflow-hidden">
+			<aside className="flex flex-col overflow-y-auto border-border border-r bg-surface">
 				<div className="flex h-14 items-center gap-2 border-border border-b px-4">
 					<div className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent">
 						<Bug className="size-4" />
@@ -46,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 					</Button>
 				</div>
 			</aside>
-			<main className="min-w-0">{children}</main>
+			<main className="min-w-0 overflow-y-auto">{children}</main>
 		</div>
 	);
 }

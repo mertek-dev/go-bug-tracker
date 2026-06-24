@@ -75,5 +75,20 @@ tracker. Go (Fiber) backend, React (TanStack Router) frontend in `ui/`. This fil
    - `bunx @redocly/cli lint docs/openapi.yaml` if the API changed.
 7. **OpenAPI is the contract**: any handler change ships with the matching `docs/openapi.yaml` change in the same step.
 
-When unsure, read `.cursor/rules/tech-stack-core.mdc`, `backend-go.mdc`, `frontend-ui.mdc`,
-`docs/steering/*`, and `docs/ui-style-spec.md`.
+## Working agreement (durable preferences)
+
+Full detail in `.cursor/rules/working-agreement.mdc`.
+
+- **Full product, not an MVP.** Build the complete Sentry-compatible surface, phased on the roadmap;
+  never propose a cut-down MVP.
+- **Never auto-commit.** Change + verify freely but leave it uncommitted; summarize and *offer* to
+  commit, then wait for the explicit go-ahead. `git commit`/`push` only when asked in that message.
+- **Keep roadmap + tasks current every session** (not only on phase completion) — see rule 2–3 above.
+- **Verify UI changes headlessly** before declaring done: system Chrome (`/Applications/Google
+  Chrome.app/Contents/MacOS/Google Chrome`) + `puppeteer-core` (headless, `--no-sandbox
+  --disable-gpu`), serve `DIST_DIR=ui/dist` from a clean `env -i` (so `.env` `BOOTSTRAP_ADMIN_*`
+  doesn't skip the setup wizard), wait on text/selectors (TanStack client nav ≠ real navigation),
+  then Read the screenshot PNG.
+
+When unsure, read `.cursor/rules/working-agreement.mdc`, `tech-stack-core.mdc`, `backend-go.mdc`,
+`frontend-ui.mdc`, `docs/steering/*`, and `docs/ui-style-spec.md`.

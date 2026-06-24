@@ -1,0 +1,63 @@
+---
+description: How to collaborate on go-bug-tracker — durable preferences and cross-session context
+globs: ["**"]
+alwaysApply: true
+---
+
+# Working agreement
+
+Durable preferences for any AI assistant working on this repo. (Mirrored in `CLAUDE.md`.)
+
+## How to work
+
+1. **Full product, not an MVP.** Build the complete Sentry-compatible feature set, sequenced on
+   `docs/roadmap.md`. Never propose a cut-down MVP. The only thing to confirm is which *heavy*
+   pillars are in/out of scope — assume "build the whole thing, phased" is the goal.
+2. **Never auto-commit.** Make and verify changes freely (edit, run gates, run the app), but leave
+   them **uncommitted**. When work is commit-worthy, summarize what changed and *offer* to commit —
+   then wait for an explicit go-ahead. Editing docs (e.g. ticking `docs/tasks.md`) is fine;
+   `git commit`/`git push` only when the user asks in that message.
+3. **Keep the roadmap + tasks current every session.** Before wrapping up any chunk of work, tick
+   `docs/tasks.md` (`[x]` done · `[~]` in progress · `[-]` dropped + note) and update phase
+   status/notes in `docs/roadmap.md` to reflect what actually shipped. These two files are the live
+   source of truth across sessions.
+4. **Verify UI changes headlessly before declaring them done.** Drive + screenshot the app with the
+   system Chrome (no Chromium download, no MCP browser tool needed):
+   - Chrome: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`
+   - In a scratch dir: `bun add puppeteer-core`, then
+     `puppeteer.launch({ executablePath: <chrome>, headless: true, args: ["--no-sandbox","--disable-gpu"] })`,
+     drive the flow, `page.screenshot({path})`, then **Read the PNG** to verify visually.
+   - Serve the built SPA via the Go server with `DIST_DIR=ui/dist` on a clean port, launched from a
+     clean env (`env -i …`) so the repo `.env` `BOOTSTRAP_ADMIN_*` doesn't pre-seed an admin and skip
+     the first-run setup wizard.
+   - TanStack Router client navigations aren't real page loads — wait on text/selectors
+     (`waitForFunction(() => document.body.innerText.includes(...))`), not `waitForNavigation`.
+     Capture `pageerror` / `console.error` to catch runtime errors.
+
+## Locked product scope
+
+The full set of locked decisions lives in `docs/steering/product-vision.md` and `docs/roadmap.md`.
+Headlines: error tracking + performance/tracing/profiling + release health + monitors + dashboards
+(**Session Replay is out**); **JS source maps only** (no native dSYM/PDB); Users + **Teams** with
+global `admin`/`member` roles and invites, but **no per-team access isolation** and a single org;
+alerting = Email + outbound Webhooks + Slack (no Jira/GitHub/Linear sync — candidate, needs a scope
+decision); SQLite-first (`modernc.org/sqlite`, WAL) + golang-migrate, Postgres a later adapter;
+paraglide-js i18n (en canonical + vi); numeric `project_number` in the DSN path, ULID internal PK.
+
+## Frontend serving (locked)
+
+Do **not** `go:embed` the SPA. Serve the built `ui/dist` as plain files (Fiber filesystem
+middleware) with runtime env injected at **container boot** (`cmd/run` writes `env.js` →
+`window.__ENV__`). A frontend change must never recompile the Go binary. Reference prototype:
+`~/Documents/Random/Go/simple-pay`. (Also enforced in the `CLAUDE.md` "Do not" list.)
+
+## Design references (provenance)
+
+- **Conventions template**: `~/Documents/Random/Go/go-docs` — repo structure, tooling, docs layout,
+  and AI-steering style were copied from here.
+- **Architecture reference**: `~/Documents/Random/bugsink` — ingest/digest split, grouping
+  (`type + value + transaction` → SHA256, `{{ default }}` fingerprint), retention by relevance,
+  streaming envelope parser with dual size limits.
+- **Sentry ingest protocol** (develop.sentry.dev): DSN `{scheme}://{KEY}@{HOST}/{PROJECT_NUMBER}`;
+  `/api/{project}/envelope/` (+ legacy `/store/`); auth via `X-Sentry-Auth` / `?sentry_key=` /
+  envelope `dsn`; newline-delimited envelope; `429` + `X-Sentry-Rate-Limits`.

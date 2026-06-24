@@ -1,0 +1,152 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/joho/godotenv"
+)
+
+// Config is the validated runtime configuration. Domain packages receive the
+// values they need rather than reading the environment directly.
+type Config struct {
+	Env           string // dev | production
+	Port          string
+	BaseURL       string // public URL; DSNs are built from this
+	DataDir       string
+	DatabaseURL   string
+	SessionSecret string
+	LogLevel      string
+
+	// Ingestion limits (decompression-bomb guard enforces both envelope caps).
+	MaxEnvelopeCompressedBytes int64
+	MaxEnvelopeBytes           int64
+	MaxEventBytes              int64
+	MaxAttachmentBytes         int64
+
+	// Quota / rate limiting.
+	MaxEventsPer5Min  int
+	MaxEventsPerHour  int
+	MaxEventsPerMonth int
+
+	// Retention.
+	RetentionMaxEvents int
+	PerfRetentionDays  int
+
+	// Workers.
+	DigestWorkers int
+
+	// Source maps.
+	SourcemapsEnabled bool
+	MaxSourcemapBytes int64
+
+	// Email (SMTP) for alerts.
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUsername string
+	SMTPPassword string
+	SMTPFrom     string
+
+	// Optional first-admin bootstrap (otherwise the web setup wizard is used).
+	BootstrapAdminEmail    string
+	BootstrapAdminPassword string
+}
+
+// Load reads configuration from the environment (loading a .env file in dev if
+// present) and validates it.
+func Load() (*Config, error) {
+	// Best-effort: a missing .env is fine (e.g. in production / containers).
+	_ = godotenv.Load()
+
+	c := &Config{
+		Env:           getStr("ENV", "dev"),
+		Port:          getStr("PORT", "8080"),
+		DataDir:       getStr("DATA_DIR", "./data"),
+		SessionSecret: os.Getenv("SESSION_SECRET"),
+		LogLevel:      getStr("LOG_LEVEL", "info"),
+
+		MaxEnvelopeCompressedBytes: getInt64("MAX_ENVELOPE_COMPRESSED_BYTES", 20<<20),
+		MaxEnvelopeBytes:           getInt64("MAX_ENVELOPE_BYTES", 100<<20),
+		MaxEventBytes:              getInt64("MAX_EVENT_BYTES", 1<<20),
+		MaxAttachmentBytes:         getInt64("MAX_ATTACHMENT_BYTES", 20<<20),
+
+		MaxEventsPer5Min:  getInt("MAX_EVENTS_PER_PROJECT_PER_5MIN", 2000),
+		MaxEventsPerHour:  getInt("MAX_EVENTS_PER_PROJECT_PER_HOUR", 20000),
+		MaxEventsPerMonth: getInt("MAX_EVENTS_PER_PROJECT_PER_MONTH", 1000000),
+
+		RetentionMaxEvents: getInt("RETENTION_MAX_EVENTS_PER_PROJECT", 10000),
+		PerfRetentionDays:  getInt("PERF_RETENTION_DAYS", 7),
+
+		DigestWorkers: getInt("DIGEST_WORKERS", 4),
+
+		SourcemapsEnabled: getBool("SOURCEMAPS_ENABLED", true),
+		MaxSourcemapBytes: getInt64("MAX_SOURCEMAP_BYTES", 50<<20),
+
+		SMTPHost:     getStr("SMTP_HOST", ""),
+		SMTPPort:     getInt("SMTP_PORT", 1025),
+		SMTPUsername: getStr("SMTP_USERNAME", ""),
+		SMTPPassword: getStr("SMTP_PASSWORD", ""),
+		SMTPFrom:     getStr("SMTP_FROM", "alerts@bugtracker.local"),
+
+		BootstrapAdminEmail:    getStr("BOOTSTRAP_ADMIN_EMAIL", ""),
+		BootstrapAdminPassword: getStr("BOOTSTRAP_ADMIN_PASSWORD", ""),
+	}
+
+	c.BaseURL = strings.TrimRight(getStr("BASE_URL", "http://localhost:"+c.Port), "/")
+	c.DatabaseURL = getStr("DATABASE_URL",
+		"file:"+strings.TrimRight(c.DataDir, "/")+"/bugtracker.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
+
+	if err := c.validate(); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+func (c *Config) validate() error {
+	if len(c.SessionSecret) < 32 {
+		return fmt.Errorf("SESSION_SECRET must be at least 32 bytes (got %d)", len(c.SessionSecret))
+	}
+	if c.BaseURL == "" {
+		return fmt.Errorf("BASE_URL must not be empty")
+	}
+	if c.DigestWorkers < 1 {
+		return fmt.Errorf("DIGEST_WORKERS must be >= 1 (got %d)", c.DigestWorkers)
+	}
+	return nil
+}
+
+func getStr(key, def string) string {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		return v
+	}
+	return def
+}
+
+func getInt(key string, def int) int {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
+	}
+	return def
+}
+
+func getInt64(key string, def int64) int64 {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+			return n
+		}
+	}
+	return def
+}
+
+func getBool(key string, def bool) bool {
+	if v, ok := os.LookupEnv(key); ok && v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
+		}
+	}
+	return def
+}

@@ -1,2 +1,0 @@
-# golang-migrate SQL migrations live here as NNNN_name.up.sql / NNNN_name.down.sql.
-# The initial schema (0001_init) is created in roadmap Phase 1, per docs/steering/domain-model.md.

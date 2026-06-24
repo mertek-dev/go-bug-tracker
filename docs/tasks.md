@@ -5,14 +5,14 @@ Granular checklist tied to `docs/roadmap.md`. Mark `[x]` done, `[~]` in-progress
 backend tasks within a phase can interleave.
 
 ## Phase 0 — Foundations
-- [ ] `internal/config`: typed config struct + env parsing (godotenv in dev) + validation (required `SESSION_SECRET`, `BASE_URL`)
-- [ ] `internal/log`: slog setup (level from env, JSON in prod, text in dev)
-- [ ] `internal/ids`: ULID generator + tests
-- [ ] `internal/storage/sqlite`: open (WAL, busy_timeout), golang-migrate runner (pin the **non-cgo** `modernc`/`sqlite` driver), separate read pool + single write conn
-- [ ] `migrations/0001_init`: users, auth_sessions, api_tokens, projects (incl. `project_number` UNIQUE + `next_short_id`), project_keys
-- [ ] `cmd/server`: bootstrap (config→db→migrate→services→http+workers), graceful shutdown, `migrate` subcommand
-- [ ] `internal/jobs`: jobs table migration, enqueue/lease/complete/fail, worker pool, backoff, tests (`-race`)
-- [ ] `internal/transport/http`: Fiber app, middleware (request-id, logging, recover, CSRF), `/healthz`, error envelope
+- [x] `internal/config`: typed config struct + env parsing (godotenv in dev) + validation (required `SESSION_SECRET`, `BASE_URL`)
+- [x] `internal/log`: slog setup (level from env, JSON in prod, text in dev)
+- [x] `internal/ids`: ULID generator + tests
+- [x] `internal/storage/sqlite`: open (WAL, busy_timeout), golang-migrate runner (non-cgo `modernc`/`sqlite` driver, embedded `migrations.FS` via iofs)
+- [x] `migrations/0001_init`: users, auth_sessions, api_tokens, projects (incl. `project_number` UNIQUE + `next_short_id`), project_keys
+- [x] `cmd/server`: bootstrap (config→db→migrate→pool→http), graceful shutdown, `migrate` subcommand
+- [x] `internal/jobs`: jobs table migration (0002), enqueue/dequeue(lease)/complete/fail, worker pool, exp backoff, tests (`-race`)
+- [~] `internal/transport/http`: Fiber `Server` (only Fiber importer), middleware (request-id, logging, recover), `/healthz` (DB ping), error envelope — CSRF + session middleware pending (with auth)
 - [ ] embed `ui/dist` via go:embed **behind a `prod` build tag** + a dev-tag stub (so `go build ./...`/air compile without dist); SPA fallback in prod, Vite proxy in dev
 - [ ] `internal/auth`: argon2id hash/verify, users repo, sessions, login/logout, CSRF
 - [ ] `internal/auth`: first-run setup (`GET /setup/status`, `POST /setup` when no users) + optional `BOOTSTRAP_ADMIN_*` env pre-seed

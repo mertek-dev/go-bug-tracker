@@ -45,18 +45,18 @@ backend tasks within a phase can interleave.
 - [x] tests: parser (incl. oversized), auth/DSN, grouping table (9), digest store (`-race`), end-to-end pipeline; **live-verified** (HTTP envelope → 200 → grouped issue; bad key → 403)
 
 ## Phase 2 — Issue experience
-- [ ] issue list API: filters, cursor pagination, sort, per-issue volume series
-- [ ] issue detail API: latest/specific event, neighbors, activity (turning points + comments)
-- [ ] state actions API: resolve / resolve-in-next-release / mute(until) / unmute / assign
-- [ ] regression detection in digest (resolved issue + newer release → reopen + alert)
+- [~] issue list API: `GET /projects/:id/issues` — status filter + keyset cursor pagination + sort by last_seen done (live-verified); level/env/release/free-text filters + per-issue volume sparkline pending
+- [~] issue detail API: `GET /issues/:id` + `GET /issues/:id/events/latest` (returns raw event `data`) done; specific event/neighbors + activity timeline pending
+- [x] state actions API: `POST /issues/:id/{resolve,mute,unmute}` (+ turning points); resolve-in-next-release / assign pending
+- [x] regression detection in digest (event on a resolved issue → reopen + `regressed` turning point; tested `-race`)
 - [ ] comments API
-- [ ] `event_tags` + per-issue `issue_tags` rollup (updated in digest); `event_buckets` volume rollup; **FTS5** `issues_fts` for free-text
-- [ ] `query=` parser: free-text → FTS5 MATCH, `key:value` → issue_tags; tag/level/env/release filters
-- [ ] UI: issue list (filters via nuqs, severity, sparkline, empty/loading states)
-- [ ] UI: issue detail (stacktrace in-app/system + highlighted line + context, breadcrumbs, tags, contexts, request/user)
-- [ ] UI: state controls, assignment, comments, activity timeline
+- [x] `event_tags` + per-issue `issue_tags` rollup (digest writes; env/release/level added as synthetic tags); `event_buckets` hourly volume rollup; **FTS5** `issues_fts` for free-text — tested (`-race`)
+- [x] `query=` parser: free-text → FTS5 MATCH (prefix), `key:value` → `issue_tags` EXISTS — tested + live (`undefined`, `browser:chrome`)
+- [x] UI: issue list — status tabs, **search box** (debounced, free-text + `key:value`), severity dots, event counts, relative time, empty/loading, "load more" (sparkline + nuqs URL-sync pending)
+- [x] UI: issue detail — stacktrace (in-app vs system + highlighted context line), tags, **breadcrumbs timeline**, **context cards** (os/browser/runtime…), stats, Resolve/Ignore (request/user panels + event-to-event nav pending); project page restructured (issues primary, settings sub-page)
+- [~] UI: state controls (resolve/ignore done); assignment, comments, activity timeline pending
 - [ ] basic email-on-new-issue / regression hook (precursor to Phase 10)
-- [ ] tests + openapi + i18n keys
+- [~] tests + i18n: issues repo tests, digest regression test, e2e read; UI live-verified headless; i18n keys added (openapi for issue/state endpoints pending)
 
 ## Phase 3 — Quota, rate limiting & retention
 - [ ] quota counters (per-project + global; 5min/hour/month) + `is_quota_exceeded`

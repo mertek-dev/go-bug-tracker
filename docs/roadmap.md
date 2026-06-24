@@ -39,8 +39,13 @@ compat hardening; quota/429 lands in Phase 3.
 **Exit:** point `sentry-python` + `@sentry/node` at a project DSN → issues appear correctly grouped
 with readable stacktraces. Duplicate `event_id` is idempotent.
 
-## Phase 2 — Issue experience ☐
+## Phase 2 — Issue experience ◐
 **Goal:** triage errors in the UI.
+**Status:** most of the phase done + live-verified — issue list (status tabs, **search**:
+free-text FTS5 + `key:value` tags), issue detail (stacktrace in-app/system + context line, tags,
+**breadcrumbs**, **context cards**, stats), resolve/ignore + regression. Remaining: volume sparkline
+(buckets already populated), comments + activity timeline, assignment, request/user panels +
+event-to-event nav, basic email-on-new-issue hook.
 - Issue list: filters (`status/level/environment/release/query`), cursor pagination, sort, volume
   sparkline, severity treatment.
 - Issue detail: latest/specific event, stacktrace (in-app vs system, highlighted line, context),

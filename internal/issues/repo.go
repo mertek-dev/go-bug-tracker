@@ -1,0 +1,203 @@
+package issues
+
+import (
+	"context"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"go-bug-tracker/internal/ids"
+)
+
+// ErrIssueNotFound is returned when no issue matches the lookup.
+var ErrIssueNotFound = errors.New("issue not found")
+
+// Repository reads issues and applies state transitions. Event-driven writes
+// (counts, first-seen) happen in the digest stage.
+type Repository interface {
+	List(ctx context.Context, projectID string, f ListFilter) ([]Issue, string, error)
+	Get(ctx context.Context, id string) (*Issue, error)
+	UpdateState(ctx context.Context, id, status string, isMuted bool, muteUntilMS *int64) error
+	AddTurningPoint(ctx context.Context, issueID, kind, userID string, atMS int64) error
+}
+
+type repo struct{ db *sql.DB }
+
+// NewRepository returns a SQLite-backed issues repository.
+func NewRepository(db *sql.DB) Repository { return &repo{db: db} }
+
+const issueColumns = `id, project_id, short_id, calculated_type, calculated_value, culprit, level,
+	status, is_muted, times_seen, stored_event_count, first_seen, last_seen,
+	COALESCE(first_release, ''), COALESCE(last_release, '')`
+
+// List returns a page of issues for a project, newest activity first, plus the
+// cursor for the next page ("" when exhausted).
+func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issue, string, error) {
+	limit := f.Limit
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+
+	where := []string{"project_id = ?"}
+	args := []any{projectID}
+	if f.Status != "" {
+		where = append(where, "status = ?")
+		args = append(args, f.Status)
+	}
+	if f.Cursor != "" {
+		ms, id, ok := decodeCursor(f.Cursor)
+		if !ok {
+			return nil, "", fmt.Errorf("invalid cursor")
+		}
+		// Keyset pagination over (last_seen DESC, id DESC).
+		where = append(where, "(last_seen < ? OR (last_seen = ? AND id < ?))")
+		args = append(args, ms, ms, id)
+	}
+	if f.Query != "" {
+		fts, tagPairs := parseQuery(f.Query)
+		if fts != "" {
+			where = append(where, "issues.id IN (SELECT issue_id FROM issues_fts WHERE issues_fts MATCH ?)")
+			args = append(args, fts)
+		}
+		for _, tp := range tagPairs {
+			where = append(where, "EXISTS (SELECT 1 FROM issue_tags it WHERE it.issue_id = issues.id AND it.key = ? AND it.value = ?)")
+			args = append(args, tp[0], tp[1])
+		}
+	}
+
+	query := `SELECT ` + issueColumns + ` FROM issues WHERE ` + strings.Join(where, " AND ") +
+		` ORDER BY last_seen DESC, id DESC LIMIT ?`
+	args = append(args, limit+1) // fetch one extra to detect a next page
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, "", err
+	}
+	defer rows.Close()
+
+	var out []Issue
+	for rows.Next() {
+		i, err := scanIssue(rows)
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, *i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+
+	next := ""
+	if len(out) > limit {
+		last := out[limit-1]
+		next = encodeCursor(last.LastSeen.UnixMilli(), last.ID)
+		out = out[:limit]
+	}
+	return out, next, nil
+}
+
+func (r *repo) Get(ctx context.Context, id string) (*Issue, error) {
+	i, err := scanIssue(r.db.QueryRowContext(ctx, `SELECT `+issueColumns+` FROM issues WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrIssueNotFound
+	}
+	return i, err
+}
+
+func (r *repo) UpdateState(ctx context.Context, id, status string, isMuted bool, muteUntilMS *int64) error {
+	muted := 0
+	if isMuted {
+		muted = 1
+	}
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE issues SET status = ?, is_muted = ?, mute_until = ? WHERE id = ?`,
+		status, muted, muteUntilMS, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrIssueNotFound
+	}
+	return nil
+}
+
+func (r *repo) AddTurningPoint(ctx context.Context, issueID, kind, userID string, atMS int64) error {
+	var uid any
+	if userID != "" {
+		uid = userID
+	}
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO turning_points (id, issue_id, kind, user_id, at) VALUES (?, ?, ?, ?, ?)`,
+		ids.New(), issueID, kind, uid, atMS)
+	return err
+}
+
+type scanner interface{ Scan(dest ...any) error }
+
+func scanIssue(s scanner) (*Issue, error) {
+	var i Issue
+	var muted int
+	var firstMS, lastMS int64
+	if err := s.Scan(&i.ID, &i.ProjectID, &i.ShortID, &i.Type, &i.Value, &i.Culprit, &i.Level,
+		&i.Status, &muted, &i.TimesSeen, &i.StoredEventCount, &firstMS, &lastMS,
+		&i.FirstRelease, &i.LastRelease); err != nil {
+		return nil, err
+	}
+	i.IsMuted = muted != 0
+	i.FirstSeen = time.UnixMilli(firstMS)
+	i.LastSeen = time.UnixMilli(lastMS)
+	return &i, nil
+}
+
+// parseQuery splits a search string into an FTS5 MATCH expression (free words,
+// prefix-matched) and key:value tag filters.
+func parseQuery(q string) (fts string, tags [][2]string) {
+	var words []string
+	for _, tok := range strings.Fields(q) {
+		if i := strings.Index(tok, ":"); i > 0 && i < len(tok)-1 {
+			tags = append(tags, [2]string{tok[:i], tok[i+1:]})
+			continue
+		}
+		if w := sanitizeFTS(tok); w != "" {
+			words = append(words, w+"*")
+		}
+	}
+	return strings.Join(words, " "), tags
+}
+
+// sanitizeFTS keeps only alphanumerics/underscore so the term is safe inside an
+// FTS5 MATCH expression.
+func sanitizeFTS(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func encodeCursor(lastSeenMS int64, id string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(lastSeenMS, 10) + ":" + id))
+}
+
+func decodeCursor(c string) (int64, string, bool) {
+	b, err := base64.RawURLEncoding.DecodeString(c)
+	if err != nil {
+		return 0, "", false
+	}
+	ms, id, ok := strings.Cut(string(b), ":")
+	if !ok {
+		return 0, "", false
+	}
+	n, err := strconv.ParseInt(ms, 10, 64)
+	if err != nil {
+		return 0, "", false
+	}
+	return n, id, true
+}

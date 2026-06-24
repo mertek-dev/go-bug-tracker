@@ -5,6 +5,7 @@ package sentry
 
 import (
 	"encoding/json"
+	"strconv"
 	"time"
 )
 
@@ -37,8 +38,50 @@ type Event struct {
 	Logentry    *LogEntry           `json:"logentry"`
 	Exception   *ExceptionInterface `json:"exception"`
 	Fingerprint []string            `json:"fingerprint"`
+	Tags        Tags                `json:"tags"`
 
 	SDK *SDK `json:"sdk"`
+}
+
+// Tags is a map of event tags. Sentry sends tags either as an object
+// (`{"k": "v"}`) or an array of pairs (`[["k","v"], ...]`), with values that may
+// not be strings — this unmarshals both forms tolerantly into a string map.
+type Tags map[string]string
+
+func (t *Tags) UnmarshalJSON(b []byte) error {
+	*t = Tags{}
+	var obj map[string]any
+	if err := json.Unmarshal(b, &obj); err == nil {
+		for k, v := range obj {
+			(*t)[k] = tagString(v)
+		}
+		return nil
+	}
+	var arr [][]any
+	if err := json.Unmarshal(b, &arr); err == nil {
+		for _, p := range arr {
+			if len(p) == 2 {
+				(*t)[tagString(p[0])] = tagString(p[1])
+			}
+		}
+	}
+	return nil // tolerate anything else
+}
+
+func tagString(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case float64:
+		return strconv.FormatFloat(x, 'g', -1, 64)
+	case bool:
+		return strconv.FormatBool(x)
+	case nil:
+		return ""
+	default:
+		b, _ := json.Marshal(x)
+		return string(b)
+	}
 }
 
 // LogEntry is a structured log message (preferred over the legacy `message`).

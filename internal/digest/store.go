@@ -36,6 +36,7 @@ type Result struct {
 	EventID      string // internal ULID of the stored event
 	ShortID      int64
 	IssueCreated bool
+	Regressed    bool // a resolved issue was reopened by this event
 	Duplicate    bool // event_id already stored for this project (idempotent no-op)
 }
 
@@ -72,6 +73,7 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 	// Find the grouping, or create issue + grouping.
 	var issueID, groupingID string
 	var shortID int64
+	var existingStatus string
 	issueCreated := false
 	err = tx.QueryRowContext(ctx,
 		`SELECT id, issue_id FROM groupings WHERE project_id = ? AND grouping_key_hash = ?`,
@@ -106,10 +108,15 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 			groupingID, in.ProjectID, issueID, in.Grouping.Key, in.Grouping.Hash, recvMS); err != nil {
 			return Result{}, err
 		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO issues_fts (issue_id, content) VALUES (?, ?)`,
+			issueID, in.Grouping.Title()+" "+in.Grouping.Transaction); err != nil {
+			return Result{}, err
+		}
 	case err != nil:
 		return Result{}, err
 	default:
-		_ = tx.QueryRowContext(ctx, `SELECT short_id FROM issues WHERE id = ?`, issueID).Scan(&shortID)
+		_ = tx.QueryRowContext(ctx, `SELECT short_id, status FROM issues WHERE id = ?`, issueID).Scan(&shortID, &existingStatus)
 	}
 
 	// Insert the event with denormalized columns.
@@ -148,7 +155,45 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 		return Result{}, err
 	}
 
-	// First-seen milestone.
+	// Tags: per-event rows + per-issue rollup. Environment/release/level are added
+	// as synthetic tags so they're filterable like any other.
+	tags := map[string]string{}
+	for k, v := range e.Tags {
+		tags[k] = v
+	}
+	for _, syn := range [][2]string{{"environment", e.Environment}, {"release", e.Release}, {"level", levelOf(e)}} {
+		if syn[1] != "" {
+			if _, ok := tags[syn[0]]; !ok {
+				tags[syn[0]] = syn[1]
+			}
+		}
+	}
+	for k, v := range tags {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO event_tags (event_id, key, value) VALUES (?, ?, ?)`, eventULID, k, v); err != nil {
+			return Result{}, err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO issue_tags (issue_id, key, value, times_seen, last_seen) VALUES (?, ?, ?, 1, ?)
+			 ON CONFLICT(issue_id, key, value) DO UPDATE SET times_seen = times_seen + 1, last_seen = excluded.last_seen`,
+			issueID, k, v, recvMS); err != nil {
+			return Result{}, err
+		}
+	}
+
+	// Hourly volume buckets for sparklines.
+	bucket := tsMS - tsMS%3_600_000
+	for _, b := range [][2]string{{"issue", issueID}, {"project", in.ProjectID}} {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO event_buckets (scope, scope_id, bucket_ts, count) VALUES (?, ?, ?, 1)
+			 ON CONFLICT(scope, scope_id, bucket_ts) DO UPDATE SET count = count + 1`,
+			b[0], b[1], bucket); err != nil {
+			return Result{}, err
+		}
+	}
+
+	// First-seen / regression milestones.
+	regressed := false
 	if issueCreated {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO turning_points (id, issue_id, event_id, kind, release, at)
@@ -156,12 +201,24 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 			ids.New(), issueID, eventULID, nullStr(e.Release), recvMS); err != nil {
 			return Result{}, err
 		}
+	} else if existingStatus == "resolved" {
+		// A new event on a resolved issue is a regression — reopen it.
+		if _, err := tx.ExecContext(ctx, `UPDATE issues SET status = 'unresolved' WHERE id = ?`, issueID); err != nil {
+			return Result{}, err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO turning_points (id, issue_id, event_id, kind, release, at)
+			 VALUES (?, ?, ?, 'regressed', ?, ?)`,
+			ids.New(), issueID, eventULID, nullStr(e.Release), recvMS); err != nil {
+			return Result{}, err
+		}
+		regressed = true
 	}
 
 	if err := tx.Commit(); err != nil {
 		return Result{}, err
 	}
-	return Result{IssueID: issueID, EventID: eventULID, ShortID: shortID, IssueCreated: issueCreated}, nil
+	return Result{IssueID: issueID, EventID: eventULID, ShortID: shortID, IssueCreated: issueCreated, Regressed: regressed}, nil
 }
 
 func levelOf(e *sentry.Event) string {

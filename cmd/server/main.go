@@ -18,7 +18,9 @@ import (
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/config"
 	"go-bug-tracker/internal/digest"
+	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/ingest"
+	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/jobs"
 	applog "go-bug-tracker/internal/log"
 	"go-bug-tracker/internal/projects"
@@ -75,6 +77,8 @@ func run(args []string) error {
 		RetentionMaxEvents: cfg.RetentionMaxEvents,
 		PerfRetentionDays:  cfg.PerfRetentionDays,
 	})
+	issuesSvc := issues.NewService(issues.NewRepository(db))
+	eventsSvc := events.NewService(events.NewRepository(db))
 
 	// Optionally create the first admin from env (otherwise the web setup wizard handles it),
 	// and make sure there is always a team to assign projects to.
@@ -108,6 +112,8 @@ func run(args []string) error {
 		Auth:     authSvc,
 		Teams:    teamsSvc,
 		Projects: projectsSvc,
+		Issues:   issuesSvc,
+		Events:   eventsSvc,
 		Ingest:   ingestSvc,
 	})
 

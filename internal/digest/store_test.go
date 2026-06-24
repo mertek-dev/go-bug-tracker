@@ -120,6 +120,71 @@ func TestNewGroupingNewIssue(t *testing.T) {
 	}
 }
 
+func TestRegressionReopensResolvedIssue(t *testing.T) {
+	s, db, pid := setup(t)
+	r := persist(t, s, pid, evt("e1", "ValueError", "boom"))
+
+	// Resolve it, then a new event on the same grouping should regress it.
+	if _, err := db.Exec(`UPDATE issues SET status = 'resolved' WHERE id = ?`, r.IssueID); err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	r2 := persist(t, s, pid, evt("e2", "ValueError", "boom"))
+	if !r2.Regressed {
+		t.Fatal("expected Regressed = true")
+	}
+	var status string
+	_ = db.QueryRow(`SELECT status FROM issues WHERE id = ?`, r.IssueID).Scan(&status)
+	if status != "unresolved" {
+		t.Fatalf("status = %q, want unresolved", status)
+	}
+	if got := scanInt(t, db, `SELECT COUNT(*) FROM turning_points WHERE issue_id = ? AND kind = 'regressed'`, r.IssueID); got != 1 {
+		t.Errorf("regressed turning points = %d, want 1", got)
+	}
+}
+
+func TestTagsBucketsAndSearch(t *testing.T) {
+	s, db, pid := setup(t)
+	ctx := context.Background()
+
+	e := evt("e1", "TypeError", "undefined is not a function")
+	e.Environment = "production"
+	e.Tags = sentry.Tags{"browser": "chrome"}
+	if _, err := s.Persist(ctx, PersistInput{
+		ProjectID: pid, Event: e, Grouping: issues.ComputeGrouping(e), Raw: "{}", ReceivedAt: time.Now(),
+	}); err != nil {
+		t.Fatalf("persist: %v", err)
+	}
+
+	if got := scanInt(t, db, `SELECT COUNT(*) FROM issue_tags WHERE key='browser' AND value='chrome'`); got != 1 {
+		t.Errorf("issue_tags browser:chrome = %d, want 1", got)
+	}
+	if got := scanInt(t, db, `SELECT COUNT(*) FROM issue_tags WHERE key='environment' AND value='production'`); got != 1 {
+		t.Errorf("synthetic environment tag = %d, want 1", got)
+	}
+	if got := scanInt(t, db, `SELECT COUNT(*) FROM event_buckets WHERE scope='issue'`); got != 1 {
+		t.Errorf("issue buckets = %d, want 1", got)
+	}
+	if got := scanInt(t, db, `SELECT COUNT(*) FROM issues_fts`); got != 1 {
+		t.Errorf("fts rows = %d, want 1", got)
+	}
+
+	repo := issues.NewRepository(db)
+	check := func(q string, want int) {
+		got, _, err := repo.List(ctx, pid, issues.ListFilter{Query: q})
+		if err != nil {
+			t.Fatalf("list %q: %v", q, err)
+		}
+		if len(got) != want {
+			t.Errorf("query %q → %d issues, want %d", q, len(got), want)
+		}
+	}
+	check("browser:chrome", 1)
+	check("browser:firefox", 0)
+	check("environment:production", 1)
+	check("undefined", 1) // free-text via FTS
+	check("nonexistentword", 0)
+}
+
 func TestDuplicateEventIgnored(t *testing.T) {
 	s, db, pid := setup(t)
 	r1 := persist(t, s, pid, evt("dup", "ValueError", "boom"))

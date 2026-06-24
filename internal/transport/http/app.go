@@ -14,7 +14,9 @@ import (
 
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/config"
+	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/ingest"
+	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/teams"
 )
@@ -27,6 +29,8 @@ type Params struct {
 	Auth     *auth.Service
 	Teams    *teams.Service
 	Projects *projects.Service
+	Issues   *issues.Service
+	Events   *events.Service
 	Ingest   *ingest.Service
 }
 
@@ -38,6 +42,8 @@ type Server struct {
 	auth          *auth.Service
 	teams         *teams.Service
 	projects      *projects.Service
+	issues        *issues.Service
+	events        *events.Service
 	ingest        *ingest.Service
 	secureCookies bool
 }
@@ -50,6 +56,8 @@ func New(p Params) *Server {
 		auth:          p.Auth,
 		teams:         p.Teams,
 		projects:      p.Projects,
+		issues:        p.Issues,
+		events:        p.Events,
 		ingest:        p.Ingest,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}

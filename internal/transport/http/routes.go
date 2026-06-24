@@ -35,6 +35,14 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Get("/", s.handleListProjects)
 	proj.Post("/", s.handleCreateProject)
 	proj.Get("/:id", s.handleGetProject)
+	proj.Get("/:id/issues", s.handleListIssues)
+
+	iss := api.Group("/issues", s.requireAuth)
+	iss.Get("/:id", s.handleGetIssue)
+	iss.Get("/:id/events/latest", s.handleLatestEvent)
+	iss.Post("/:id/resolve", s.handleResolveIssue)
+	iss.Post("/:id/mute", s.handleMuteIssue)
+	iss.Post("/:id/unmute", s.handleUnmuteIssue)
 }
 
 // registerIngestRoutes mounts the Sentry-compatible intake under

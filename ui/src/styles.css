@@ -20,6 +20,15 @@
   --color-debug: #8b94a7;
   --color-success: #22c55e;
 
+  /* code syntax highlighting (stack-trace source context) */
+  --color-code-keyword: #c792ea;
+  --color-code-string: #c3e88d;
+  --color-code-comment: #6b7689;
+  --color-code-number: #f78c6c;
+  --color-code-function: #82aaff;
+  --color-code-property: #ffcb6b;
+  --color-code-punct: #89ddff;
+
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
 

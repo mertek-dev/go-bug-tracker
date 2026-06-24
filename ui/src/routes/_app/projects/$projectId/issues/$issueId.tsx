@@ -110,7 +110,7 @@ function IssueDetailPage() {
 	const ignored = issue.status === "ignored";
 
 	return (
-		<div className="mx-auto max-w-4xl px-6 py-8">
+		<div className="px-6 py-8">
 			<Link
 				to="/projects/$projectId"
 				params={{ projectId }}

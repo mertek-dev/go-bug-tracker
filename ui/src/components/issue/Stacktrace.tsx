@@ -1,5 +1,6 @@
 import type { SentryException } from "#/lib/api";
 import { cn } from "#/lib/cn";
+import { CodeLine } from "#/lib/highlight";
 import { m } from "#/translate/messages.js";
 
 // Renders an exception chain with stack frames. Frames are shown crashing-first
@@ -58,25 +59,30 @@ export function Stacktrace({ exceptions }: { exceptions: SentryException[] }) {
 												) : null}
 											</div>
 											{f.context_line || (f.pre_context?.length ?? 0) > 0 ? (
-												<pre className="mt-1 overflow-x-auto text-muted">
+												<div className="mt-1.5 overflow-x-auto rounded bg-bg/60 py-1 text-xs leading-relaxed">
 													{(f.pre_context ?? []).map((l, i) => (
-														// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
-														<div key={`pre-${i}`}>
-															{l.replace(/\t/g, "  ").trimEnd()}
-														</div>
+														<CodeLine
+															// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
+															key={`pre-${i}`}
+															line={l}
+															className="px-3 opacity-65"
+														/>
 													))}
 													{f.context_line ? (
-														<div className="text-fg">
-															{f.context_line.replace(/\t/g, "  ").trimEnd()}
-														</div>
+														<CodeLine
+															line={f.context_line}
+															className="border-error border-l-2 bg-error/10 px-[calc(0.75rem-2px)]"
+														/>
 													) : null}
 													{(f.post_context ?? []).map((l, i) => (
-														// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
-														<div key={`post-${i}`}>
-															{l.replace(/\t/g, "  ").trimEnd()}
-														</div>
+														<CodeLine
+															// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
+															key={`post-${i}`}
+															line={l}
+															className="px-3 opacity-65"
+														/>
 													))}
-												</pre>
+												</div>
 											) : null}
 										</li>
 									);

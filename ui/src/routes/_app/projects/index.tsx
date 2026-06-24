@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Code2, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Card } from "#/components/ui/card";
 import { Spinner } from "#/components/ui/spinner";
 import { ApiError, api, type Project } from "#/lib/api";
+import { findPlatform } from "#/lib/platforms";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/projects/")({
@@ -63,27 +64,39 @@ function ProjectsPage() {
 				</Card>
 			) : (
 				<ul className="space-y-2">
-					{projects.map((p) => (
-						<li key={p.id}>
-							<Link
-								to="/projects/$projectId"
-								params={{ projectId: p.id }}
-								className="block cursor-pointer"
-							>
-								<Card className="flex items-center justify-between px-4 py-3 transition-colors hover:border-accent/50">
-									<div className="min-w-0">
-										<div className="truncate font-medium">{p.name}</div>
-										<div className="text-muted text-xs">
-											{p.platform || "—"}
+					{projects.map((p) => {
+						const plat = findPlatform(p.platform);
+						const Icon = plat?.Icon ?? Code2;
+						const mono = plat?.mono ?? !plat;
+						return (
+							<li key={p.id}>
+								<Link
+									to="/projects/$projectId"
+									params={{ projectId: p.id }}
+									className="block cursor-pointer"
+								>
+									<Card className="flex items-center gap-3 px-4 py-3 transition-colors hover:border-accent/50">
+										<span className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-bg">
+											<Icon
+												size={18}
+												color={mono ? "currentColor" : "default"}
+												className="text-fg"
+											/>
+										</span>
+										<div className="min-w-0 flex-1">
+											<div className="truncate font-medium">{p.name}</div>
+											<div className="text-muted text-xs">
+												{plat?.name ?? p.platform ?? "—"}
+											</div>
 										</div>
-									</div>
-									<div className="tabular text-muted text-sm">
-										{m.projects_count_issues({ count: p.issue_count })}
-									</div>
-								</Card>
-							</Link>
-						</li>
-					))}
+										<div className="tabular text-muted text-sm">
+											{m.projects_count_issues({ count: p.issue_count })}
+										</div>
+									</Card>
+								</Link>
+							</li>
+						);
+					})}
 				</ul>
 			)}
 		</div>

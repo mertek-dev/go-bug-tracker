@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Settings } from "lucide-react";
+import { Check, EyeOff, RotateCcw, Settings, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { SeverityDot } from "#/components/issue/SeverityDot";
 import { StatusBadge } from "#/components/issue/StatusBadge";
@@ -24,6 +24,9 @@ function IssueListPage() {
 	const [next, setNext] = useState<string | null>(null);
 	const [error, setError] = useState("");
 	const [loadingMore, setLoadingMore] = useState(false);
+	const [selected, setSelected] = useState<Set<string>>(new Set());
+	const [bulkBusy, setBulkBusy] = useState(false);
+	const [refreshTick, setRefreshTick] = useState(0);
 
 	// Debounce the search box.
 	useEffect(() => {
@@ -31,10 +34,12 @@ function IssueListPage() {
 		return () => clearTimeout(t);
 	}, [queryInput]);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: refreshTick is a manual re-fetch trigger after bulk actions
 	useEffect(() => {
 		let active = true;
 		setIssues(null);
 		setError("");
+		setSelected(new Set());
 		api
 			.listIssues(projectId, {
 				status: status || undefined,
@@ -55,7 +60,7 @@ function IssueListPage() {
 		return () => {
 			active = false;
 		};
-	}, [projectId, status, query]);
+	}, [projectId, status, query, refreshTick]);
 
 	async function loadMore() {
 		if (!next) return;
@@ -75,6 +80,36 @@ function IssueListPage() {
 		}
 	}
 
+	const ids = issues?.map((i) => i.id) ?? [];
+	const allSelected = ids.length > 0 && ids.every((id) => selected.has(id));
+
+	function toggle(id: string) {
+		setSelected((prev) => {
+			const n = new Set(prev);
+			if (n.has(id)) n.delete(id);
+			else n.add(id);
+			return n;
+		});
+	}
+
+	function toggleAll() {
+		setSelected(allSelected ? new Set() : new Set(ids));
+	}
+
+	async function bulk(fn: (id: string) => Promise<unknown>) {
+		if (selected.size === 0 || bulkBusy) return;
+		setBulkBusy(true);
+		try {
+			await Promise.all([...selected].map((id) => fn(id)));
+			setSelected(new Set());
+			setRefreshTick((t) => t + 1);
+		} catch (e) {
+			setError(e instanceof ApiError ? e.message : m.common_error_generic());
+		} finally {
+			setBulkBusy(false);
+		}
+	}
+
 	const tab = (key: string, label: string) => (
 		<button
 			key={key || "all"}
@@ -91,8 +126,11 @@ function IssueListPage() {
 		</button>
 	);
 
+	const bulkBtn =
+		"inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-fg text-xs hover:border-accent/50 disabled:opacity-50";
+
 	return (
-		<div className="mx-auto max-w-4xl px-6 py-8">
+		<div className="px-6 py-8">
 			<header className="mb-5 flex items-center justify-between">
 				<h1 className="font-semibold text-lg">{m.issues_title()}</h1>
 				<Link
@@ -135,15 +173,84 @@ function IssueListPage() {
 				</Card>
 			) : (
 				<>
+					{/* Bulk toolbar */}
+					<div className="mb-2 flex h-8 items-center gap-3 pl-1">
+						<input
+							type="checkbox"
+							aria-label={m.issue_select_all()}
+							checked={allSelected}
+							onChange={toggleAll}
+							className="size-4 shrink-0 cursor-pointer accent-accent"
+						/>
+						{selected.size > 0 ? (
+							<div className="flex items-center gap-2">
+								<span className="text-muted text-sm">
+									{m.issue_selected_count({ count: selected.size })}
+								</span>
+								<button
+									type="button"
+									className={bulkBtn}
+									disabled={bulkBusy}
+									onClick={() => bulk((id) => api.resolveIssue(id))}
+								>
+									<Check className="size-3.5" />
+									{m.issue_resolve()}
+								</button>
+								<button
+									type="button"
+									className={bulkBtn}
+									disabled={bulkBusy}
+									onClick={() => bulk((id) => api.muteIssue(id))}
+								>
+									<EyeOff className="size-3.5" />
+									{m.issue_mute()}
+								</button>
+								<button
+									type="button"
+									className={bulkBtn}
+									disabled={bulkBusy}
+									onClick={() => bulk((id) => api.unmuteIssue(id))}
+								>
+									<RotateCcw className="size-3.5" />
+									{m.issue_unresolve()}
+								</button>
+								<button
+									type="button"
+									className={bulkBtn}
+									disabled={bulkBusy}
+									onClick={() => setSelected(new Set())}
+								>
+									<X className="size-3.5" />
+									{m.issue_bulk_clear()}
+								</button>
+							</div>
+						) : (
+							<span className="text-muted text-xs">{m.issue_select_all()}</span>
+						)}
+					</div>
+
 					<ul className="space-y-2">
 						{issues.map((i) => (
-							<li key={i.id}>
+							<li key={i.id} className="flex items-center gap-2">
+								<input
+									type="checkbox"
+									aria-label={i.type}
+									checked={selected.has(i.id)}
+									onChange={() => toggle(i.id)}
+									className="ml-1 size-4 shrink-0 cursor-pointer accent-accent"
+								/>
 								<Link
 									to="/projects/$projectId/issues/$issueId"
 									params={{ projectId, issueId: i.id }}
-									className="block cursor-pointer"
+									className="block min-w-0 flex-1 cursor-pointer"
 								>
-									<Card className="flex items-center gap-3 px-4 py-3 transition-colors hover:border-accent/50">
+									<Card
+										className={cn(
+											"flex items-center gap-3 px-4 py-3 transition-colors hover:border-accent/50",
+											selected.has(i.id) &&
+												"border-accent/50 bg-accent-soft/40",
+										)}
+									>
 										<SeverityDot level={i.level} />
 										<div className="min-w-0 flex-1">
 											<div className="flex items-center gap-2">
@@ -156,9 +263,19 @@ function IssueListPage() {
 												{i.value || i.culprit}
 											</div>
 										</div>
-										<div className="shrink-0 text-right">
-											<div className="tabular text-sm">{i.times_seen}</div>
-											<div className="text-muted text-xs">
+										<div className="w-16 shrink-0 text-right">
+											<div className="text-[10px] text-muted uppercase tracking-wide">
+												{m.issue_events_label()}
+											</div>
+											<div className="tabular font-medium text-sm">
+												{i.times_seen.toLocaleString()}
+											</div>
+										</div>
+										<div className="hidden w-24 shrink-0 text-right sm:block">
+											<div className="text-[10px] text-muted uppercase tracking-wide">
+												{m.issue_last_seen()}
+											</div>
+											<div className="text-muted text-sm">
 												{relativeTime(i.last_seen)}
 											</div>
 										</div>

@@ -1,7 +1,20 @@
-const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+import { getLocale } from "#/translate/runtime.js";
 
-/** Compact, locale-aware relative time, e.g. "3 minutes ago". */
+const formatters = new Map<string, Intl.RelativeTimeFormat>();
+
+function formatter(): Intl.RelativeTimeFormat {
+	const locale = getLocale();
+	let f = formatters.get(locale);
+	if (!f) {
+		f = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+		formatters.set(locale, f);
+	}
+	return f;
+}
+
+/** Compact relative time in the active locale, e.g. "3 minutes ago" / "3 phút trước". */
 export function relativeTime(iso: string): string {
+	const rtf = formatter();
 	const sec = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
 	const abs = Math.abs(sec);
 	if (abs < 60) return rtf.format(sec, "second");

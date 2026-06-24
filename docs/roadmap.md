@@ -137,6 +137,82 @@ data stays bounded under high transaction volume.
 
 ---
 
+## Error-tracking depth (gap analysis vs Sentry's issue page)
+
+These phases close the feature gap between our issue experience and Sentry's. They are
+**depth on errors** rather than new product breadth, so they can interleave with Phases 5–11 —
+triage (Phase 12) in particular is the natural next step after Phase 2. Numbered for tracking, not
+strict ordering.
+
+## Phase 12 — Issue triage & workflow depth ☐
+**Goal:** triage at scale the way Sentry does — priority, escalation, user impact, fast event nav.
+- **Priority** (`high|medium|low`): auto-derived (level + volume + user impact + trend) with manual
+  override; filter + sort by priority.
+- **Substatus & escalation**: `new | ongoing | escalating | regressed`; generalize mute into
+  **Archive** with archive-until conditions (until escalating / until N events / until a time);
+  escalation detection from volume trend.
+- **Per-issue user impact**: capture user identity per event → distinct **users-affected** count +
+  stat, sort/filter by users (the screenshot's "Users 13").
+- **Event-to-event navigation**: older / newer / first / latest / **recommended** event picker on
+  the detail (the deferred Phase 2 item).
+- **Tag value distribution**: per-tag breakdown with percentages (e.g. `browser 38% Chrome`,
+  `environment 100% production`) + a dedicated Tags view (All / Custom / Application / Client / Other)
+  and a top-tags sidebar.
+- **Per-issue events + users time-series** with environment + date-range filters (upgrades the 24h
+  sparkline to the screenshot's dual chart).
+- **Saved searches / custom views** ("All Views"): named, reusable issue filters.
+- **Advanced search grammar**: `is:unresolved assigned:me level:error environment:prod` qualifiers +
+  boolean operators (beyond today's free-text + `key:value`).
+- **Seen-by / participants / subscriptions**: who viewed ("People"), subscribe/unsubscribe,
+  `@mention` in comments.
+**Exit:** an on-call engineer can prioritize, archive-until-escalating, see user impact, page through
+events, and slice by tag distribution — all from the issue page.
+
+## Phase 13 — Grouping intelligence & noise control ☐
+**Goal:** explain and control grouping; drop noise before it costs storage.
+- **Grouping info UI** ("why was this grouped"): grouping config, hash, fingerprint values +
+  variants (the screenshot's "Event Grouping Information" panel).
+- **Merge / unmerge** issues (manual) + **similar issues** surfacing (heuristic similarity).
+- **Custom fingerprint rules** (server-side fingerprinting config) + grouping enhancements (in-app
+  frame selection, message parameterization of numbers/UUIDs).
+- **Inbound filters**: drop events before storage by web crawler, legacy browser, localhost,
+  denylisted error message / release (complements Phase 11 scrubbing).
+**Exit:** an operator can see why events grouped, merge/split groups, tune fingerprinting, and filter
+out known-noise sources.
+
+## Phase 14 — Source context & integrations ☐
+**Goal:** connect frames to code and issues to the rest of the toolchain.
+- **Code mapping**: map stack-frame paths → source repo (GitHub/GitLab); "open in repo" links on
+  frames; the screenshot's "Set up Code Mapping".
+- **Suspect commits**: associate a release's commits → blame the likely-causing commit + author
+  (builds on Phase 5 releases + repo integration).
+- **Stack-frame local variables** (`vars`) rendering when the SDK sends them.
+- **Event attachments & screenshots**: store (blob store exists) + view.
+- **External issue trackers** (GitHub / Jira / Linear): create + link issues from an issue
+  (⚠️ **reverses a current non-goal** in `product-vision.md` — needs a scope decision first).
+**Exit:** a frame links to its source line, a regression names the suspect commit, and an issue can be
+pushed to the team's tracker.
+
+## Phase 15 — User feedback & feature flags ☐
+**Goal:** richer event context — what the user said, and what flags were on.
+- **User Feedback**: feedback widget endpoint + crash-report feedback linked to events/issues; a
+  feedback inbox (the left-nav "User Feedback").
+- **Feature flags**: capture flag evaluations in event context; show a flags panel; surface a recent
+  flag change as a suspect signal ("View all tags and feature flags").
+**Exit:** a crash can carry the user's description and the feature-flag state at the time it happened.
+
+### Issue-experience polish (fold into Phase 2 follow-ups)
+Smaller enrichments visible in the screenshot, not worth their own phase: **Highlights** panel
+(curated, editable key fields) · **Culture / SDK / session / Trace-details** context cards ·
+**geo/IP enrichment** of the user · richer **breadcrumb rendering** (search + level/type filter +
+structured fetch/http/db entries) · **resolve-in-next-release**.
+
+### Still explicitly out of scope
+Session Replay · native (dSYM/PDB) symbolication · **AI assistant** (Sentry's "Seer Autofix") ·
+per-team RBAC. See `docs/steering/product-vision.md`.
+
+---
+
 ### Cross-cutting (every phase)
 Tests ship with code · OpenAPI updated with API changes · `docs/tasks.md` ticked · i18n keys for new
 UI strings · gates green.

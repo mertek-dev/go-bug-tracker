@@ -118,3 +118,42 @@ backend tasks within a phase can interleave.
 - [ ] backup/restore docs; index/N+1 perf pass
 - [ ] optional: Postgres adapter behind repository interface
 - [ ] security-review skill pass
+
+## Phase 12 — Issue triage & workflow depth (Sentry gap)
+- [ ] issue `priority` (high/medium/low): auto-derive (level+volume+users+trend) + manual override; filter + sort
+- [ ] substatus `new|ongoing|escalating|regressed`; generalize mute → **archive** with archive-until (escalating / N events / time); escalation detection
+- [ ] per-issue **user impact**: persist event user identity → distinct users-affected count + stat + sort/filter
+- [ ] **event-to-event navigation** on detail (older/newer/first/latest/recommended)
+- [ ] **tag value distribution** (percent breakdown per tag) + dedicated Tags view (All/Custom/Application/Client/Other) + top-tags sidebar
+- [ ] per-issue events+users **time-series chart** w/ environment + date-range filters (upgrade 24h sparkline)
+- [ ] **saved searches / custom views** (named reusable filters)
+- [ ] **advanced search grammar** (`is:`/`assigned:`/`level:`/`environment:` qualifiers + boolean)
+- [ ] **seen-by / participants / subscriptions** + `@mention` in comments
+- [ ] tests + i18n + OpenAPI
+
+## Phase 13 — Grouping intelligence & noise control (Sentry gap)
+- [ ] **grouping-info UI** ("why grouped": config, hash, fingerprint values + variants)
+- [ ] **merge / unmerge** issues + **similar issues** surfacing (heuristic)
+- [ ] **custom fingerprint rules** (server-side) + grouping tweaks (in-app frame selection, message parameterization)
+- [ ] **inbound filters** (drop crawlers / legacy browsers / localhost / denylisted message|release before storage)
+- [ ] tests + i18n + OpenAPI
+
+## Phase 14 — Source context & integrations (Sentry gap)
+- [ ] **code mapping**: frame path → repo (GitHub/GitLab) + "open in repo" links on frames
+- [ ] **suspect commits**: release commits → blame likely-causing commit/author (needs Phase 5)
+- [ ] **stack-frame local variables** (`vars`) rendering
+- [ ] **event attachments & screenshots** (store via blob store + view)
+- [ ] **external issue trackers** (GitHub/Jira/Linear create+link) — ⚠️ reverses a product-vision non-goal; confirm scope first
+- [ ] tests + i18n + OpenAPI
+
+## Phase 15 — User feedback & feature flags (Sentry gap)
+- [ ] **user feedback** widget endpoint + crash-report feedback linked to events/issues + inbox
+- [ ] **feature flags** evaluations in event context + flags panel + flag-change suspect signal
+- [ ] tests + i18n + OpenAPI
+
+## Phase 2 follow-ups (issue-experience polish, Sentry gap)
+- [ ] **Highlights** panel (curated, editable key fields)
+- [ ] **Culture / SDK / session / Trace-details** context cards
+- [ ] **geo/IP enrichment** of the user context
+- [ ] richer **breadcrumb rendering** (search + level/type filter + structured fetch/http/db)
+- [ ] **resolve-in-next-release**

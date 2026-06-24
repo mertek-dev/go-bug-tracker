@@ -1,8 +1,8 @@
 # Ingestion protocol (Sentry compatibility contract)
 
-This is the authoritative spec for our Sentry-SDK-compatible intake. Sources: Sentry's developer
-docs (develop.sentry.dev) and the bugsink reference implementation. Our compatibility tests in
-`internal/ingest/testdata/` pin this behavior.
+This is the authoritative spec for our Sentry-SDK-compatible intake. Source: Sentry's developer
+documentation (develop.sentry.dev). Our compatibility tests in `internal/ingest/testdata/` pin
+this behavior.
 
 ## 1. DSN
 
@@ -42,7 +42,7 @@ Resolution order:
 Parse the header by stripping the `Sentry ` prefix and splitting comma-separated `k=v` pairs. Then
 resolve the project by the path `project_number` and verify the resolved `sentry_key` matches an
 active `project_keys` row. On mismatch/not-found → `403` (body includes the expected DSN to aid
-debugging, mirroring bugsink). `sentry_secret`/`sentry_timestamp` are ignored.
+debugging). `sentry_secret`/`sentry_timestamp` are ignored.
 
 ## 4. Envelope format
 

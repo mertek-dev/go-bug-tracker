@@ -10,9 +10,9 @@ from **a small Go service backed by SQLite** (the SPA is served as static files,
 ## Why
 
 Official self-hosted Sentry requires Kafka, ClickHouse, Redis, Postgres, and ~20 containers.
-That is overkill for small/medium teams. Inspired by [bugsink](https://github.com/bugsink/bugsink),
-we deliver the same day-to-day developer value with one binary + one SQLite file, trivial to run
-and back up. Compatibility with the Sentry SDK ecosystem means zero client rewrites.
+That is overkill for small/medium teams. We deliver the same day-to-day developer value with one
+container + one SQLite file, trivial to run and back up. Compatibility with the Sentry SDK
+ecosystem means zero client rewrites.
 
 ## Principles
 

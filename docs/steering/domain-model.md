@@ -311,8 +311,8 @@ commit that mutates shared rows is serialized. To avoid read-modify-write races:
   WHERE id=? RETURNING next_short_id` — never `SELECT max()+1`.
 - **Denormalized counters** (`times_seen`, `issue_count`, `stored_event_count`, `issue_tags.times_seen`,
   `event_buckets.count`) are updated with in-place `UPDATE … SET x = x + ?`, inside the same
-  transaction as the event insert. Per-project work is committed atomically (bugsink's
-  `immediate_atomic` pattern) so two events for the same issue can't both think they created it.
+  transaction as the event insert. Per-project work is committed atomically (an immediate,
+  serialized per-project transaction) so two events for the same issue can't both think they created it.
 
 ## Conventions
 

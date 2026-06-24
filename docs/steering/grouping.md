@@ -1,7 +1,7 @@
 # Issue grouping
 
-Grouping decides whether a new event joins an existing **Issue** or opens a new one. Algorithm and
-intent follow bugsink; it is deterministic and runs in the **digest** stage.
+Grouping decides whether a new event joins an existing **Issue** or opens a new one. The algorithm
+is deterministic and runs in the **digest** stage.
 
 ## Algorithm
 

@@ -31,8 +31,8 @@
 
 ## The ingest / digest split (the central decision)
 
-Borrowed from bugsink. The HTTP **ingest** path must return in milliseconds under load, so it does
-only cheap, bounded work:
+The HTTP **ingest** path must return in milliseconds under load, so it does only cheap, bounded
+work:
 
 1. Resolve `sentry_key` (header → querystring → envelope `dsn`) and look up the project.
 2. Enforce per-project + global **quota** → `429` with `X-Sentry-Rate-Limits` if exceeded.
@@ -51,8 +51,8 @@ The **digest** worker (a bounded pool consuming the durable queue) does the expe
 - Run **retention eviction** if the project is over its event cap.
 - Evaluate **alert rules** and enqueue notification jobs (email/webhook/slack).
 
-Rationale (quoted bugsink intent): *"keep the server responsive in times of peak load."* A burst of
-events cannot stall intake because grouping/DB work is decoupled behind the queue.
+Rationale: keep the server responsive during peak load. A burst of events cannot stall intake
+because grouping/DB work is decoupled behind the queue.
 
 ## Layering & dependency rules
 

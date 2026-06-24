@@ -28,21 +28,21 @@ backend tasks within a phase can interleave.
 - [x] Enhanced project-create flow (UI): dedicated `/projects/new` page; tabbed platform grid (Popular/Frontend/Backend/Mobile/All) + search, framework logos via `@icons-pack/react-simple-icons`; required-`*` name; auto-derived editable slug; team `<select>` + inline "New team"; alert section mirrors Sentry's **"Set your alert frequency"** (radio: high-priority / threshold `N occurrences|users per interval` / create-later) + a Notify-via row (Email/Slack/Discord) — all **non-persisting placeholders** (wired up in Phase 10). Default `ui/public/env.js` stub added so `/env.js` never 404s. Brand-colored platform logos (dark-brand ones rendered light for the dark theme). Fixed-height app shell (sidebar bounded to viewport, main scrolls) so tall pages don't stretch the sidebar. Headless-verified.
 
 ## Phase 1 — Error ingestion core
-- [ ] `internal/ingest`: parse `X-Sentry-Auth` / querystring / envelope `dsn` → resolve sentry_key
-- [ ] project lookup `(project_id, sentry_key)`; 403 with expected-DSN body on mismatch
-- [ ] content-encoding decoders (gzip/deflate/br) as streams with dual size caps → 413
-- [ ] streaming envelope parser (header line + length-or-newline payloads); skip unknown item types
-- [ ] persist retained items to blob store (temp); enqueue digest job; `200 {"id":…}`
-- [ ] legacy `/store/` handler (bare event JSON)
-- [ ] CORS/OPTIONS for browser SDKs
-- [ ] `internal/digest`: job consumer, payload normalize/validate
-- [ ] grouping: extract type/value (last exception, synthetic→function, logmessage fallback), compose key, fingerprint `{{ default }}`, sha256, find/create Grouping+Issue
-- [ ] `migrations`: issues, groupings, events, turning_points, comments
-- [ ] atomic per-project digest commit: `short_id` via `UPDATE…RETURNING`, counters via `SET x=x+?` (no read-then-write races; test under `-race`)
-- [ ] persist Event (inline/blob), denormalized columns, counts, first/last seen; first_seen turning point
-- [ ] idempotency on `(project_id, event_id)`
-- [ ] fixtures: capture real envelopes (python/go/js/node) → `internal/ingest/testdata/`
-- [ ] tests: parser (incl. truncated/oversized/compressed), auth, grouping table, end-to-end ingest→digest
+- [x] `internal/ingest`: parse `X-Sentry-Auth` / querystring / envelope `dsn` → resolve sentry_key
+- [x] project lookup `(project_number, sentry_key)`; 403 on mismatch
+- [x] content-encoding decoders (gzip/deflate/br) + decompressed cap (`LimitReader`) → 413; compressed cap via Fiber `BodyLimit`
+- [x] streaming envelope parser (header line + length-or-newline payloads); non-`event` items ignored
+- [x] enqueue digest job per event; `200 {"id":…}` (raw event inline in the job for now; blob store deferred)
+- [x] legacy `/store/` handler (bare event JSON)
+- [x] CORS/OPTIONS for browser SDKs
+- [x] `internal/digest`: job consumer (`HandleJob`) wired to the worker pool
+- [x] grouping: algorithm (`internal/sentry` types + `internal/issues/grouping.go`) + DB find/create Grouping+Issue (`internal/digest`)
+- [x] `migrations/0004`: issues, groupings, events, turning_points
+- [x] atomic per-project digest commit: allocate `short_id` + counters via `SET x=x+?` (tested under `-race`)
+- [x] persist Event (inline) + denormalized columns + counts + first/last seen + first_seen turning point
+- [x] idempotency on `(project_id, event_id)`
+- [ ] fixtures: capture **real-SDK** envelopes (python/go/js/node) → `internal/ingest/testdata/` (compat hardening; currently representative hand-built fixtures)
+- [x] tests: parser (incl. oversized), auth/DSN, grouping table (9), digest store (`-race`), end-to-end pipeline; **live-verified** (HTTP envelope → 200 → grouped issue; bad key → 403)
 
 ## Phase 2 — Issue experience
 - [ ] issue list API: filters, cursor pagination, sort, per-issue volume series

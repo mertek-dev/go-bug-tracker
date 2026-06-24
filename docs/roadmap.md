@@ -25,8 +25,11 @@ Legend: ☐ not started · ◐ in progress · ☑ done
 **Exit:** `make dev` runs; first-run setup creates admin; create a project; copy its DSN.
 Migrations apply. CI gates green.
 
-## Phase 1 — Error ingestion core ☐  ← the compatibility milestone
+## Phase 1 — Error ingestion core ◐  ← the compatibility milestone (core done)
 **Goal:** a real Sentry SDK can send errors and they become grouped issues.
+**Status:** core complete + live-verified (envelope/store ingest → queue → digest → grouped issue;
+auth, content-encoding, idempotency, atomic counters). Remaining: capture real-SDK fixtures for
+compat hardening; quota/429 lands in Phase 3.
 - `internal/ingest`: DSN/auth resolution, quota check stub, content-encoding decode (gzip/deflate/br)
   with dual size caps, **streaming envelope parser**, legacy `/store/` handler, persist raw items.
 - Enqueue digest jobs; `200 {"id":…}` responses; `400/403/413` matrix.

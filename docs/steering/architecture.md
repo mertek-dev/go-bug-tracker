@@ -77,8 +77,12 @@ SDK → `POST /api/42/envelope/` → ingest (auth/quota/decode/parse) → blob t
   columns), transactions/spans, sessions, releases, monitors, users, sessions, alert rules, jobs.
 - **Large blobs** on disk (content-addressed): full event JSON over an inline threshold, attachments,
   source-map artifacts.
-- **WAL mode** + `busy_timeout` for concurrent reads during writes. A single writer (digest) keeps
-  contention low; the HTTP read path uses a separate read pool.
+- **WAL mode** + `busy_timeout`: many concurrent readers, one writer. SQLite serializes all writes,
+  so the digest worker pool parallelizes parsing/grouping **prep** but its DB commits effectively
+  serialize. Design accordingly: allocate `short_id` and bump counters with atomic
+  `UPDATE … RETURNING` / `SET x = x + ?` inside one per-project transaction — never read-then-write
+  (see `docs/steering/domain-model.md` → "Concurrency in digest"). The HTTP read path uses a
+  separate read connection pool so reads don't block on the writer.
 
 ## Scaling escape hatch
 
@@ -90,3 +94,8 @@ scope for now.
 
 `ui/` is a React SPA. In dev, Vite proxies `/api` → `:8080`. In production, `ui/dist` is embedded
 into the Go binary via `go:embed` and served by the same Fiber app (SPA fallback to `index.html`).
+
+> **Dev-build trap**: `go:embed ui/dist` fails to compile when `dist/` is absent (the dev case),
+> which would break `make dev`/air. Guard it: put the embed behind a `prod` build tag with a
+> dev-tag stub that serves nothing (the SPA comes from Vite in dev), and have CI/Docker build the UI
+> before the tagged Go build. `internal/transport/http` must compile with **and** without the tag.

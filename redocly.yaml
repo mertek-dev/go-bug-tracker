@@ -1,0 +1,14 @@
+# Redocly lint config for docs/openapi.yaml.
+rules:
+  # Sentry's ingest protocol REQUIRES trailing slashes on /api/{id}/envelope/ etc.
+  # This is deliberate, not a style slip — keep it off.
+  no-path-trailing-slash: off
+
+  # Skeleton-stage relaxations (tighten as the API fills in across roadmap phases):
+  operation-operationId: off
+  operation-4xx-response: off
+  operation-summary: warn
+  tag-description: off
+  info-license: off
+  info-contact: off
+  security-defined: warn

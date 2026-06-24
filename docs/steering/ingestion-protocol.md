@@ -7,14 +7,16 @@ docs (develop.sentry.dev) and the bugsink reference implementation. Our compatib
 ## 1. DSN
 
 ```
-{PROTOCOL}://{PUBLIC_KEY}@{HOST}/{PROJECT_ID}
+{PROTOCOL}://{PUBLIC_KEY}@{HOST}/{PROJECT_NUMBER}
 e.g.  https://a1b2c3d4e5f6@bugs.example.com/42
 ```
 
 - `PUBLIC_KEY` is the project's `sentry_key`. The secret-key segment
   (`{PUBLIC_KEY}:{SECRET_KEY}@`) is **deprecated**; the parser MUST NOT require it.
-- `PROJECT_ID` is a string path segment.
-- We **generate** DSNs for each project from `BASE_URL` + `project_id` + `sentry_key`, shown in
+- `PROJECT_NUMBER` is the project's **numeric** id (the `projects.project_number` sequence). It is
+  numeric — not the internal ULID — for maximum SDK compatibility (some SDKs validate that the DSN
+  project id is an integer). All routes below use `{project_id}` to mean this number.
+- We **generate** DSNs for each project from `BASE_URL` + `project_number` + `sentry_key`, shown in
   project settings with copy-paste SDK init snippets.
 
 ## 2. Endpoints (mounted under `/api/{project_id}/`)
@@ -38,8 +40,9 @@ Resolution order:
 3. **Envelope header** `dsn` (takes precedence if present and valid).
 
 Parse the header by stripping the `Sentry ` prefix and splitting comma-separated `k=v` pairs. Then
-look up the project by `(project_id, sentry_key)`. On mismatch/not-found → `403` (body includes the
-expected DSN to aid debugging, mirroring bugsink). `sentry_secret`/`sentry_timestamp` are ignored.
+resolve the project by the path `project_number` and verify the resolved `sentry_key` matches an
+active `project_keys` row. On mismatch/not-found → `403` (body includes the expected DSN to aid
+debugging, mirroring bugsink). `sentry_secret`/`sentry_timestamp` are ignored.
 
 ## 4. Envelope format
 

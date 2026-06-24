@@ -8,17 +8,18 @@ backend tasks within a phase can interleave.
 - [ ] `internal/config`: typed config struct + env parsing (godotenv in dev) + validation (required `SESSION_SECRET`, `BASE_URL`)
 - [ ] `internal/log`: slog setup (level from env, JSON in prod, text in dev)
 - [ ] `internal/ids`: ULID generator + tests
-- [ ] `internal/storage/sqlite`: open (WAL, busy_timeout), golang-migrate runner, read/write pools
-- [ ] `migrations/0001_init`: users, auth_sessions, api_tokens, projects, project_keys
+- [ ] `internal/storage/sqlite`: open (WAL, busy_timeout), golang-migrate runner (pin the **non-cgo** `modernc`/`sqlite` driver), separate read pool + single write conn
+- [ ] `migrations/0001_init`: users, auth_sessions, api_tokens, projects (incl. `project_number` UNIQUE + `next_short_id`), project_keys
 - [ ] `cmd/server`: bootstrap (config→db→migrate→services→http+workers), graceful shutdown, `migrate` subcommand
 - [ ] `internal/jobs`: jobs table migration, enqueue/lease/complete/fail, worker pool, backoff, tests (`-race`)
 - [ ] `internal/transport/http`: Fiber app, middleware (request-id, logging, recover, CSRF), `/healthz`, error envelope
-- [ ] embed `ui/dist` via go:embed + SPA fallback (prod) / proxy passthrough (dev)
-- [ ] `internal/auth`: argon2id hash/verify, users repo, sessions, login/logout, bootstrap admin
-- [ ] `internal/projects`: project + project_keys CRUD, DSN rendering from BASE_URL
+- [ ] embed `ui/dist` via go:embed **behind a `prod` build tag** + a dev-tag stub (so `go build ./...`/air compile without dist); SPA fallback in prod, Vite proxy in dev
+- [ ] `internal/auth`: argon2id hash/verify, users repo, sessions, login/logout, CSRF
+- [ ] `internal/auth`: first-run setup (`GET /setup/status`, `POST /setup` when no users) + optional `BOOTSTRAP_ADMIN_*` env pre-seed
+- [ ] `internal/projects`: project + project_keys CRUD, `project_number` allocation, DSN rendering (BASE_URL + project_number + key)
 - [ ] UI: wire paraglide-js (vite plugin, project.inlang, `messages/{en,vi}.json`, generated `src/translate`, biome-ignore generated dir)
-- [ ] UI: app shell/layout, login page, project list + create, project settings (DSN + SDK snippet)
-- [ ] `docs/openapi.yaml`: auth + projects paths
+- [ ] UI: app shell/layout, **setup wizard**, login page, project list + create, project settings (DSN + SDK snippet)
+- [ ] `docs/openapi.yaml`: setup + auth + projects paths
 - [ ] gates green; README dev instructions verified
 
 ## Phase 1 — Error ingestion core
@@ -32,6 +33,7 @@ backend tasks within a phase can interleave.
 - [ ] `internal/digest`: job consumer, payload normalize/validate
 - [ ] grouping: extract type/value (last exception, synthetic→function, logmessage fallback), compose key, fingerprint `{{ default }}`, sha256, find/create Grouping+Issue
 - [ ] `migrations`: issues, groupings, events, turning_points, comments
+- [ ] atomic per-project digest commit: `short_id` via `UPDATE…RETURNING`, counters via `SET x=x+?` (no read-then-write races; test under `-race`)
 - [ ] persist Event (inline/blob), denormalized columns, counts, first/last seen; first_seen turning point
 - [ ] idempotency on `(project_id, event_id)`
 - [ ] fixtures: capture real envelopes (python/go/js/node) → `internal/ingest/testdata/`
@@ -43,7 +45,8 @@ backend tasks within a phase can interleave.
 - [ ] state actions API: resolve / resolve-in-next-release / mute(until) / unmute / assign
 - [ ] regression detection in digest (resolved issue + newer release → reopen + alert)
 - [ ] comments API
-- [ ] `event_tags` table + indexing; tag filter + free-text `key:value` query parser
+- [ ] `event_tags` + per-issue `issue_tags` rollup (updated in digest); `event_buckets` volume rollup; **FTS5** `issues_fts` for free-text
+- [ ] `query=` parser: free-text → FTS5 MATCH, `key:value` → issue_tags; tag/level/env/release filters
 - [ ] UI: issue list (filters via nuqs, severity, sparkline, empty/loading states)
 - [ ] UI: issue detail (stacktrace in-app/system + highlighted line + context, breadcrumbs, tags, contexts, request/user)
 - [ ] UI: state controls, assignment, comments, activity timeline
@@ -73,7 +76,8 @@ backend tasks within a phase can interleave.
 - [ ] transaction/span ingestion (item type=transaction); spans table
 - [ ] trace assembly (trace_id/parent_span_id); link to errors via contexts.trace
 - [ ] performance list (slow txns, p50/75/95/99, throughput); trace waterfall UI
-- [ ] tests: percentile calc, trace assembly
+- [ ] separate perf retention (`perf_retention_days`) eviction sweep; honor SDK sampling (no server resampling)
+- [ ] tests: percentile calc, trace assembly, perf eviction
 
 ## Phase 7 — Profiling
 - [ ] profile ingestion + blob storage; aggregation

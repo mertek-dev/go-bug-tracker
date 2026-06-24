@@ -35,7 +35,12 @@ tracker. Go (Fiber) backend, React (TanStack Router) frontend in `ui/`. This fil
 - Add `package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock` under `ui/`. Bun only.
 - Introduce `react-router`. TanStack Router only.
 - Block the ingest HTTP handler on grouping/DB-heavy work — enqueue to the digest worker instead.
-- Trust SDK-supplied `project_id` without verifying `sentry_key` against the project.
+- Trust SDK-supplied `project_id` without verifying `sentry_key` against the project. (The DSN path
+  is the numeric `project_number`, not the internal ULID.)
+- Allocate `short_id` or bump denormalized counters with read-then-write — use atomic
+  `UPDATE … RETURNING` / `SET x = x + ?` (SQLite is single-writer; digest workers race otherwise).
+- `//go:embed ui/dist` without a `prod` build tag + dev stub — dev builds (`go build ./...`, air)
+  must compile when `ui/dist` is absent.
 - Decompress request bodies without enforcing BOTH compressed and decompressed size limits
   (decompression-bomb guard — see `docs/steering/ingestion-protocol.md`).
 - Add Session Replay, native (dSYM/PDB) symbolication, or multi-tenant orgs/teams without an

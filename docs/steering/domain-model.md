@@ -59,7 +59,8 @@ CREATE TABLE api_tokens (
 
 ```sql
 CREATE TABLE projects (
-  id            TEXT PRIMARY KEY,            -- ULID; used as {project_id} in DSN path
+  id            TEXT PRIMARY KEY,            -- ULID (internal references)
+  project_number INTEGER NOT NULL UNIQUE,    -- sequential int used in the DSN path /api/{project_number}/
   slug          TEXT NOT NULL UNIQUE,
   name          TEXT NOT NULL,
   platform      TEXT NOT NULL DEFAULT '',    -- hint: python, javascript, go, …
@@ -68,6 +69,9 @@ CREATE TABLE projects (
   quota_exceeded_until INTEGER,
   -- retention
   retention_max_events INTEGER NOT NULL DEFAULT 10000,
+  perf_retention_days  INTEGER NOT NULL DEFAULT 7,   -- performance data evicted on its own (shorter) clock
+  -- per-project sequences (atomic allocation; see "Concurrency in digest" below)
+  next_short_id INTEGER NOT NULL DEFAULT 1,   -- issue short_id counter
   -- denormalized counters
   issue_count INTEGER NOT NULL DEFAULT 0,
   stored_event_count INTEGER NOT NULL DEFAULT 0,
@@ -77,6 +81,8 @@ CREATE TABLE projects (
   alert_on_regression INTEGER NOT NULL DEFAULT 1,
   created_at INTEGER NOT NULL
 );
+-- project_number is what SDKs see; it is numeric for maximum SDK compatibility (some SDKs
+-- validate the DSN project id is an integer). The ULID id is used everywhere internally.
 CREATE TABLE project_keys (
   id          TEXT PRIMARY KEY,
   project_id  TEXT NOT NULL REFERENCES projects(id),
@@ -86,7 +92,8 @@ CREATE TABLE project_keys (
   created_at  INTEGER NOT NULL
 );
 ```
-A project may have multiple keys (rotation). Ingest looks up `(project_id, sentry_key, is_active)`.
+A project may have multiple keys (rotation). Ingest resolves the project by the DSN's
+`project_number` then verifies `(project.id, sentry_key, is_active)`.
 
 ## Issues, groupings, events
 
@@ -154,9 +161,43 @@ CREATE TABLE comments (
 );
 ```
 
-Tag indexing (for filtering issues by `environment`, `release`, custom tags) uses a normalized
-`event_tags(event_id, key, value)` table (added in the error-tracking phase); high-cardinality
-values are interned per project.
+### Tags, search & time-series rollups
+
+Tags live on events, but the UI filters and aggregates **issues** by tag — so digest maintains a
+per-issue rollup, not just a per-event index:
+
+```sql
+CREATE TABLE event_tags (   -- per-event, for an individual event's tag display
+  event_id TEXT NOT NULL REFERENCES events(id), key TEXT NOT NULL, value TEXT NOT NULL,
+  PRIMARY KEY (event_id, key)
+);
+CREATE TABLE issue_tags (   -- per-issue rollup, the table issue filters actually query
+  issue_id TEXT NOT NULL REFERENCES issues(id), key TEXT NOT NULL, value TEXT NOT NULL,
+  times_seen INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL,
+  PRIMARY KEY (issue_id, key, value)
+);
+CREATE INDEX idx_issue_tags_lookup ON issue_tags(key, value);
+```
+
+**Time-series rollups** (sparklines + dashboards) are pre-aggregated in digest into fixed buckets so
+no chart query scans `events`:
+
+```sql
+CREATE TABLE event_buckets (   -- hourly counts per issue and per project
+  scope TEXT NOT NULL,          -- 'issue' | 'project'
+  scope_id TEXT NOT NULL, bucket_ts INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (scope, scope_id, bucket_ts)
+);
+```
+
+**Free-text search** uses a SQLite **FTS5** virtual table over searchable issue text
+(`calculated_type`, `calculated_value`, `culprit`), kept in sync from digest:
+
+```sql
+CREATE VIRTUAL TABLE issues_fts USING fts5(issue_id UNINDEXED, content);
+```
+
+The `query=` filter parser splits free-text (→ FTS5 MATCH) from `key:value` tokens (→ `issue_tags`).
 
 ## Performance
 
@@ -261,9 +302,24 @@ CREATE TABLE jobs (   -- durable queue (digest, alert delivery, retention sweep,
 );
 ```
 
+## Concurrency in digest (correctness)
+
+SQLite has a single writer; the digest worker pool parallelizes parsing/grouping **prep**, but the
+commit that mutates shared rows is serialized. To avoid read-modify-write races:
+
+- **`short_id` allocation** uses an atomic bump: `UPDATE projects SET next_short_id = next_short_id+1
+  WHERE id=? RETURNING next_short_id` — never `SELECT max()+1`.
+- **Denormalized counters** (`times_seen`, `issue_count`, `stored_event_count`, `issue_tags.times_seen`,
+  `event_buckets.count`) are updated with in-place `UPDATE … SET x = x + ?`, inside the same
+  transaction as the event insert. Per-project work is committed atomically (bugsink's
+  `immediate_atomic` pattern) so two events for the same issue can't both think they created it.
+
 ## Conventions
 
-- All `*_count`/counters are **denormalized** and updated transactionally in digest.
+- Raw payloads are the source of truth; every queryable column is derivable, so reindex/backfill is
+  always possible. **List queries must never `SELECT data`/`blob` payloads** — only denormalized
+  columns — to keep scans cheap.
 - `event_id` uniqueness per project gives **idempotent** ingestion (duplicate SDK retries dropped).
-- Raw payloads are the source of truth; every queryable column is derivable from them, so reindex/
-  backfill is always possible.
+- **Performance data has its own retention** (`perf_retention_days`, default 7) evicted separately
+  from errors, since transactions/spans run far higher volume. SDK `traceSampleRate` is the primary
+  volume control; we store sampled transactions in full (incl. spans).

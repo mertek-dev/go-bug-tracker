@@ -1,4 +1,4 @@
-openapi: 3.1.0
+openapi: 3.0.3
 info:
   title: go-bug-tracker API
   version: 0.1.0
@@ -26,6 +26,7 @@ paths:
     post:
       tags: [ingest]
       summary: Ingest a Sentry envelope (modern, primary)
+      security: [{ sentryAuth: [] }]
       description: >
         Newline-delimited envelope. Auth via `X-Sentry-Auth` header, `?sentry_key=`
         querystring, or envelope `dsn`. Supports gzip/deflate/br with dual size caps.
@@ -65,6 +66,7 @@ paths:
     post:
       tags: [ingest]
       summary: Ingest a single event (legacy store endpoint)
+      security: [{ sentryAuth: [] }]
       parameters:
         - $ref: "#/components/parameters/ProjectId"
       requestBody:
@@ -125,6 +127,46 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/UserEnvelope" }
         "401": { $ref: "#/components/responses/Error" }
+
+  /api/_/setup/status:
+    get:
+      tags: [auth]
+      summary: First-run setup status (is the install initialized?)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      needs_setup: { type: boolean, description: "true when no users exist yet" }
+
+  /api/_/setup:
+    post:
+      tags: [auth]
+      summary: Create the first admin (only allowed when needs_setup is true)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                display_name: { type: string }
+      responses:
+        "200":
+          description: Admin created + logged in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserEnvelope" }
+        "409": { $ref: "#/components/responses/Error" }   # already initialized
 
   # ---------------- App API: projects ----------------
   /api/_/projects:
@@ -291,7 +333,8 @@ components:
       in: path
       name: project_id
       required: true
-      schema: { type: string }
+      description: "The numeric project_number used in the DSN (not the internal ULID)."
+      schema: { type: integer }
     Id:
       in: path
       name: id
@@ -313,6 +356,13 @@ components:
     bearerToken:
       type: http
       scheme: bearer
+    sentryAuth:
+      type: apiKey
+      in: header
+      name: X-Sentry-Auth
+      description: >
+        Sentry SDK auth. Carries `sentry_key` (the project's public DSN key). May alternatively be
+        supplied as the `?sentry_key=` query parameter or the envelope `dsn` header.
 
   schemas:
     Error:
@@ -355,7 +405,8 @@ components:
     Project:
       type: object
       properties:
-        id: { type: string }
+        id: { type: string, description: "internal ULID" }
+        project_number: { type: integer, description: "numeric id used in the DSN path" }
         slug: { type: string }
         name: { type: string }
         platform: { type: string }

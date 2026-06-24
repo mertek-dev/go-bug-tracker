@@ -14,11 +14,14 @@ Legend: ☐ not started · ◐ in progress · ☑ done
 - `internal/storage/sqlite` (open, WAL, golang-migrate runner) + `cmd/server migrate`.
 - `internal/jobs` durable SQLite queue + bounded worker pool (retry/backoff).
 - `internal/transport/http` Fiber app, middleware (request-id, logging, recover), `/healthz`,
-  embedded `ui/dist` + SPA fallback.
-- `internal/auth`: users, argon2id, sessions, login/logout, bootstrap admin, CSRF.
-- `internal/projects`: project CRUD + `project_keys` (sentry_key) + DSN rendering.
-- UI shell: app layout, login page, project list/create, project settings showing DSN + snippet.
-**Exit:** `make dev` runs; log in; create a project; copy its DSN. Migrations apply. CI gates green.
+  embedded `ui/dist` + SPA fallback **behind a `prod` build tag** (dev builds compile without dist).
+- `internal/auth`: users, argon2id, sessions, login/logout, CSRF, **first-run setup wizard**
+  (`/setup` when no users) + optional `BOOTSTRAP_ADMIN_*` env pre-seed.
+- `internal/projects`: project CRUD, **numeric `project_number` sequence**, `project_keys`
+  (sentry_key) + DSN rendering (`BASE_URL` + project_number + key).
+- UI shell: app layout, setup wizard, login page, project list/create, project settings (DSN + snippet).
+**Exit:** `make dev` runs; first-run setup creates admin; create a project; copy its DSN.
+Migrations apply. CI gates green.
 
 ## Phase 1 — Error ingestion core ☐  ← the compatibility milestone
 **Goal:** a real Sentry SDK can send errors and they become grouped issues.
@@ -39,8 +42,9 @@ with readable stacktraces. Duplicate `event_id` is idempotent.
   breadcrumbs, tags, contexts, request/user; event-to-event navigation; activity timeline.
 - State: resolve / resolve-in-next-release / mute(until) / unmute / **regression** reopen; assign;
   comments.
-- `event_tags` indexing for tag filters. Basic **email-on-new-issue / regression** hook.
-**Exit:** an on-call dev can find, read, assign, comment on, and resolve an error end to end.
+- `event_tags` + per-issue `issue_tags` rollup for tag filters; `event_buckets` rollup for volume
+  sparklines; **FTS5** index for free-text `query=`. Basic **email-on-new-issue / regression** hook.
+**Exit:** an on-call dev can find (by tag/text), read, assign, comment on, and resolve an error.
 
 ## Phase 3 — Quota, rate limiting & retention ☐
 **Goal:** bounded resource use under sustained/bursty load.
@@ -66,10 +70,13 @@ with readable stacktraces. Duplicate `event_id` is idempotent.
 
 ## Phase 6 — Performance & tracing ☐
 **Goal:** transactions and distributed traces.
-- Transaction/span ingestion; trace assembly via `trace_id`/`parent_span_id`.
+- Transaction/span ingestion; trace assembly via `trace_id`/`parent_span_id`. Volume is controlled by
+  the SDK's `traceSampleRate`; we store sampled transactions in full and evict perf data on its own
+  shorter clock (`perf_retention_days`), independent of error retention.
 - Performance list (slow transactions, p50/75/95/99, throughput); trace waterfall view; link
   errors ↔ traces via `contexts.trace`.
-**Exit:** a traced request shows its span waterfall and links to any errors on the same trace.
+**Exit:** a traced request shows its span waterfall and links to any errors on the same trace; perf
+data stays bounded under high transaction volume.
 
 ## Phase 7 — Profiling ☐
 **Goal:** flamegraphs for slow code.

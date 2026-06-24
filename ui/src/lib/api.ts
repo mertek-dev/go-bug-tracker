@@ -35,6 +35,71 @@ export interface Project {
 	created_at: string;
 }
 
+export interface Issue {
+	id: string;
+	short_id: number;
+	title: string;
+	type: string;
+	value: string;
+	culprit: string;
+	level: string;
+	status: "unresolved" | "resolved" | "ignored";
+	is_muted: boolean;
+	times_seen: number;
+	first_seen: string;
+	last_seen: string;
+	first_release?: string;
+	last_release?: string;
+}
+
+// Raw Sentry event payload — loosely typed; we render whatever is present.
+export interface SentryFrame {
+	filename?: string;
+	abs_path?: string;
+	module?: string;
+	function?: string;
+	lineno?: number;
+	colno?: number;
+	in_app?: boolean;
+	context_line?: string;
+	pre_context?: string[];
+	post_context?: string[];
+}
+export interface SentryException {
+	type?: string;
+	value?: string;
+	stacktrace?: { frames?: SentryFrame[] };
+}
+export interface SentryBreadcrumb {
+	timestamp?: number | string;
+	type?: string;
+	category?: string;
+	level?: string;
+	message?: string;
+}
+export interface SentryEventData {
+	platform?: string;
+	transaction?: string;
+	environment?: string;
+	release?: string;
+	exception?: { values?: SentryException[] };
+	breadcrumbs?: { values?: SentryBreadcrumb[] };
+	contexts?: Record<string, Record<string, unknown>>;
+	tags?: Record<string, string>;
+	[k: string]: unknown;
+}
+export interface EventDetail {
+	id: string;
+	event_id: string;
+	issue_id: string;
+	timestamp: string;
+	level: string;
+	platform: string;
+	environment?: string;
+	release?: string;
+	data: SentryEventData;
+}
+
 /** Error carrying the API envelope's stable code + HTTP status. */
 export class ApiError extends Error {
 	readonly status: number;
@@ -54,11 +119,11 @@ function getCookie(name: string): string | undefined {
 
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 
-async function request<T>(
+async function call(
 	method: Method,
 	path: string,
 	body?: unknown,
-): Promise<T> {
+): Promise<unknown> {
 	const headers: Record<string, string> = {};
 	if (body !== undefined) headers["Content-Type"] = "application/json";
 	if (method !== "GET") {
@@ -73,7 +138,7 @@ async function request<T>(
 		body: body !== undefined ? JSON.stringify(body) : undefined,
 	});
 
-	if (res.status === 204) return undefined as T;
+	if (res.status === 204) return null;
 
 	let json: unknown = null;
 	try {
@@ -91,7 +156,30 @@ async function request<T>(
 			err?.message ?? "Request failed",
 		);
 	}
+	return json;
+}
+
+async function request<T>(
+	method: Method,
+	path: string,
+	body?: unknown,
+): Promise<T> {
+	const json = await call(method, path, body);
 	return (json as { data?: T } | null)?.data as T;
+}
+
+/** A page of list results plus the cursor for the next page. */
+export interface Page<T> {
+	data: T[];
+	next: string | null;
+}
+
+async function requestPage<T>(path: string): Promise<Page<T>> {
+	const json = (await call("GET", path)) as {
+		data?: T[];
+		meta?: { page?: { next?: string | null } };
+	} | null;
+	return { data: json?.data ?? [], next: json?.meta?.page?.next ?? null };
 }
 
 export const api = {
@@ -115,4 +203,27 @@ export const api = {
 		team_id?: string;
 	}) => request<Project>("POST", "/projects/", b),
 	getProject: (id: string) => request<Project>("GET", `/projects/${id}`),
+
+	listIssues: (
+		projectID: string,
+		params?: { status?: string; query?: string; cursor?: string },
+	) => {
+		const q = new URLSearchParams();
+		if (params?.status) q.set("status", params.status);
+		if (params?.query) q.set("query", params.query);
+		if (params?.cursor) q.set("cursor", params.cursor);
+		const qs = q.toString();
+		return requestPage<Issue>(
+			`/projects/${projectID}/issues${qs ? `?${qs}` : ""}`,
+		);
+	},
+	getIssue: (id: string) => request<Issue>("GET", `/issues/${id}`),
+	latestEvent: (issueID: string) =>
+		request<EventDetail>("GET", `/issues/${issueID}/events/latest`),
+	resolveIssue: (id: string) =>
+		request<Issue>("POST", `/issues/${id}/resolve`, {}),
+	muteIssue: (id: string, until?: string) =>
+		request<Issue>("POST", `/issues/${id}/mute`, { until }),
+	unmuteIssue: (id: string) =>
+		request<Issue>("POST", `/issues/${id}/unmute`, {}),
 };

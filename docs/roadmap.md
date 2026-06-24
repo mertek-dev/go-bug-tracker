@@ -85,14 +85,33 @@ UI `source-mapped` badge + per-frame indicator + source context in the stacktrac
 **Exit:** a `@sentry/react` production error shows original source frames, not minified. ✓
 (verified: `app.min.js:1:11 in n` → `src/checkout.ts:6 in total` with source context)
 
-## Phase 5 — Releases & health ☐
+## Phase 5 — Settings & account management ☐
+**Goal:** a real Settings area — manage your profile, add/manage users, and manage teams. Scope
+decision (locked): **single organization, global roles (`admin` | `member`), no per-team access
+isolation.** (Lifts the "no invites / no member management" gap; multi-org + per-team RBAC stay out.)
+- **Settings shell**: a `/settings` area with sub-nav (Profile · Security · Members · Teams ·
+  Organization); admin-only sections gated by the global role.
+- **Profile**: change display name + email + password; view + revoke active sessions.
+- **Security**: 2FA (TOTP) enroll/verify + API token management. (These two account bits used to live
+  under Hardening; they belong here.)
+- **Members**: invite users (signed invite link or admin-set temp password), member list, global
+  role (`admin`/`member`), deactivate/remove. (Closes the "no way to add a second user" gap.)
+- **Teams**: management UI — create / rename / delete teams, assign projects (no per-team
+  membership; teams stay an organizational grouping).
+- **Organization**: single-org settings — org name + defaults (default team, default retention).
+- **Enforce** the global role server-side on mutating admin endpoints (members, teams, org, project
+  delete) — first real authz beyond "authenticated".
+**Exit:** an admin can invite a teammate, who sets a password, signs in, edits their profile, and is
+restricted from admin-only settings.
+
+## Phase 6 — Releases & health ☐
 **Goal:** know which release is healthy.
 - Releases + deploys API/UI; associate events/issues to releases.
 - Session ingestion (`session`/`sessions`) → `session_aggregates`; crash-free rate, adoption.
 - Per-release regression signals; release detail + health UI.
 **Exit:** crash-free % and adoption per release; "regressed in 1.4.2" is visible and alertable.
 
-## Phase 6 — Performance & tracing ☐
+## Phase 7 — Performance & tracing ☐
 **Goal:** transactions and distributed traces.
 - Transaction/span ingestion; trace assembly via `trace_id`/`parent_span_id`. Volume is controlled by
   the SDK's `traceSampleRate`; we store sampled transactions in full and evict perf data on its own
@@ -102,25 +121,25 @@ UI `source-mapped` badge + per-frame indicator + source context in the stacktrac
 **Exit:** a traced request shows its span waterfall and links to any errors on the same trace; perf
 data stays bounded under high transaction volume.
 
-## Phase 7 — Profiling ☐
+## Phase 8 — Profiling ☐
 **Goal:** flamegraphs for slow code.
 - `profile` ingestion + blob storage; aggregation; flamegraph UI tied to transactions.
 **Exit:** open a slow transaction → view its flamegraph.
 
-## Phase 8 — Monitors (crons + uptime) ☐
+## Phase 9 — Monitors (crons + uptime) ☐
 **Goal:** alert on jobs that didn't run and endpoints that went down.
 - Cron `check_in` ingestion; schedule evaluation (missed/late/timeout) via scheduled job.
 - Uptime checks + HTTP poller (SSRF-guarded) + status history.
 - Monitors UI + alert integration.
 **Exit:** a missed cron and a downed URL both raise alerts with history.
 
-## Phase 9 — Dashboards ☐
+## Phase 10 — Dashboards ☐
 **Goal:** at-a-glance health.
 - Time-series aggregation (event volume, top issues, trends, crash-free over time).
 - Dashboard with configurable widgets; project + global views.
 **Exit:** a dashboard summarizes a project's health over a selectable period.
 
-## Phase 10 — Alerting engine ☐
+## Phase 11 — Alerting engine ☐
 **Goal:** flexible, multi-channel, reliable alerts.
 - Alert rule model + evaluation (new_issue, regression, unmute, volume_spike, monitor_fail) with
   env/threshold conditions and rate-limited delivery.
@@ -128,9 +147,10 @@ data stays bounded under high transaction volume.
 - Delivery via jobs with retry/backoff; digest/batching to avoid storms; delivery log UI.
 **Exit:** per-project rules fan out to email/webhook/slack reliably, with batching and a delivery log.
 
-## Phase 11 — Hardening & operability ☐
+## Phase 12 — Hardening & operability ☐
 **Goal:** production-grade.
-- 2FA (TOTP), API token management UI, server-side **data scrubbing** rules, audit log UI.
+- Server-side **data scrubbing** rules, audit log UI. (2FA + API-token management ship earlier, in
+  the Phase 5 Settings area.)
 - Security headers/CSP, SSRF allowlist config, backup/restore docs, perf passes (indexes, N+1).
 - **Optional:** Postgres adapter behind the repository interface for higher volume.
 **Exit:** security review passes; documented backup/restore; optional Postgres works.
@@ -140,11 +160,11 @@ data stays bounded under high transaction volume.
 ## Error-tracking depth (gap analysis vs Sentry's issue page)
 
 These phases close the feature gap between our issue experience and Sentry's. They are
-**depth on errors** rather than new product breadth, so they can interleave with Phases 5–11 —
-triage (Phase 12) in particular is the natural next step after Phase 2. Numbered for tracking, not
-strict ordering.
+**depth on errors** rather than new product breadth, so they can interleave with Phases 6–12 —
+triage (Phase 13) in particular is a natural follow-on to Phase 2. Numbered for tracking, not strict
+ordering.
 
-## Phase 12 — Issue triage & workflow depth ☐
+## Phase 13 — Issue triage & workflow depth ☐
 **Goal:** triage at scale the way Sentry does — priority, escalation, user impact, fast event nav.
 - **Priority** (`high|medium|low`): auto-derived (level + volume + user impact + trend) with manual
   override; filter + sort by priority.
@@ -168,7 +188,7 @@ strict ordering.
 **Exit:** an on-call engineer can prioritize, archive-until-escalating, see user impact, page through
 events, and slice by tag distribution — all from the issue page.
 
-## Phase 13 — Grouping intelligence & noise control ☐
+## Phase 14 — Grouping intelligence & noise control ☐
 **Goal:** explain and control grouping; drop noise before it costs storage.
 - **Grouping info UI** ("why was this grouped"): grouping config, hash, fingerprint values +
   variants (the screenshot's "Event Grouping Information" panel).
@@ -176,16 +196,16 @@ events, and slice by tag distribution — all from the issue page.
 - **Custom fingerprint rules** (server-side fingerprinting config) + grouping enhancements (in-app
   frame selection, message parameterization of numbers/UUIDs).
 - **Inbound filters**: drop events before storage by web crawler, legacy browser, localhost,
-  denylisted error message / release (complements Phase 11 scrubbing).
+  denylisted error message / release (complements Phase 12 scrubbing).
 **Exit:** an operator can see why events grouped, merge/split groups, tune fingerprinting, and filter
 out known-noise sources.
 
-## Phase 14 — Source context & integrations ☐
+## Phase 15 — Source context & integrations ☐
 **Goal:** connect frames to code and issues to the rest of the toolchain.
 - **Code mapping**: map stack-frame paths → source repo (GitHub/GitLab); "open in repo" links on
   frames; the screenshot's "Set up Code Mapping".
 - **Suspect commits**: associate a release's commits → blame the likely-causing commit + author
-  (builds on Phase 5 releases + repo integration).
+  (builds on Phase 6 releases + repo integration).
 - **Stack-frame local variables** (`vars`) rendering when the SDK sends them.
 - **Event attachments & screenshots**: store (blob store exists) + view.
 - **External issue trackers** (GitHub / Jira / Linear): create + link issues from an issue
@@ -193,7 +213,7 @@ out known-noise sources.
 **Exit:** a frame links to its source line, a regression names the suspect commit, and an issue can be
 pushed to the team's tracker.
 
-## Phase 15 — User feedback & feature flags ☐
+## Phase 16 — User feedback & feature flags ☐
 **Goal:** richer event context — what the user said, and what flags were on.
 - **User Feedback**: feedback widget endpoint + crash-report feedback linked to events/issues; a
   feedback inbox (the left-nav "User Feedback").

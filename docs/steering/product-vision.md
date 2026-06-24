@@ -43,9 +43,11 @@ ecosystem means zero client rewrites.
 
 - **Session Replay** (rrweb capture/playback) — large storage + player; deferred indefinitely.
 - **Native symbolication** (dSYM/PDB/debug files, minidumps) — JS source maps only.
-- **Per-team access isolation / RBAC** — Teams group projects, but there is no per-team membership
-  or access control yet (any authenticated user sees everything). Full multi-org isolation is out of
-  scope for now.
+- **Per-team access isolation / multi-org** — Teams group projects, but there is no per-team
+  membership or data isolation, and there is a single implicit organization. Any authenticated user
+  sees every project. Multi-org and per-team access control remain out of scope.
+  (In scope as of the Phase 5 decision: user **invites**, a **member list**, and **global roles**
+  `admin`/`member` enforced on admin actions — just not per-team isolation.)
 - **Issue-tracker sync** (Jira/GitHub/Linear) — not in the alerting set.
 - **Horizontal scale / multi-node** — one node; Postgres adapter is the scale escape hatch.
 

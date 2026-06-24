@@ -76,50 +76,61 @@ backend tasks within a phase can interleave.
 - [x] grouping uses resolved frames (resolver runs before `ComputeGrouping`); UI indicator — `source-mapped` badge + per-frame dot + original source context in `Stacktrace` — **headless-verified**
 - [x] tests (`-race`): VLQ round-trip, sourcemap parse/resolve-by-column/context-window, blob put/get/idempotent, service upload+resolve end-to-end (fixture), digest resolver-wiring (grouping + storage use resolved JSON); OpenAPI artifacts paths + Artifact schema (redocly valid)
 
-## Phase 5 — Releases & health
+## Phase 5 — Settings & account management
+Scope (locked): single org · global roles (admin/member) · no per-team isolation.
+- [ ] `/settings` shell + sub-nav (Profile · Security · Members · Teams · Organization); admin-only gating
+- [ ] Profile: update display_name/email/password; list + revoke active sessions
+- [ ] Security: 2FA (TOTP) enroll/verify + API token management (owned here, not Hardening)
+- [ ] Members: invite (signed link or temp password) + list + role (admin/member) + deactivate/remove
+- [ ] Teams: create/rename/delete + assign projects (management UI)
+- [ ] Organization: single-org settings (name + defaults)
+- [ ] enforce global role server-side on mutating admin endpoints (first authz beyond authenticated)
+- [ ] tests + i18n + OpenAPI
+
+## Phase 6 — Releases & health
 - [ ] releases + deploys API/UI; event→release association
 - [ ] session/sessions ingestion → session_aggregates; crash-free + adoption calc
 - [ ] per-release regression; release detail + health UI
 - [ ] tests: session rollups, crash-free math
 
-## Phase 6 — Performance & tracing
+## Phase 7 — Performance & tracing
 - [ ] transaction/span ingestion (item type=transaction); spans table
 - [ ] trace assembly (trace_id/parent_span_id); link to errors via contexts.trace
 - [ ] performance list (slow txns, p50/75/95/99, throughput); trace waterfall UI
 - [ ] separate perf retention (`perf_retention_days`) eviction sweep; honor SDK sampling (no server resampling)
 - [ ] tests: percentile calc, trace assembly, perf eviction
 
-## Phase 7 — Profiling
+## Phase 8 — Profiling
 - [ ] profile ingestion + blob storage; aggregation
 - [ ] flamegraph UI tied to transactions
 - [ ] tests
 
-## Phase 8 — Monitors
+## Phase 9 — Monitors
 - [ ] cron check_in ingestion; schedule (crontab/interval) eval → missed/late/timeout (scheduled job)
 - [ ] uptime checks + HTTP poller (SSRF-guarded) + results history
 - [ ] monitors UI + alert integration
 - [ ] tests: schedule eval edge cases, SSRF guard
 
-## Phase 9 — Dashboards
+## Phase 10 — Dashboards
 - [ ] time-series aggregation (volume, top issues, trends, crash-free over time)
 - [ ] dashboard UI with widgets; project + global
 - [ ] tests
 
-## Phase 10 — Alerting engine
+## Phase 11 — Alerting engine
 - [ ] alert_rules + alert_deliveries; rule evaluation (new_issue/regression/unmute/volume_spike/monitor_fail) with conditions
 - [ ] channels: email, webhook (generic + sentry-compatible payload), slack (app + actions)
 - [ ] delivery via jobs (retry/backoff); digest/batching; delivery log UI
 - [ ] tests: rule matching, batching, delivery retries
 
-## Phase 11 — Hardening & operability
-- [ ] 2FA (TOTP) enroll/verify; API token management UI
+## Phase 12 — Hardening & operability
 - [ ] data scrubbing rules (server-side) before storage
 - [ ] audit log + UI; security headers/CSP; SSRF allowlist config
 - [ ] backup/restore docs; index/N+1 perf pass
 - [ ] optional: Postgres adapter behind repository interface
 - [ ] security-review skill pass
+  (2FA + API-token management moved to Phase 5 — Settings.)
 
-## Phase 12 — Issue triage & workflow depth (Sentry gap)
+## Phase 13 — Issue triage & workflow depth (Sentry gap)
 - [ ] issue `priority` (high/medium/low): auto-derive (level+volume+users+trend) + manual override; filter + sort
 - [ ] substatus `new|ongoing|escalating|regressed`; generalize mute → **archive** with archive-until (escalating / N events / time); escalation detection
 - [ ] per-issue **user impact**: persist event user identity → distinct users-affected count + stat + sort/filter
@@ -131,22 +142,22 @@ backend tasks within a phase can interleave.
 - [ ] **seen-by / participants / subscriptions** + `@mention` in comments
 - [ ] tests + i18n + OpenAPI
 
-## Phase 13 — Grouping intelligence & noise control (Sentry gap)
+## Phase 14 — Grouping intelligence & noise control (Sentry gap)
 - [ ] **grouping-info UI** ("why grouped": config, hash, fingerprint values + variants)
 - [ ] **merge / unmerge** issues + **similar issues** surfacing (heuristic)
 - [ ] **custom fingerprint rules** (server-side) + grouping tweaks (in-app frame selection, message parameterization)
 - [ ] **inbound filters** (drop crawlers / legacy browsers / localhost / denylisted message|release before storage)
 - [ ] tests + i18n + OpenAPI
 
-## Phase 14 — Source context & integrations (Sentry gap)
+## Phase 15 — Source context & integrations (Sentry gap)
 - [ ] **code mapping**: frame path → repo (GitHub/GitLab) + "open in repo" links on frames
-- [ ] **suspect commits**: release commits → blame likely-causing commit/author (needs Phase 5)
+- [ ] **suspect commits**: release commits → blame likely-causing commit/author (needs Phase 6)
 - [ ] **stack-frame local variables** (`vars`) rendering
 - [ ] **event attachments & screenshots** (store via blob store + view)
 - [ ] **external issue trackers** (GitHub/Jira/Linear create+link) — ⚠️ reverses a product-vision non-goal; confirm scope first
 - [ ] tests + i18n + OpenAPI
 
-## Phase 15 — User feedback & feature flags (Sentry gap)
+## Phase 16 — User feedback & feature flags (Sentry gap)
 - [ ] **user feedback** widget endpoint + crash-report feedback linked to events/issues + inbox
 - [ ] **feature flags** evaluations in event context + flags panel + flag-change suspect signal
 - [ ] tests + i18n + OpenAPI

@@ -39,7 +39,7 @@ function ProjectSettingsPage() {
 	const dsn = project.keys?.[0]?.dsn ?? "";
 
 	return (
-		<div className="mx-auto max-w-3xl px-6 py-8">
+		<div className="px-6 py-8">
 			<Link
 				to="/projects/$projectId"
 				params={{ projectId }}

@@ -36,7 +36,7 @@ function ProjectsPage() {
 	}, []);
 
 	return (
-		<div className="mx-auto max-w-3xl px-6 py-8">
+		<div className="px-6 py-8">
 			<header className="mb-6 flex items-center justify-between">
 				<h1 className="font-semibold text-lg">{m.projects_title()}</h1>
 				<Link to="/projects/new" className={newProjectButton}>

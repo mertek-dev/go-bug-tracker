@@ -4,10 +4,14 @@
 dev:
 	cat concurrently.yaml | go run github.com/sandrolain/goncurrently@v1.2.0
 
-# Build the React app, then compile a single static Go binary that embeds it.
+# Build the SPA (ui/dist) plus the `server` and `run` binaries. The SPA is served
+# as files from DIST_DIR (not embedded), so these are separate artifacts:
+#   server  — the HTTP/API server (run with DIST_DIR=ui/dist to serve the SPA)
+#   run     — container entrypoint: injects runtime env into dist, then execs server
 build:
 	bun --cwd=ui install --frozen-lockfile && bun --cwd=ui run build && \
-	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o app.bin ./cmd/server
+	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o app.bin ./cmd/server && \
+	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o run.bin ./cmd/run
 
 test:
 	go test ./...
@@ -29,4 +33,4 @@ openapi-lint:
 	bunx @redocly/cli lint docs/openapi.yaml
 
 clean:
-	rm -f app.bin && rm -rf tmp ui/dist
+	rm -f app.bin run.bin && rm -rf tmp ui/dist dist

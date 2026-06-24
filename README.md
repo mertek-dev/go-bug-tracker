@@ -2,14 +2,20 @@
 
 A self-hosted, **lightweight, Sentry-SDK-compatible** error & performance tracker.
 Point any Sentry SDK at it (just change the DSN) and get issues, stacktraces, performance
-traces, release health, and alerting — from a single Go binary backed by SQLite.
+traces, release health, and alerting — from a small Go service backed by SQLite.
 
 ## Why
 
 Sentry's self-hosted stack is heavy (Kafka, ClickHouse, Redis, ~20 containers). This project
-targets the same developer experience for small/medium teams from **one binary + one SQLite
-file**, inspired by [bugsink](https://github.com/bugsink/bugsink) and our sibling project
-`go-docs`.
+targets the same developer experience for small/medium teams from **one container + one SQLite
+file**, inspired by [bugsink](https://github.com/bugsink/bugsink).
+
+## Status
+
+Early development. The backend foundations (config, SQLite + migrations, durable job queue,
+auth with first-run setup, projects + DSN keys, the App API) and the no-embed serving model are
+in place and tested. Ingestion, grouping, and the UI are next. See `docs/roadmap.md` for the
+phased plan and `docs/tasks.md` for live progress.
 
 ## Features (target)
 
@@ -32,10 +38,12 @@ file**, inspired by [bugsink](https://github.com/bugsink/bugsink) and our siblin
 | Ingestion    | Streaming Sentry envelope parser → digest worker queue |
 | Storage      | SQLite (`modernc.org/sqlite`, cgo-free, WAL); blob store for large payloads |
 | Frontend     | React 19 + Vite + TanStack Router (`ui/`), Tailwind v4, shadcn/ui |
+| Serving      | SPA served as **static files** from `DIST_DIR` (not embedded); runtime env injected at container boot by `cmd/run` |
 | Migrations   | golang-migrate (`migrations/`) |
 
 The **ingest** path is fast and side-effect-light; **digest** (grouping, storage, alerting) runs
-async. See `docs/steering/architecture.md`.
+async. The SPA is served as files (never `go:embed`-ed) so frontend changes don't recompile the
+backend. See `docs/steering/architecture.md`.
 
 ## Requirements
 
@@ -46,13 +54,27 @@ async. See `docs/steering/architecture.md`.
 ## Getting started
 
 ```bash
-cp .env.example .env          # edit SESSION_SECRET at minimum
+cp .env.example .env          # set SESSION_SECRET (32+ bytes) at minimum
 bun --cwd=ui install
 make dev                      # backend (:8080, air reload) + frontend (:3000, vite)
 ```
 
-Frontend dev server proxies `/api` → `http://localhost:8080`. Production builds embed the
-compiled UI into the Go binary (`make build` → `./app.bin`).
+In dev, Vite serves the SPA on `:3000` and proxies `/api` → `http://localhost:8080`. On an empty
+database the app shows a first-run setup wizard to create the admin (or pre-seed it with
+`BOOTSTRAP_ADMIN_*`).
+
+### Production / deployment
+
+```bash
+make build                    # builds ui/dist + the `server` and `run` binaries
+docker build -t go-bug-tracker .   # or build the container image
+```
+
+The SPA is **not** embedded in the binary. `server` serves the built SPA from `DIST_DIR`
+(default `./dist`) as static files, so a frontend-only change never recompiles the backend. In a
+container, the `run` entrypoint injects `VITE_*` env vars into `dist/env.js` (`window.__ENV__`)
+at boot — runtime reconfiguration without a rebuild — then execs `server`. See the `Dockerfile`
+and `docs/steering/architecture.md`.
 
 ## Documentation
 

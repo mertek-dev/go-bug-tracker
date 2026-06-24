@@ -1,7 +1,9 @@
 # Build output
 /app.bin
+/run.bin
 /tmp/
 /server
+/run
 
 # Runtime data (SQLite + WAL, blobs, uploaded artifacts)
 /data/
@@ -10,8 +12,9 @@
 .env
 .env.local
 
-# Embedded frontend build (built in CI/Docker)
+# Frontend build (built in CI/Docker; served from DIST_DIR, not embedded)
 /ui/dist/
+/dist/
 
 # Go
 *.test

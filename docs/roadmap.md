@@ -57,13 +57,19 @@ Deferred to later polish: resolve-in-next-release, event-to-event navigation.
   sparklines; **FTS5** index for free-text `query=`. Basic **email-on-new-issue / regression** hook.
 **Exit:** an on-call dev can find (by tag/text), read, assign, comment on, and resolve an error.
 
-## Phase 3 — Quota, rate limiting & retention ☐
+## Phase 3 — Quota, rate limiting & retention ☑
 **Goal:** bounded resource use under sustained/bursty load.
+**Status:** complete + live-verified — fixed-window quota (`internal/quota`, per-project + global,
+5min/hour/month) rejects over-budget ingest with `429` + `X-Sentry-Rate-Limits` + `Retry-After`;
+retention sweeper (`internal/retention`) evicts oldest/most-irrelevant events over
+`retention_max_events` while preserving `never_evict` first-seen/regression markers and repairing
+denormalized counts; `client_report` discarded events are counted and surfaced (with quota usage +
+`is_quota_exceeded`) via `GET /projects/:id/ingest-stats`.
 - Quota enforcement (per-project + global, 5min/hour/month) → `429` + `X-Sentry-Rate-Limits`.
-- Retention eviction by age + relevance once over `retention_max_events`; preserve first-seen/
-  regression (`never_evict`). Scheduled sweep job.
+- Retention eviction by relevance once over `retention_max_events`; preserve first-seen/regression
+  (`never_evict`). Background ticker sweep job.
 - `client_report` accounting; ingest metrics surfaced.
-**Exit:** a flood is shed with 429s without stalling; disk stays bounded at the configured cap.
+**Exit:** a flood is shed with 429s without stalling; disk stays bounded at the configured cap. ✓
 
 ## Phase 4 — JS source maps ☐
 **Goal:** readable stacktraces for minified JS.

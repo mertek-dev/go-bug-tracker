@@ -19,7 +19,7 @@ func (s *Server) handleIngestEnvelope(c *fiber.Ctx) error {
 		c.Get("X-Sentry-Auth"), c.Query("sentry_key"), c.Get("Content-Encoding"),
 		bytes.NewReader(c.Body()))
 	if err != nil {
-		return mapIngestError(err)
+		return s.mapIngestError(c, err)
 	}
 	return c.JSON(fiber.Map{"id": id})
 }
@@ -33,12 +33,22 @@ func (s *Server) handleIngestStore(c *fiber.Ctx) error {
 		c.Get("X-Sentry-Auth"), c.Query("sentry_key"), c.Get("Content-Encoding"),
 		bytes.NewReader(c.Body()))
 	if err != nil {
-		return mapIngestError(err)
+		return s.mapIngestError(c, err)
 	}
 	return c.JSON(fiber.Map{"id": id})
 }
 
-func mapIngestError(err error) error {
+func (s *Server) mapIngestError(c *fiber.Ctx, err error) error {
+	// Quota → 429 with Sentry rate-limit headers. Written directly so the headers
+	// survive into the response.
+	var qerr *ingest.QuotaError
+	if errors.As(err, &qerr) {
+		c.Set("X-Sentry-Rate-Limits", qerr.Header)
+		c.Set("Retry-After", strconv.Itoa(qerr.RetryAfter))
+		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+			"error": fiber.Map{"code": "rate_limited", "message": "quota exceeded"},
+		})
+	}
 	switch {
 	case errors.Is(err, ingest.ErrUnauthorized):
 		return apiErr(fiber.StatusForbidden, "invalid_dsn", "invalid project or key")

@@ -1,0 +1,136 @@
+// Package retention evicts stored events once a project exceeds its event cap.
+// First-seen and regression marker events are protected (never_evict); among the
+// rest, the most-irrelevant and oldest are evicted first. A background sweeper
+// runs this periodically.
+package retention
+
+import (
+	"context"
+	"database/sql"
+	"log/slog"
+	"time"
+)
+
+// Sweeper performs retention eviction.
+type Sweeper struct {
+	db        *sql.DB
+	maxEvents int
+	interval  time.Duration
+	log       *slog.Logger
+}
+
+// NewSweeper builds a retention sweeper. maxEvents is the per-project stored-event
+// cap; interval is how often Run sweeps.
+func NewSweeper(db *sql.DB, maxEvents int, interval time.Duration, log *slog.Logger) *Sweeper {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Sweeper{db: db, maxEvents: maxEvents, interval: interval, log: log}
+}
+
+// SweepProject evicts the oldest, most-irrelevant non-protected events for one
+// project down to the cap, then repairs the denormalized counters. Returns the
+// number of events deleted.
+func (s *Sweeper) SweepProject(ctx context.Context, projectID string) (int, error) {
+	if s.maxEvents <= 0 {
+		return 0, nil // unlimited
+	}
+	var stored int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM events WHERE project_id = ?`, projectID).Scan(&stored); err != nil {
+		return 0, err
+	}
+	overflow := stored - s.maxEvents
+	if overflow <= 0 {
+		return 0, nil
+	}
+
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM events WHERE id IN (
+			SELECT id FROM events
+			WHERE project_id = ? AND never_evict = 0
+			ORDER BY irrelevance DESC, received_at ASC, id ASC
+			LIMIT ?
+		)`, projectID, overflow)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return 0, nil
+	}
+
+	// Repair denormalized stored-event counts (times_seen is untouched — it counts
+	// all events ever seen, not just those still stored).
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE issues SET stored_event_count = (
+			SELECT COUNT(*) FROM events WHERE events.issue_id = issues.id
+		) WHERE project_id = ?`, projectID); err != nil {
+		return int(n), err
+	}
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE projects SET stored_event_count = (
+			SELECT COUNT(*) FROM events WHERE events.project_id = ?
+		) WHERE id = ?`, projectID, projectID); err != nil {
+		return int(n), err
+	}
+	return int(n), nil
+}
+
+// SweepAll evicts across every project currently over the cap. Returns total deleted.
+func (s *Sweeper) SweepAll(ctx context.Context) (int, error) {
+	if s.maxEvents <= 0 {
+		return 0, nil
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id FROM projects WHERE stored_event_count > ?`, s.maxEvents)
+	if err != nil {
+		return 0, err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+
+	total := 0
+	for _, id := range ids {
+		n, err := s.SweepProject(ctx, id)
+		if err != nil {
+			s.log.Warn("retention: sweep project failed", "project_id", id, "err", err)
+			continue
+		}
+		total += n
+	}
+	return total, nil
+}
+
+// Run sweeps on a ticker until ctx is cancelled. Intended to run in its own goroutine.
+func (s *Sweeper) Run(ctx context.Context) {
+	if s.maxEvents <= 0 || s.interval <= 0 {
+		s.log.Info("retention: sweeper disabled", "max_events", s.maxEvents)
+		return
+	}
+	ticker := time.NewTicker(s.interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if n, err := s.SweepAll(ctx); err != nil {
+				s.log.Warn("retention: sweep failed", "err", err)
+			} else if n > 0 {
+				s.log.Info("retention: evicted events", "deleted", n)
+			}
+		}
+	}
+}

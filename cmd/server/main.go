@@ -21,11 +21,14 @@ import (
 	"go-bug-tracker/internal/digest"
 	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/ingest"
+	"go-bug-tracker/internal/ingeststats"
 	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/jobs"
 	applog "go-bug-tracker/internal/log"
 	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/projects"
+	"go-bug-tracker/internal/quota"
+	"go-bug-tracker/internal/retention"
 	"go-bug-tracker/internal/storage/sqlite"
 	"go-bug-tracker/internal/teams"
 	httptransport "go-bug-tracker/internal/transport/http"
@@ -124,6 +127,13 @@ func run(args []string) error {
 		Logger: logger,
 	})
 
+	// Quota enforcement + ingest outcome accounting.
+	quotaSvc := quota.NewService(db,
+		quota.Limits{Per5Min: cfg.MaxEventsPer5Min, PerHour: cfg.MaxEventsPerHour, PerMonth: cfg.MaxEventsPerMonth},
+		quota.Limits{Per5Min: cfg.MaxEventsGlobalPer5Min, PerHour: cfg.MaxEventsGlobalPerHour, PerMonth: cfg.MaxEventsGlobalPerMonth},
+	)
+	statsRec := ingeststats.NewRecorder(db)
+
 	// Ingest → queue → digest pipeline.
 	queue := jobs.NewQueue(db)
 	digestStore := digest.NewStore(db)
@@ -131,9 +141,14 @@ func run(args []string) error {
 	ingestSvc := ingest.NewService(ingest.Config{
 		Projects:         projectsSvc,
 		Queue:            queue,
+		Quota:            quotaSvc,
+		Stats:            statsRec,
 		MaxEventBytes:    cfg.MaxEventBytes,
 		MaxEnvelopeBytes: cfg.MaxEnvelopeBytes,
 	})
+
+	// Retention eviction sweeper (background).
+	sweeper := retention.NewSweeper(db, cfg.RetentionMaxEvents, cfg.RetentionSweepInterval, logger)
 
 	// Background worker pool. Register handlers before Run.
 	pool := jobs.NewPool(queue, cfg.DigestWorkers, logger)
@@ -152,12 +167,15 @@ func run(args []string) error {
 		Events:   eventsSvc,
 		Comments: commentsSvc,
 		Ingest:   ingestSvc,
+		Quota:    quotaSvc,
+		Stats:    statsRec,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	go pool.Run(ctx)
+	go sweeper.Run(ctx)
 
 	listenErr := make(chan error, 1)
 	go func() {

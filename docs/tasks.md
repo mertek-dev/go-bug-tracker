@@ -59,15 +59,15 @@ backend tasks within a phase can interleave.
 - [x] UI: issue detail — stacktrace (in-app vs system + highlighted context line), tags, **breadcrumbs**, **context cards**, **request/user panels**, **activity timeline**, stats, Resolve/Ignore; project page restructured (issues primary, settings sub-page). Event-to-event nav pending.
 - [x] issue activity API (`GET /issues/:id/activity` over turning_points) + UI timeline — live-verified
 - [x] UI: state controls — resolve/ignore + activity timeline + assignment + comments (all done + live-verified)
-- [ ] basic email-on-new-issue / regression hook (precursor to Phase 10)
+- [x] basic email-on-new-issue / regression hook — done (see `internal/notify` above)
 - [x] tests + i18n + contract: issues repo/assign tests, comments tests, notify tests (`-race`), digest regression+notify test, e2e read; UI live-verified headless; i18n keys (en+vi); OpenAPI updated for assign/unmute/activity/stats/comments/users + Comment/TurningPoint/Bucket schemas (redocly: valid)
 
 ## Phase 3 — Quota, rate limiting & retention
-- [ ] quota counters (per-project + global; 5min/hour/month) + `is_quota_exceeded`
-- [ ] ingest returns 429 + `X-Sentry-Rate-Limits` (+ `Retry-After` fallback)
-- [ ] retention eviction (age + relevance scoring; never_evict for first-seen/regression); sweep job
-- [ ] client_report accounting; ingest stats endpoint
-- [ ] tests: quota math, 429 matrix, eviction keeps caps + preserves markers
+- [x] quota counters (`internal/quota`: per-project + global; fixed 5min/hour/month windows; UPSERT `count = count + n`) + `is_quota_exceeded` (surfaced in ingest-stats) — **live-verified**
+- [x] ingest returns 429 + `X-Sentry-Rate-Limits: <retry>:error:<scope>:quota_exceeded` + `Retry-After` (written directly so headers survive) — **live-verified** (200,200,429)
+- [x] retention eviction (`internal/retention`: evict oldest+most-irrelevant non-protected down to cap, preserve `never_evict` first-seen/regression markers, repair denormalized counters) + background ticker sweeper (`RETENTION_SWEEP_INTERVAL_SECONDS`) — **live-verified** (6→3, first-seen kept)
+- [x] client_report accounting (`discarded_events[].quantity` summed) + ingest stats endpoint (`GET /projects/:id/ingest-stats`: outcomes + quota usage/limits/exceeded) — **live-verified**
+- [x] tests (`-race`): quota math (windows/rollover/global/batch/usage), ingest 429 + client_report integration, ingeststats record/summary, retention eviction (keeps cap, preserves markers, repairs counters, sweep-all); OpenAPI ingest-stats + IngestStats schema (redocly valid)
 
 ## Phase 4 — JS source maps
 - [ ] artifact upload API (per release): source + sourcemap → blob store; `sourcemap_artifacts`

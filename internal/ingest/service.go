@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"go-bug-tracker/internal/digest"
+	"go-bug-tracker/internal/ingeststats"
+	"go-bug-tracker/internal/quota"
 )
 
 // Domain errors; the transport layer maps these to HTTP status codes.
@@ -16,6 +18,15 @@ var (
 	ErrPayloadTooLarge = errors.New("payload too large")
 	ErrBadRequest      = errors.New("malformed request")
 )
+
+// QuotaError signals the project/install is over quota. The transport layer maps
+// it to 429 with the Sentry rate-limit headers.
+type QuotaError struct {
+	RetryAfter int    // seconds
+	Header     string // X-Sentry-Rate-Limits value
+}
+
+func (e *QuotaError) Error() string { return "quota exceeded" }
 
 // ProjectResolver authenticates an inbound event by (project_number, sentry_key),
 // returning the internal project id.
@@ -28,19 +39,34 @@ type Enqueuer interface {
 	Enqueue(ctx context.Context, kind, payload string, runAt time.Time) (string, error)
 }
 
+// QuotaChecker enforces ingestion limits (satisfied by quota.Service).
+type QuotaChecker interface {
+	Allow(ctx context.Context, projectID string, n int) (quota.Decision, error)
+}
+
+// StatsRecorder records ingest outcomes (satisfied by ingeststats.Recorder).
+type StatsRecorder interface {
+	Record(ctx context.Context, projectID, outcome string, n int) error
+}
+
 // Config configures the ingest Service.
 type Config struct {
 	Projects         ProjectResolver
 	Queue            Enqueuer
+	Quota            QuotaChecker  // optional; nil disables quota enforcement
+	Stats            StatsRecorder // optional; nil disables outcome accounting
 	MaxEventBytes    int64
 	MaxEnvelopeBytes int64
 }
 
-// Service implements the Sentry-compatible intake. It authenticates, decodes,
-// parses, and enqueues a digest job per event — doing no grouping/storage itself.
+// Service implements the Sentry-compatible intake. It authenticates, enforces
+// quota, decodes, parses, and enqueues a digest job per event — doing no
+// grouping/storage itself.
 type Service struct {
 	projects         ProjectResolver
 	queue            Enqueuer
+	quota            QuotaChecker
+	stats            StatsRecorder
 	maxEventBytes    int64
 	maxEnvelopeBytes int64
 }
@@ -49,6 +75,8 @@ func NewService(cfg Config) *Service {
 	return &Service{
 		projects:         cfg.Projects,
 		queue:            cfg.Queue,
+		quota:            cfg.Quota,
+		stats:            cfg.Stats,
 		maxEventBytes:    cfg.MaxEventBytes,
 		maxEnvelopeBytes: cfg.MaxEnvelopeBytes,
 	}
@@ -74,9 +102,13 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 	limited := LimitReader(decoded, s.maxEnvelopeBytes)
 
 	var events [][]byte
+	clientDiscarded := 0
 	header, err := ParseEnvelope(limited, s.maxEventBytes, func(h ItemHeader, p []byte) error {
-		if h.Type == "event" {
+		switch h.Type {
+		case "event":
 			events = append(events, append([]byte(nil), p...))
+		case "client_report":
+			clientDiscarded += countDiscarded(p)
 		}
 		return nil
 	})
@@ -100,10 +132,18 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 		projectID = id
 	}
 
-	for _, raw := range events {
-		if err := s.enqueue(ctx, projectID, raw); err != nil {
+	s.record(ctx, projectID, ingeststats.OutcomeClientDiscarded, clientDiscarded)
+
+	if len(events) > 0 {
+		if err := s.checkQuota(ctx, projectID, len(events)); err != nil {
 			return "", err
 		}
+		for _, raw := range events {
+			if err := s.enqueue(ctx, projectID, raw); err != nil {
+				return "", err
+			}
+		}
+		s.record(ctx, projectID, ingeststats.OutcomeAccepted, len(events))
 	}
 	return header.EventID, nil
 }
@@ -131,15 +171,43 @@ func (s *Service) Store(ctx context.Context, projectNumber int64, authHeader, qu
 		}
 		return "", ErrBadRequest
 	}
+
+	if err := s.checkQuota(ctx, projectID, 1); err != nil {
+		return "", err
+	}
 	if err := s.enqueue(ctx, projectID, raw); err != nil {
 		return "", err
 	}
+	s.record(ctx, projectID, ingeststats.OutcomeAccepted, 1)
 
 	var probe struct {
 		EventID string `json:"event_id"`
 	}
 	_ = json.Unmarshal(raw, &probe)
 	return probe.EventID, nil
+}
+
+// checkQuota enforces limits and records a rate-limited outcome on rejection.
+func (s *Service) checkQuota(ctx context.Context, projectID string, n int) error {
+	if s.quota == nil {
+		return nil
+	}
+	d, err := s.quota.Allow(ctx, projectID, n)
+	if err != nil {
+		return err
+	}
+	if !d.Allowed {
+		s.record(ctx, projectID, ingeststats.OutcomeRateLimited, n)
+		return &QuotaError{RetryAfter: d.RetryAfter, Header: d.RateLimitHeader()}
+	}
+	return nil
+}
+
+func (s *Service) record(ctx context.Context, projectID, outcome string, n int) {
+	if s.stats == nil || n <= 0 {
+		return
+	}
+	_ = s.stats.Record(ctx, projectID, outcome, n)
 }
 
 func (s *Service) enqueue(ctx context.Context, projectID string, raw []byte) error {
@@ -149,4 +217,23 @@ func (s *Service) enqueue(ctx context.Context, projectID string, raw []byte) err
 	}
 	_, err = s.queue.Enqueue(ctx, digest.JobKind, payload, time.Time{})
 	return err
+}
+
+// countDiscarded sums the quantities in a client_report's discarded_events.
+func countDiscarded(payload []byte) int {
+	var report struct {
+		DiscardedEvents []struct {
+			Quantity int `json:"quantity"`
+		} `json:"discarded_events"`
+	}
+	if err := json.Unmarshal(payload, &report); err != nil {
+		return 0
+	}
+	total := 0
+	for _, d := range report.DiscardedEvents {
+		if d.Quantity > 0 {
+			total += d.Quantity
+		}
+	}
+	return total
 }

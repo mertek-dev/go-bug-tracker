@@ -38,6 +38,7 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Post("/", s.handleCreateProject)
 	proj.Get("/:id", s.handleGetProject)
 	proj.Get("/:id/issues", s.handleListIssues)
+	proj.Get("/:id/ingest-stats", s.handleIngestStats)
 
 	iss := api.Group("/issues", s.requireAuth)
 	iss.Get("/:id", s.handleGetIssue)

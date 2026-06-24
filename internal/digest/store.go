@@ -218,6 +218,11 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 			ids.New(), issueID, eventULID, nullStr(e.Release), recvMS); err != nil {
 			return Result{}, err
 		}
+		// Preserve the regression marker event from retention eviction.
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE events SET never_evict = 1 WHERE id = ?`, eventULID); err != nil {
+			return Result{}, err
+		}
 		regressed = true
 	}
 

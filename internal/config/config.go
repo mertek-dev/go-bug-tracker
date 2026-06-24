@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/joho/godotenv"
 )
@@ -27,14 +28,20 @@ type Config struct {
 	MaxEventBytes              int64
 	MaxAttachmentBytes         int64
 
-	// Quota / rate limiting.
+	// Quota / rate limiting (per-project).
 	MaxEventsPer5Min  int
 	MaxEventsPerHour  int
 	MaxEventsPerMonth int
 
+	// Quota / rate limiting (install-wide).
+	MaxEventsGlobalPer5Min  int
+	MaxEventsGlobalPerHour  int
+	MaxEventsGlobalPerMonth int
+
 	// Retention.
-	RetentionMaxEvents int
-	PerfRetentionDays  int
+	RetentionMaxEvents     int
+	RetentionSweepInterval time.Duration
+	PerfRetentionDays      int
 
 	// Workers.
 	DigestWorkers int
@@ -78,8 +85,13 @@ func Load() (*Config, error) {
 		MaxEventsPerHour:  getInt("MAX_EVENTS_PER_PROJECT_PER_HOUR", 20000),
 		MaxEventsPerMonth: getInt("MAX_EVENTS_PER_PROJECT_PER_MONTH", 1000000),
 
-		RetentionMaxEvents: getInt("RETENTION_MAX_EVENTS_PER_PROJECT", 10000),
-		PerfRetentionDays:  getInt("PERF_RETENTION_DAYS", 7),
+		MaxEventsGlobalPer5Min:  getInt("MAX_EVENTS_GLOBAL_PER_5MIN", 20000),
+		MaxEventsGlobalPerHour:  getInt("MAX_EVENTS_GLOBAL_PER_HOUR", 200000),
+		MaxEventsGlobalPerMonth: getInt("MAX_EVENTS_GLOBAL_PER_MONTH", 10000000),
+
+		RetentionMaxEvents:     getInt("RETENTION_MAX_EVENTS_PER_PROJECT", 10000),
+		RetentionSweepInterval: time.Duration(getInt("RETENTION_SWEEP_INTERVAL_SECONDS", 600)) * time.Second,
+		PerfRetentionDays:      getInt("PERF_RETENTION_DAYS", 7),
 
 		DigestWorkers: getInt("DIGEST_WORKERS", 4),
 

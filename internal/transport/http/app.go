@@ -17,8 +17,10 @@ import (
 	"go-bug-tracker/internal/config"
 	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/ingest"
+	"go-bug-tracker/internal/ingeststats"
 	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/projects"
+	"go-bug-tracker/internal/quota"
 	"go-bug-tracker/internal/teams"
 )
 
@@ -34,6 +36,8 @@ type Params struct {
 	Events   *events.Service
 	Comments *comments.Service
 	Ingest   *ingest.Service
+	Quota    *quota.Service
+	Stats    *ingeststats.Recorder
 }
 
 // Server wraps the Fiber app. This package is the only one that imports Fiber.
@@ -48,6 +52,8 @@ type Server struct {
 	events        *events.Service
 	comments      *comments.Service
 	ingest        *ingest.Service
+	quota         *quota.Service
+	stats         *ingeststats.Recorder
 	secureCookies bool
 }
 
@@ -63,6 +69,8 @@ func New(p Params) *Server {
 		events:        p.Events,
 		comments:      p.Comments,
 		ingest:        p.Ingest,
+		quota:         p.Quota,
+		stats:         p.Stats,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}
 

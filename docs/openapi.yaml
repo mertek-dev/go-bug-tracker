@@ -294,6 +294,28 @@ paths:
                   data: { type: array, items: { $ref: "#/components/schemas/Issue" } }
                   meta: { $ref: "#/components/schemas/PageMeta" }
 
+  /api/_/projects/{id}/ingest-stats:
+    get:
+      tags: [projects]
+      summary: Ingest outcome totals + current quota usage for a project
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - in: query
+          name: hours
+          schema: { type: integer, default: 24 }
+          description: "Outcome look-back window in hours."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/IngestStats" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /api/_/issues/{id}:
     get:
       tags: [issues]
@@ -658,3 +680,24 @@ components:
         author_name: { type: string }
         body: { type: string }
         created_at: { type: string, format: date-time }
+    QuotaUsage:
+      type: object
+      properties:
+        per_5min: { type: integer }
+        per_hour: { type: integer }
+        per_month: { type: integer }
+    IngestStats:
+      type: object
+      properties:
+        outcomes:
+          type: object
+          properties:
+            accepted: { type: integer }
+            rate_limited: { type: integer }
+            client_discarded: { type: integer }
+        quota:
+          type: object
+          properties:
+            usage: { $ref: "#/components/schemas/QuotaUsage" }
+            limits: { $ref: "#/components/schemas/QuotaUsage" }
+            is_quota_exceeded: { type: boolean }

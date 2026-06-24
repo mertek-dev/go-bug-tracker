@@ -1,0 +1,52 @@
+package digest
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"go-bug-tracker/internal/issues"
+	"go-bug-tracker/internal/sentry"
+)
+
+// JobKind is the queue kind for "digest one error event".
+const JobKind = "digest_event"
+
+// jobPayload is what the ingest stage enqueues: the owning project plus the raw
+// event JSON. (For Phase 1 the raw event travels inline; large payloads will move
+// to the blob store later.)
+type jobPayload struct {
+	ProjectID string `json:"project_id"`
+	Raw       string `json:"raw"`
+}
+
+// EncodeJob builds a digest job payload string.
+func EncodeJob(projectID, rawEvent string) (string, error) {
+	b, err := json.Marshal(jobPayload{ProjectID: projectID, Raw: rawEvent})
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// HandleJob processes one digest job: parse the event, group it, and persist.
+// Safe to call from a jobs worker.
+func (s *Store) HandleJob(ctx context.Context, payload string) error {
+	var p jobPayload
+	if err := json.Unmarshal([]byte(payload), &p); err != nil {
+		return fmt.Errorf("decode digest job: %w", err)
+	}
+	e, err := sentry.ParseEvent([]byte(p.Raw))
+	if err != nil {
+		return fmt.Errorf("parse event: %w", err)
+	}
+	_, err = s.Persist(ctx, PersistInput{
+		ProjectID:  p.ProjectID,
+		Event:      e,
+		Grouping:   issues.ComputeGrouping(e),
+		Raw:        p.Raw,
+		ReceivedAt: time.Now(),
+	})
+	return err
+}

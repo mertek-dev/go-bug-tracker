@@ -96,6 +96,16 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Project, error) 
 // List returns all projects (without keys).
 func (s *Service) List(ctx context.Context) ([]Project, error) { return s.repo.List(ctx) }
 
+// ResolveForIngest authenticates an inbound event: it returns the project id for
+// a (project_number, sentry_key) pair, or ErrProjectNotFound.
+func (s *Service) ResolveForIngest(ctx context.Context, projectNumber int64, sentryKey string) (string, error) {
+	p, _, err := s.repo.ResolveForIngest(ctx, projectNumber, sentryKey)
+	if err != nil {
+		return "", err
+	}
+	return p.ID, nil
+}
+
 // Get returns a project with its keys populated.
 func (s *Service) Get(ctx context.Context, id string) (*Project, error) {
 	p, err := s.repo.GetByID(ctx, id)

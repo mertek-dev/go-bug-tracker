@@ -1,0 +1,186 @@
+package digest
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"go-bug-tracker/internal/ids"
+	"go-bug-tracker/internal/issues"
+	"go-bug-tracker/internal/sentry"
+)
+
+// Store performs the atomic per-project digest commit: group → find/create issue
+// → insert event → bump counters, all in one transaction. SQLite serializes
+// writes, so per-project work is effectively serialized (no read-modify-write
+// races on short_id/counters). See docs/steering/architecture.md.
+type Store struct {
+	db *sql.DB
+}
+
+func NewStore(db *sql.DB) *Store { return &Store{db: db} }
+
+// PersistInput carries everything needed to store one digested event.
+type PersistInput struct {
+	ProjectID  string
+	Event      *sentry.Event
+	Grouping   issues.GroupingResult
+	Raw        string // raw event JSON, stored in events.data
+	ReceivedAt time.Time
+}
+
+// Result reports the outcome of persisting an event.
+type Result struct {
+	IssueID      string
+	EventID      string // internal ULID of the stored event
+	ShortID      int64
+	IssueCreated bool
+	Duplicate    bool // event_id already stored for this project (idempotent no-op)
+}
+
+// Persist stores one event, creating its issue/grouping on first sight.
+func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
+	e := in.Event
+	ts := e.Time()
+	if ts.IsZero() {
+		ts = in.ReceivedAt
+	}
+	tsMS := ts.UnixMilli()
+	recvMS := in.ReceivedAt.UnixMilli()
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Result{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Idempotency: drop a re-sent event_id.
+	var dup string
+	err = tx.QueryRowContext(ctx,
+		`SELECT id FROM events WHERE project_id = ? AND event_id = ?`, in.ProjectID, e.EventID).Scan(&dup)
+	if err == nil {
+		if cerr := tx.Commit(); cerr != nil {
+			return Result{}, cerr
+		}
+		return Result{Duplicate: true}, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return Result{}, err
+	}
+
+	// Find the grouping, or create issue + grouping.
+	var issueID, groupingID string
+	var shortID int64
+	issueCreated := false
+	err = tx.QueryRowContext(ctx,
+		`SELECT id, issue_id FROM groupings WHERE project_id = ? AND grouping_key_hash = ?`,
+		in.ProjectID, in.Grouping.Hash).Scan(&groupingID, &issueID)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		issueCreated = true
+		// Allocate short_id atomically; bump project issue_count.
+		if err := tx.QueryRowContext(ctx,
+			`SELECT next_short_id FROM projects WHERE id = ?`, in.ProjectID).Scan(&shortID); err != nil {
+			return Result{}, err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE projects SET next_short_id = next_short_id + 1, issue_count = issue_count + 1 WHERE id = ?`,
+			in.ProjectID); err != nil {
+			return Result{}, err
+		}
+		issueID = ids.New()
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO issues (id, project_id, short_id, calculated_type, calculated_value, culprit,
+				level, status, times_seen, stored_event_count, first_seen, last_seen,
+				first_release, last_release, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, 'unresolved', 0, 0, ?, ?, ?, ?, ?)`,
+			issueID, in.ProjectID, shortID, in.Grouping.Type, in.Grouping.Value, in.Grouping.Transaction,
+			levelOf(e), tsMS, tsMS, nullStr(e.Release), nullStr(e.Release), recvMS); err != nil {
+			return Result{}, err
+		}
+		groupingID = ids.New()
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO groupings (id, project_id, issue_id, grouping_key, grouping_key_hash, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?)`,
+			groupingID, in.ProjectID, issueID, in.Grouping.Key, in.Grouping.Hash, recvMS); err != nil {
+			return Result{}, err
+		}
+	case err != nil:
+		return Result{}, err
+	default:
+		_ = tx.QueryRowContext(ctx, `SELECT short_id FROM issues WHERE id = ?`, issueID).Scan(&shortID)
+	}
+
+	// Insert the event with denormalized columns.
+	eventULID := ids.New()
+	var lastFile, lastModule, lastFunc string
+	if cf := e.CrashFrame(); cf != nil {
+		lastFile, lastModule, lastFunc = cf.Filename, cf.Module, cf.Function
+	}
+	sdkName, sdkVersion := "", ""
+	if e.SDK != nil {
+		sdkName, sdkVersion = e.SDK.Name, e.SDK.Version
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO events (id, event_id, project_id, issue_id, grouping_id, received_at, timestamp,
+			level, platform, environment, release, dist, txn, server_name, logger, sdk_name, sdk_version,
+			calculated_type, calculated_value, last_frame_filename, last_frame_module, last_frame_function,
+			data, irrelevance, never_evict)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+		eventULID, e.EventID, in.ProjectID, issueID, groupingID, recvMS, tsMS,
+		levelOf(e), e.Platform, e.Environment, e.Release, e.Dist, e.Transaction, e.ServerName, e.Logger,
+		sdkName, sdkVersion, in.Grouping.Type, in.Grouping.Value, lastFile, lastModule, lastFunc,
+		in.Raw, b2i(issueCreated)); err != nil {
+		return Result{}, err
+	}
+
+	// Bump counters.
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE issues SET times_seen = times_seen + 1, stored_event_count = stored_event_count + 1,
+			last_seen = MAX(last_seen, ?), last_release = COALESCE(?, last_release) WHERE id = ?`,
+		tsMS, nullStr(e.Release), issueID); err != nil {
+		return Result{}, err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE projects SET digested_event_count = digested_event_count + 1,
+			stored_event_count = stored_event_count + 1 WHERE id = ?`, in.ProjectID); err != nil {
+		return Result{}, err
+	}
+
+	// First-seen milestone.
+	if issueCreated {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO turning_points (id, issue_id, event_id, kind, release, at)
+			 VALUES (?, ?, ?, 'first_seen', ?, ?)`,
+			ids.New(), issueID, eventULID, nullStr(e.Release), recvMS); err != nil {
+			return Result{}, err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return Result{}, err
+	}
+	return Result{IssueID: issueID, EventID: eventULID, ShortID: shortID, IssueCreated: issueCreated}, nil
+}
+
+func levelOf(e *sentry.Event) string {
+	if e.Level == "" {
+		return string(sentry.LevelError)
+	}
+	return string(e.Level)
+}
+
+func nullStr(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}

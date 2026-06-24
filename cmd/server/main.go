@@ -17,6 +17,8 @@ import (
 
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/config"
+	"go-bug-tracker/internal/digest"
+	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/jobs"
 	applog "go-bug-tracker/internal/log"
 	"go-bug-tracker/internal/projects"
@@ -83,9 +85,21 @@ func run(args []string) error {
 		return err
 	}
 
-	// Background worker pool. Handlers (digest, alerts, sweeps) register as features land.
+	// Ingest → queue → digest pipeline.
 	queue := jobs.NewQueue(db)
+	digestStore := digest.NewStore(db)
+	ingestSvc := ingest.NewService(ingest.Config{
+		Projects:         projectsSvc,
+		Queue:            queue,
+		MaxEventBytes:    cfg.MaxEventBytes,
+		MaxEnvelopeBytes: cfg.MaxEnvelopeBytes,
+	})
+
+	// Background worker pool. Register handlers before Run.
 	pool := jobs.NewPool(queue, cfg.DigestWorkers, logger)
+	pool.Register(digest.JobKind, func(ctx context.Context, job jobs.Job) error {
+		return digestStore.HandleJob(ctx, job.Payload)
+	})
 
 	srv := httptransport.New(httptransport.Params{
 		Config:   cfg,
@@ -94,6 +108,7 @@ func run(args []string) error {
 		Auth:     authSvc,
 		Teams:    teamsSvc,
 		Projects: projectsSvc,
+		Ingest:   ingestSvc,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

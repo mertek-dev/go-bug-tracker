@@ -1,0 +1,151 @@
+// Package sentry holds the wire types for the Sentry event payload (protocol v7)
+// that SDKs send, plus parsing helpers. These are shared by the ingest parser,
+// the grouping logic, and the digest stage. See docs/steering/ingestion-protocol.md.
+package sentry
+
+import (
+	"encoding/json"
+	"time"
+)
+
+// Level is the severity of an event.
+type Level string
+
+const (
+	LevelFatal   Level = "fatal"
+	LevelError   Level = "error"
+	LevelWarning Level = "warning"
+	LevelInfo    Level = "info"
+	LevelDebug   Level = "debug"
+)
+
+// Event is the subset of the Sentry v7 event payload we consume. The raw JSON is
+// always preserved separately; this typed view is for grouping + denormalization.
+type Event struct {
+	EventID     string          `json:"event_id"`
+	Timestamp   json.RawMessage `json:"timestamp"` // epoch seconds (number) or RFC3339 string
+	Platform    string          `json:"platform"`
+	Level       Level           `json:"level"`
+	Logger      string          `json:"logger"`
+	Transaction string          `json:"transaction"`
+	ServerName  string          `json:"server_name"`
+	Release     string          `json:"release"`
+	Dist        string          `json:"dist"`
+	Environment string          `json:"environment"`
+
+	Message     string              `json:"message"` // legacy top-level message
+	Logentry    *LogEntry           `json:"logentry"`
+	Exception   *ExceptionInterface `json:"exception"`
+	Fingerprint []string            `json:"fingerprint"`
+
+	SDK *SDK `json:"sdk"`
+}
+
+// LogEntry is a structured log message (preferred over the legacy `message`).
+type LogEntry struct {
+	Message   string `json:"message"`
+	Formatted string `json:"formatted"`
+}
+
+// ExceptionInterface wraps the chain of exceptions on an event.
+type ExceptionInterface struct {
+	Values []Exception `json:"values"`
+}
+
+// Exception is one entry in the exception chain.
+type Exception struct {
+	Type       string      `json:"type"`
+	Value      string      `json:"value"`
+	Module     string      `json:"module"`
+	Mechanism  *Mechanism  `json:"mechanism"`
+	Stacktrace *Stacktrace `json:"stacktrace"`
+}
+
+// Mechanism describes how an exception was captured.
+type Mechanism struct {
+	Type      string `json:"type"`
+	Synthetic bool   `json:"synthetic"`
+}
+
+// Stacktrace is an ordered list of frames (oldest first, crashing frame last).
+type Stacktrace struct {
+	Frames []Frame `json:"frames"`
+}
+
+// Frame is one stack frame.
+type Frame struct {
+	Filename    string `json:"filename"`
+	AbsPath     string `json:"abs_path"`
+	Module      string `json:"module"`
+	Function    string `json:"function"`
+	Lineno      int    `json:"lineno"`
+	Colno       int    `json:"colno"`
+	InApp       *bool  `json:"in_app"`
+	ContextLine string `json:"context_line"`
+}
+
+// SDK identifies the client that sent the event.
+type SDK struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// ParseEvent unmarshals a raw event payload into the typed view.
+func ParseEvent(raw []byte) (*Event, error) {
+	var e Event
+	if err := json.Unmarshal(raw, &e); err != nil {
+		return nil, err
+	}
+	return &e, nil
+}
+
+// MainException returns the last (most specific) exception in the chain, or nil.
+func (e *Event) MainException() *Exception {
+	if e.Exception == nil || len(e.Exception.Values) == 0 {
+		return nil
+	}
+	return &e.Exception.Values[len(e.Exception.Values)-1]
+}
+
+// CrashFrame returns the frame where the crash occurred — the last in-app frame
+// if any, otherwise the last frame — across the exception chain, or nil.
+func (e *Event) CrashFrame() *Frame {
+	if e.Exception == nil {
+		return nil
+	}
+	for i := len(e.Exception.Values) - 1; i >= 0; i-- {
+		st := e.Exception.Values[i].Stacktrace
+		if st == nil || len(st.Frames) == 0 {
+			continue
+		}
+		for j := len(st.Frames) - 1; j >= 0; j-- {
+			if f := st.Frames[j]; f.InApp != nil && *f.InApp {
+				return &st.Frames[j]
+			}
+		}
+		return &st.Frames[len(st.Frames)-1]
+	}
+	return nil
+}
+
+// Time parses the event timestamp (epoch seconds as a number, or an RFC3339
+// string). Returns the zero time if absent/unparseable.
+func (e *Event) Time() time.Time {
+	if len(e.Timestamp) == 0 {
+		return time.Time{}
+	}
+	var num float64
+	if err := json.Unmarshal(e.Timestamp, &num); err == nil {
+		sec := int64(num)
+		return time.Unix(sec, int64((num-float64(sec))*1e9)).UTC()
+	}
+	var str string
+	if err := json.Unmarshal(e.Timestamp, &str); err == nil {
+		for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
+			if t, err := time.Parse(layout, str); err == nil {
+				return t.UTC()
+			}
+		}
+	}
+	return time.Time{}
+}

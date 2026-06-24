@@ -14,6 +14,7 @@ import (
 
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/config"
+	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/teams"
 )
@@ -26,6 +27,7 @@ type Params struct {
 	Auth     *auth.Service
 	Teams    *teams.Service
 	Projects *projects.Service
+	Ingest   *ingest.Service
 }
 
 // Server wraps the Fiber app. This package is the only one that imports Fiber.
@@ -36,6 +38,7 @@ type Server struct {
 	auth          *auth.Service
 	teams         *teams.Service
 	projects      *projects.Service
+	ingest        *ingest.Service
 	secureCookies bool
 }
 
@@ -47,6 +50,7 @@ func New(p Params) *Server {
 		auth:          p.Auth,
 		teams:         p.Teams,
 		projects:      p.Projects,
+		ingest:        p.Ingest,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}
 
@@ -54,6 +58,7 @@ func New(p Params) *Server {
 		AppName:               "go-bug-tracker",
 		DisableStartupMessage: true,
 		ErrorHandler:          errorHandler,
+		BodyLimit:             int(p.Config.MaxEnvelopeCompressedBytes),
 	})
 	app.Use(requestid.New())
 	app.Use(recover.New())
@@ -61,6 +66,7 @@ func New(p Params) *Server {
 
 	s.registerSystemRoutes(app)
 	s.registerAPIRoutes(app)
+	s.registerIngestRoutes(app)
 	s.registerStaticRoutes(app, p.Config.DistDir) // must be last (catch-all SPA fallback)
 
 	s.app = app

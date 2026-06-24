@@ -36,3 +36,14 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Post("/", s.handleCreateProject)
 	proj.Get("/:id", s.handleGetProject)
 }
+
+// registerIngestRoutes mounts the Sentry-compatible intake under
+// /api/{project_id}/ (project_id = the numeric project_number). No CSRF / session
+// auth — events authenticate via sentry_key; CORS is open for browser SDKs.
+func (s *Server) registerIngestRoutes(app *fiber.App) {
+	g := app.Group("/api/:project_id", ingestCORS)
+	g.Options("/envelope/", func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	g.Post("/envelope/", s.handleIngestEnvelope)
+	g.Options("/store/", func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	g.Post("/store/", s.handleIngestStore)
+}

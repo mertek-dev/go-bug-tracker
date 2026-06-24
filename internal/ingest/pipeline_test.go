@@ -1,0 +1,105 @@
+package ingest_test
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"go-bug-tracker/internal/digest"
+	"go-bug-tracker/internal/ids"
+	"go-bug-tracker/internal/ingest"
+	"go-bug-tracker/internal/jobs"
+	"go-bug-tracker/internal/projects"
+	"go-bug-tracker/internal/storage/sqlite"
+	"go-bug-tracker/migrations"
+)
+
+func setupPipeline(t *testing.T) (*ingest.Service, *jobs.Queue, *digest.Store, *sql.DB, int64) {
+	t.Helper()
+	dsn := "file:" + filepath.Join(t.TempDir(), "pipe.db") + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	db, err := sqlite.Open(dsn)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	if err := sqlite.Migrate(db, migrations.FS); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	pid := ids.New()
+	const projectNumber int64 = 42
+	if _, err := db.Exec(`INSERT INTO projects (id, project_number, slug, name, created_at) VALUES (?, ?, 'p', 'P', ?)`,
+		pid, projectNumber, time.Now().UnixMilli()); err != nil {
+		t.Fatalf("seed project: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO project_keys (id, project_id, sentry_key, label, is_active, created_at) VALUES (?, ?, 'goodkey', 'default', 1, ?)`,
+		ids.New(), pid, time.Now().UnixMilli()); err != nil {
+		t.Fatalf("seed key: %v", err)
+	}
+
+	queue := jobs.NewQueue(db)
+	projectsSvc := projects.NewService(projects.NewRepository(db), projects.Config{BaseURL: "http://localhost:8080"})
+	svc := ingest.NewService(ingest.Config{
+		Projects:         projectsSvc,
+		Queue:            queue,
+		MaxEventBytes:    1 << 20,
+		MaxEnvelopeBytes: 100 << 20,
+	})
+	return svc, queue, digest.NewStore(db), db, projectNumber
+}
+
+func envelope(eventID, typ, value, txn string) string {
+	payload := fmt.Sprintf(`{"event_id":%q,"platform":"go","transaction":%q,"exception":{"values":[{"type":%q,"value":%q}]}}`,
+		eventID, txn, typ, value)
+	return fmt.Sprintf("{\"event_id\":%q}\n{\"type\":\"event\",\"length\":%d}\n%s\n", eventID, len(payload), payload)
+}
+
+func TestEnvelopePipeline(t *testing.T) {
+	svc, queue, store, db, num := setupPipeline(t)
+	ctx := context.Background()
+
+	id, err := svc.Envelope(ctx, num, "Sentry sentry_key=goodkey", "", "",
+		strings.NewReader(envelope("abc123", "ValueError", "boom", "GET /x")))
+	if err != nil {
+		t.Fatalf("Envelope: %v", err)
+	}
+	if id != "abc123" {
+		t.Errorf("returned id = %q, want abc123", id)
+	}
+
+	// A digest job was enqueued; run it.
+	job, err := queue.Dequeue(ctx)
+	if err != nil || job == nil {
+		t.Fatalf("dequeue = (%v, %v), want a job", job, err)
+	}
+	if job.Kind != digest.JobKind {
+		t.Fatalf("job kind = %q, want %q", job.Kind, digest.JobKind)
+	}
+	if err := store.HandleJob(ctx, job.Payload); err != nil {
+		t.Fatalf("HandleJob: %v", err)
+	}
+
+	// The event became a grouped issue.
+	var typ string
+	var seen int
+	if err := db.QueryRow(`SELECT calculated_type, times_seen FROM issues`).Scan(&typ, &seen); err != nil {
+		t.Fatalf("query issue: %v", err)
+	}
+	if typ != "ValueError" || seen != 1 {
+		t.Fatalf("issue = (%q, %d), want (ValueError, 1)", typ, seen)
+	}
+}
+
+func TestEnvelopeRejectsBadKey(t *testing.T) {
+	svc, _, _, _, num := setupPipeline(t)
+	_, err := svc.Envelope(context.Background(), num, "Sentry sentry_key=wrongkey", "", "",
+		strings.NewReader(envelope("e1", "E", "v", "t")))
+	if !errors.Is(err, ingest.ErrUnauthorized) {
+		t.Fatalf("err = %v, want ErrUnauthorized", err)
+	}
+}

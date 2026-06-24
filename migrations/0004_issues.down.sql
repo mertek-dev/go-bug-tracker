@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS turning_points;
+DROP TABLE IF EXISTS events;
+DROP TABLE IF EXISTS groupings;
+DROP TABLE IF EXISTS issues;

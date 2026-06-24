@@ -15,9 +15,11 @@ import (
 	"syscall"
 	"time"
 
+	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/config"
 	"go-bug-tracker/internal/jobs"
 	applog "go-bug-tracker/internal/log"
+	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/storage/sqlite"
 	httptransport "go-bug-tracker/internal/transport/http"
 	"go-bug-tracker/migrations"
@@ -62,11 +64,30 @@ func run(args []string) error {
 		return err
 	}
 
+	// Application services.
+	authSvc := auth.NewService(auth.NewRepository(db))
+	projectsSvc := projects.NewService(projects.NewRepository(db), projects.Config{
+		BaseURL:            cfg.BaseURL,
+		RetentionMaxEvents: cfg.RetentionMaxEvents,
+		PerfRetentionDays:  cfg.PerfRetentionDays,
+	})
+
+	// Optionally create the first admin from env (otherwise the web setup wizard handles it).
+	if err := authSvc.Bootstrap(context.Background(), cfg.BootstrapAdminEmail, cfg.BootstrapAdminPassword); err != nil {
+		return err
+	}
+
 	// Background worker pool. Handlers (digest, alerts, sweeps) register as features land.
 	queue := jobs.NewQueue(db)
 	pool := jobs.NewPool(queue, cfg.DigestWorkers, logger)
 
-	srv := httptransport.New(httptransport.Params{Config: cfg, DB: db, Logger: logger})
+	srv := httptransport.New(httptransport.Params{
+		Config:   cfg,
+		DB:       db,
+		Logger:   logger,
+		Auth:     authSvc,
+		Projects: projectsSvc,
+	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

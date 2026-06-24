@@ -1,0 +1,95 @@
+package http
+
+import (
+	"errors"
+
+	"github.com/gofiber/fiber/v2"
+
+	"go-bug-tracker/internal/auth"
+)
+
+type userView struct {
+	ID          string `json:"id"`
+	Email       string `json:"email"`
+	DisplayName string `json:"display_name"`
+	Role        string `json:"role"`
+}
+
+func toUserView(u *auth.User) userView {
+	return userView{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Role: u.Role}
+}
+
+func (s *Server) handleSetupStatus(c *fiber.Ctx) error {
+	needs, err := s.auth.NeedsSetup(c.UserContext())
+	if err != nil {
+		return err
+	}
+	return ok(c, fiber.Map{"needs_setup": needs})
+}
+
+func (s *Server) handleSetup(c *fiber.Ctx) error {
+	var body struct {
+		Email       string `json:"email"`
+		Password    string `json:"password"`
+		DisplayName string `json:"display_name"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	user, err := s.auth.Setup(c.UserContext(), body.Email, body.Password, body.DisplayName)
+	if err != nil {
+		return mapAuthError(err)
+	}
+	// Log the new admin in immediately.
+	sess, _, err := s.auth.Login(c.UserContext(), body.Email, body.Password, c.Get("User-Agent"), c.IP())
+	if err != nil {
+		return err
+	}
+	s.setSessionCookie(c, sess.ID, s.auth.SessionTTL())
+	return ok(c, toUserView(user))
+}
+
+func (s *Server) handleLogin(c *fiber.Ctx) error {
+	var body struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	sess, user, err := s.auth.Login(c.UserContext(), body.Email, body.Password, c.Get("User-Agent"), c.IP())
+	if err != nil {
+		return mapAuthError(err)
+	}
+	s.setSessionCookie(c, sess.ID, s.auth.SessionTTL())
+	return ok(c, toUserView(user))
+}
+
+func (s *Server) handleLogout(c *fiber.Ctx) error {
+	if sid := c.Cookies(sessionCookieName); sid != "" {
+		_ = s.auth.Logout(c.UserContext(), sid)
+	}
+	s.clearSessionCookie(c)
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (s *Server) handleMe(c *fiber.Ctx) error {
+	return ok(c, toUserView(currentUser(c)))
+}
+
+func mapAuthError(err error) error {
+	switch {
+	case errors.Is(err, auth.ErrInvalidCredentials):
+		return apiErr(fiber.StatusUnauthorized, "invalid_credentials", "email or password incorrect")
+	case errors.Is(err, auth.ErrAlreadyInitialized):
+		return apiErr(fiber.StatusConflict, "already_initialized", "setup has already been completed")
+	case errors.Is(err, auth.ErrWeakPassword):
+		return apiErr(fiber.StatusUnprocessableEntity, "weak_password", "password must be at least 8 characters")
+	case errors.Is(err, auth.ErrInvalidEmail):
+		return apiErr(fiber.StatusUnprocessableEntity, "invalid_email", "invalid email address")
+	case errors.Is(err, auth.ErrUserInactive):
+		return apiErr(fiber.StatusForbidden, "user_inactive", "this account is disabled")
+	default:
+		return err
+	}
+}

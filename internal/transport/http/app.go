@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -11,38 +12,54 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 
+	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/config"
+	"go-bug-tracker/internal/projects"
 )
 
 // Params carries the dependencies the HTTP layer needs.
 type Params struct {
-	Config *config.Config
-	DB     *sql.DB
-	Logger *slog.Logger
+	Config   *config.Config
+	DB       *sql.DB
+	Logger   *slog.Logger
+	Auth     *auth.Service
+	Projects *projects.Service
 }
 
 // Server wraps the Fiber app. This package is the only one that imports Fiber.
 type Server struct {
-	app *fiber.App
-	log *slog.Logger
+	app           *fiber.App
+	log           *slog.Logger
+	db            *sql.DB
+	auth          *auth.Service
+	projects      *projects.Service
+	secureCookies bool
 }
 
-// New builds the HTTP server with baseline middleware and routes. Feature routes
-// (ingest, auth, projects, ...) are registered here as they land.
+// New builds the HTTP server with baseline middleware and routes.
 func New(p Params) *Server {
+	s := &Server{
+		log:           p.Logger,
+		db:            p.DB,
+		auth:          p.Auth,
+		projects:      p.Projects,
+		secureCookies: strings.EqualFold(p.Config.Env, "production"),
+	}
+
 	app := fiber.New(fiber.Config{
 		AppName:               "go-bug-tracker",
 		DisableStartupMessage: true,
 		ErrorHandler:          errorHandler,
 	})
-
 	app.Use(requestid.New())
 	app.Use(recover.New())
 	app.Use(logger.New())
 
-	registerSystemRoutes(app, p)
+	s.registerSystemRoutes(app)
+	s.registerAPIRoutes(app)
 
-	return &Server{app: app, log: p.Logger}
+	s.app = app
+	return s
 }
 
 // Listen blocks serving on addr (e.g. ":8080").
@@ -51,22 +68,14 @@ func (s *Server) Listen(addr string) error { return s.app.Listen(addr) }
 // Shutdown gracefully drains in-flight requests.
 func (s *Server) Shutdown(ctx context.Context) error { return s.app.ShutdownWithContext(ctx) }
 
-func registerSystemRoutes(app *fiber.App, p Params) {
+func (s *Server) registerSystemRoutes(app *fiber.App) {
 	app.Get("/healthz", func(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(c.UserContext(), 2*time.Second)
 		defer cancel()
-		if err := p.DB.PingContext(ctx); err != nil {
+		if err := s.db.PingContext(ctx); err != nil {
 			return c.Status(fiber.StatusServiceUnavailable).
 				JSON(fiber.Map{"status": "unhealthy", "error": "database unavailable"})
 		}
 		return c.JSON(fiber.Map{"status": "ok"})
-	})
-
-	// Placeholder root until the SPA + API routes land.
-	app.Get("/", func(c *fiber.Ctx) error {
-		return c.JSON(fiber.Map{
-			"service": "go-bug-tracker",
-			"status":  "phase 0 — foundations",
-		})
 	})
 }

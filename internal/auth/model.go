@@ -1,0 +1,30 @@
+package auth
+
+import "time"
+
+// Roles. Single-tenant: a user's role is global.
+const (
+	RoleAdmin  = "admin"
+	RoleMember = "member"
+)
+
+// User is an account that can sign in to the dashboard.
+type User struct {
+	ID           string
+	Email        string
+	PasswordHash string
+	DisplayName  string
+	Role         string
+	IsActive     bool
+	CreatedAt    time.Time
+}
+
+// Session is a server-side login session referenced by an opaque cookie value.
+type Session struct {
+	ID        string
+	UserID    string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UserAgent string
+	IP        string
+}

@@ -1,29 +1,33 @@
 package http
 
-import "github.com/gofiber/fiber/v2"
+import (
+	"errors"
+
+	"github.com/gofiber/fiber/v2"
+)
 
 // errorHandler converts errors into the App API error envelope:
 //
 //	{ "error": { "code": "...", "message": "..." } }
 //
-// As domain error types are introduced they are mapped here to stable codes and
-// HTTP statuses (see docs/steering/api-conventions.md).
+// See docs/steering/api-conventions.md.
 func errorHandler(c *fiber.Ctx, err error) error {
-	code := fiber.StatusInternalServerError
-	msg := "internal server error"
-	errCode := "internal_error"
+	var ae *apiError
+	if errors.As(err, &ae) {
+		return c.Status(ae.status).JSON(fiber.Map{
+			"error": fiber.Map{"code": ae.code, "message": ae.message},
+		})
+	}
 
 	var fe *fiber.Error
-	if e, ok := err.(*fiber.Error); ok {
-		fe = e
-		code = e.Code
-		msg = e.Message
-		errCode = statusToCode(e.Code)
+	if errors.As(err, &fe) {
+		return c.Status(fe.Code).JSON(fiber.Map{
+			"error": fiber.Map{"code": statusToCode(fe.Code), "message": fe.Message},
+		})
 	}
-	_ = fe
 
-	return c.Status(code).JSON(fiber.Map{
-		"error": fiber.Map{"code": errCode, "message": msg},
+	return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+		"error": fiber.Map{"code": "internal_error", "message": "internal server error"},
 	})
 }
 

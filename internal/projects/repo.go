@@ -1,0 +1,176 @@
+package projects
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+)
+
+// ErrProjectNotFound is returned when no project matches the lookup.
+var ErrProjectNotFound = errors.New("project not found")
+
+// Repository persists projects and their DSN keys.
+type Repository interface {
+	// Create allocates the next project_number and inserts the project together
+	// with its initial key in one transaction, setting p.ProjectNumber.
+	Create(ctx context.Context, p *Project, key *ProjectKey) error
+	List(ctx context.Context) ([]Project, error)
+	GetByID(ctx context.Context, id string) (*Project, error)
+	GetByNumber(ctx context.Context, number int64) (*Project, error)
+	SlugExists(ctx context.Context, slug string) (bool, error)
+	ListKeys(ctx context.Context, projectID string) ([]ProjectKey, error)
+	// ResolveForIngest finds an active key by project_number + sentry_key.
+	ResolveForIngest(ctx context.Context, number int64, sentryKey string) (*Project, *ProjectKey, error)
+}
+
+type repo struct{ db *sql.DB }
+
+// NewRepository returns a SQLite-backed projects repository.
+func NewRepository(db *sql.DB) Repository { return &repo{db: db} }
+
+const projectColumns = `id, project_number, slug, name, platform, retention_max_events,
+	perf_retention_days, issue_count, stored_event_count, digested_event_count,
+	alert_on_new_issue, alert_on_regression, created_at`
+
+func (r *repo) Create(ctx context.Context, p *Project, key *ProjectKey) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var next int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(project_number), 0) + 1 FROM projects`).Scan(&next); err != nil {
+		return err
+	}
+	p.ProjectNumber = next
+
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO projects (id, project_number, slug, name, platform, retention_max_events,
+			perf_retention_days, issue_count, stored_event_count, digested_event_count,
+			alert_on_new_issue, alert_on_regression, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?)`,
+		p.ID, p.ProjectNumber, p.Slug, p.Name, p.Platform, p.RetentionMaxEvents,
+		p.PerfRetentionDays, b2i(p.AlertOnNewIssue), b2i(p.AlertOnRegression), p.CreatedAt.UnixMilli()); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO project_keys (id, project_id, sentry_key, label, is_active, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?)`,
+		key.ID, key.ProjectID, key.SentryKey, key.Label, b2i(key.IsActive), key.CreatedAt.UnixMilli()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *repo) List(ctx context.Context) ([]Project, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+projectColumns+` FROM projects ORDER BY created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Project
+	for rows.Next() {
+		p, err := scanProject(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *p)
+	}
+	return out, rows.Err()
+}
+
+func (r *repo) GetByID(ctx context.Context, id string) (*Project, error) {
+	return scanProjectRow(r.db.QueryRowContext(ctx, `SELECT `+projectColumns+` FROM projects WHERE id = ?`, id))
+}
+
+func (r *repo) GetByNumber(ctx context.Context, number int64) (*Project, error) {
+	return scanProjectRow(r.db.QueryRowContext(ctx, `SELECT `+projectColumns+` FROM projects WHERE project_number = ?`, number))
+}
+
+func (r *repo) SlugExists(ctx context.Context, slug string) (bool, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM projects WHERE slug = ?`, slug).Scan(&n)
+	return n > 0, err
+}
+
+func (r *repo) ListKeys(ctx context.Context, projectID string) ([]ProjectKey, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, project_id, sentry_key, label, is_active, created_at
+		 FROM project_keys WHERE project_id = ? ORDER BY created_at`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ProjectKey
+	for rows.Next() {
+		var k ProjectKey
+		var active int
+		var createdMS int64
+		if err := rows.Scan(&k.ID, &k.ProjectID, &k.SentryKey, &k.Label, &active, &createdMS); err != nil {
+			return nil, err
+		}
+		k.IsActive = active != 0
+		k.CreatedAt = time.UnixMilli(createdMS)
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
+func (r *repo) ResolveForIngest(ctx context.Context, number int64, sentryKey string) (*Project, *ProjectKey, error) {
+	var k ProjectKey
+	var active int
+	var createdMS int64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT k.id, k.project_id, k.sentry_key, k.label, k.is_active, k.created_at
+		 FROM project_keys k JOIN projects p ON p.id = k.project_id
+		 WHERE p.project_number = ? AND k.sentry_key = ? AND k.is_active = 1`, number, sentryKey).
+		Scan(&k.ID, &k.ProjectID, &k.SentryKey, &k.Label, &active, &createdMS)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, ErrProjectNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	k.IsActive = active != 0
+	k.CreatedAt = time.UnixMilli(createdMS)
+	p, err := r.GetByID(ctx, k.ProjectID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return p, &k, nil
+}
+
+type scanner interface{ Scan(dest ...any) error }
+
+func scanProject(s scanner) (*Project, error) {
+	var p Project
+	var alertNew, alertReg int
+	var createdMS int64
+	if err := s.Scan(&p.ID, &p.ProjectNumber, &p.Slug, &p.Name, &p.Platform, &p.RetentionMaxEvents,
+		&p.PerfRetentionDays, &p.IssueCount, &p.StoredEventCount, &p.DigestedEventCount,
+		&alertNew, &alertReg, &createdMS); err != nil {
+		return nil, err
+	}
+	p.AlertOnNewIssue = alertNew != 0
+	p.AlertOnRegression = alertReg != 0
+	p.CreatedAt = time.UnixMilli(createdMS)
+	return &p, nil
+}
+
+func scanProjectRow(row *sql.Row) (*Project, error) {
+	p, err := scanProject(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrProjectNotFound
+	}
+	return p, err
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}

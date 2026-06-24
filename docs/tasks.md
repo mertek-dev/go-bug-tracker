@@ -18,8 +18,8 @@ backend tasks within a phase can interleave.
 - [x] `internal/auth`: first-run setup (`GET /setup/status`, `POST /setup` when no users) + optional `BOOTSTRAP_ADMIN_*` env pre-seed
 - [x] `internal/projects`: project + project_keys CRUD, `project_number` allocation, DSN rendering (BASE_URL + project_number + key)
 - [x] `internal/transport/http`: App API routes (setup, auth login/logout/me, project list/create/get) — verified live end-to-end
-- [ ] UI: wire paraglide-js (vite plugin, project.inlang, `messages/{en,vi}.json`, generated `src/translate`, biome-ignore generated dir)
-- [ ] UI: app shell/layout, **setup wizard**, login page, project list + create, project settings (DSN + SDK snippet)
+- [x] UI: wire paraglide-js (vite plugin, project.inlang, `messages/{en,vi}.json`, generated `src/translate` gitignored, biome-ignored)
+- [x] UI: app shell/layout, **setup wizard**, login page, project list + create, project detail (DSN + SDK snippet); dark-first tokens, cva primitives, Zustand auth store, CSRF-aware API client
 - [x] `docs/openapi.yaml`: setup + auth + projects paths
 - [ ] gates green; README dev instructions verified
 

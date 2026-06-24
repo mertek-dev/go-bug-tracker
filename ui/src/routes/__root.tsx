@@ -1,28 +1,19 @@
-import { Outlet, createRootRoute } from '@tanstack/react-router'
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import { TanStackDevtools } from '@tanstack/react-devtools'
+import { createRootRoute, Outlet } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { FullscreenSpinner } from "#/components/ui/spinner";
+import { useAuth } from "#/stores/auth";
+import "../styles.css";
 
-import '../styles.css'
-
-export const Route = createRootRoute({
-  component: RootComponent,
-})
+export const Route = createRootRoute({ component: RootComponent });
 
 function RootComponent() {
-  return (
-    <>
-      <Outlet />
-      <TanStackDevtools
-        config={{
-          position: 'bottom-right',
-        }}
-        plugins={[
-          {
-            name: 'TanStack Router',
-            render: <TanStackRouterDevtoolsPanel />,
-          },
-        ]}
-      />
-    </>
-  )
+	const status = useAuth((s) => s.status);
+	const bootstrap = useAuth((s) => s.bootstrap);
+
+	useEffect(() => {
+		void bootstrap();
+	}, [bootstrap]);
+
+	if (status === "loading") return <FullscreenSpinner />;
+	return <Outlet />;
 }

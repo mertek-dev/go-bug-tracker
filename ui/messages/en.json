@@ -1,0 +1,53 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+
+  "app_name": "Bug Tracker",
+
+  "common_loading": "Loading…",
+  "common_retry": "Retry",
+  "common_cancel": "Cancel",
+  "common_create": "Create",
+  "common_save": "Save",
+  "common_copy": "Copy",
+  "common_copied": "Copied",
+  "common_error_network": "Network error. Please try again.",
+  "common_error_generic": "Something went wrong.",
+
+  "nav_projects": "Projects",
+  "nav_settings": "Settings",
+  "nav_logout": "Log out",
+
+  "setup_title": "Create your admin account",
+  "setup_subtitle": "Set up the first user to start tracking errors.",
+  "setup_displayname_label": "Display name",
+  "setup_email_label": "Email address",
+  "setup_password_label": "Password",
+  "setup_password_hint": "At least 8 characters.",
+  "setup_submit": "Create account",
+
+  "login_title": "Sign in",
+  "login_subtitle": "Welcome back.",
+  "login_email_label": "Email address",
+  "login_password_label": "Password",
+  "login_submit": "Sign in",
+
+  "projects_title": "Projects",
+  "projects_new": "New project",
+  "projects_empty_title": "No projects yet",
+  "projects_empty_desc": "Create a project to get a DSN and start receiving events.",
+  "projects_count_issues": "{count} issues",
+  "projects_create_title": "Create a project",
+  "projects_name_label": "Name",
+  "projects_name_placeholder": "My web app",
+  "projects_platform_label": "Platform",
+  "projects_platform_placeholder": "javascript, python, go…",
+
+  "project_back": "Back to projects",
+  "project_dsn_title": "Client key (DSN)",
+  "project_dsn_desc": "Point your Sentry SDK at this DSN — it's the only change needed.",
+  "project_snippet_title": "Quick start",
+  "project_snippet_desc": "Initialize the SDK with your DSN:",
+  "project_settings_title": "Settings",
+  "project_retention_label": "Max retained events",
+  "project_waiting_events": "Waiting for the first event…"
+}

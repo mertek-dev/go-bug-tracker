@@ -1,3 +1,4 @@
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { defineConfig } from 'vite';
 import { devtools } from '@tanstack/devtools-vite';
 
@@ -20,6 +21,11 @@ const config = defineConfig({
     },
   },
   plugins: [
+    paraglideVitePlugin({
+      project: './project.inlang',
+      outdir: './src/translate',
+      strategy: ['cookie', 'preferredLanguage', 'baseLocale'],
+    }),
     devtools(),
     tailwindcss(),
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),

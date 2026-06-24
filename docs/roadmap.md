@@ -8,7 +8,7 @@ Legend: ☐ not started · ◐ in progress · ☑ done
 
 ---
 
-## Phase 0 — Foundations ☐
+## Phase 0 — Foundations ☑
 **Goal:** a runnable, tested skeleton you can log into and create a project in.
 - `internal/config`, `internal/log`, `internal/ids`.
 - `internal/storage/sqlite` (open, WAL, golang-migrate runner) + `cmd/server migrate`.

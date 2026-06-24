@@ -1,0 +1,53 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+
+  "app_name": "Trình theo dõi lỗi",
+
+  "common_loading": "Đang tải…",
+  "common_retry": "Thử lại",
+  "common_cancel": "Hủy",
+  "common_create": "Tạo",
+  "common_save": "Lưu",
+  "common_copy": "Sao chép",
+  "common_copied": "Đã sao chép",
+  "common_error_network": "Lỗi mạng. Vui lòng thử lại.",
+  "common_error_generic": "Đã xảy ra lỗi.",
+
+  "nav_projects": "Dự án",
+  "nav_settings": "Cài đặt",
+  "nav_logout": "Đăng xuất",
+
+  "setup_title": "Tạo tài khoản quản trị",
+  "setup_subtitle": "Thiết lập người dùng đầu tiên để bắt đầu theo dõi lỗi.",
+  "setup_displayname_label": "Tên hiển thị",
+  "setup_email_label": "Địa chỉ email",
+  "setup_password_label": "Mật khẩu",
+  "setup_password_hint": "Tối thiểu 8 ký tự.",
+  "setup_submit": "Tạo tài khoản",
+
+  "login_title": "Đăng nhập",
+  "login_subtitle": "Chào mừng trở lại.",
+  "login_email_label": "Địa chỉ email",
+  "login_password_label": "Mật khẩu",
+  "login_submit": "Đăng nhập",
+
+  "projects_title": "Dự án",
+  "projects_new": "Dự án mới",
+  "projects_empty_title": "Chưa có dự án nào",
+  "projects_empty_desc": "Tạo một dự án để lấy DSN và bắt đầu nhận sự kiện.",
+  "projects_count_issues": "{count} vấn đề",
+  "projects_create_title": "Tạo dự án",
+  "projects_name_label": "Tên",
+  "projects_name_placeholder": "Ứng dụng web của tôi",
+  "projects_platform_label": "Nền tảng",
+  "projects_platform_placeholder": "javascript, python, go…",
+
+  "project_back": "Quay lại danh sách dự án",
+  "project_dsn_title": "Khóa máy khách (DSN)",
+  "project_dsn_desc": "Trỏ Sentry SDK của bạn tới DSN này — đó là thay đổi duy nhất cần thiết.",
+  "project_snippet_title": "Bắt đầu nhanh",
+  "project_snippet_desc": "Khởi tạo SDK với DSN của bạn:",
+  "project_settings_title": "Cài đặt",
+  "project_retention_label": "Số sự kiện lưu tối đa",
+  "project_waiting_events": "Đang chờ sự kiện đầu tiên…"
+}

@@ -21,7 +21,9 @@ ecosystem means zero client rewrites.
 3. **Fast ingest, async everything-else.** The intake endpoint never blocks on heavy work.
 4. **Honest data.** Preserve raw payloads; derive views from them. Never silently drop without a 429
    or a recorded reason.
-5. **Single-tenant simplicity.** Flat Users + Projects. No orgs/teams to administer.
+5. **Lightweight access model.** Users + Teams; projects belong to a Team. Teams are an
+   organizational grouping only — per-user membership and RBAC are deferred, so any authenticated
+   user can see all teams and projects. No multi-org isolation to administer.
 
 ## In scope (the full product)
 
@@ -34,13 +36,16 @@ ecosystem means zero client rewrites.
 - **Dashboards**: event volume, top issues, trends, crash-free over time.
 - **Source maps**: per-release JS artifact upload + minified-frame resolution.
 - **Alerting**: Email, outbound Webhooks, Slack.
+- **Teams**: projects are grouped into teams (a default team is seeded); per-user membership/RBAC later.
 - **Auth**: users, sessions, API tokens, 2FA; SSO/SAML in a later phase.
 
 ## Explicitly out of scope (non-goals)
 
 - **Session Replay** (rrweb capture/playback) — large storage + player; deferred indefinitely.
 - **Native symbolication** (dSYM/PDB/debug files, minidumps) — JS source maps only.
-- **Multi-tenant orgs/teams** — single-tenant only.
+- **Per-team access isolation / RBAC** — Teams group projects, but there is no per-team membership
+  or access control yet (any authenticated user sees everything). Full multi-org isolation is out of
+  scope for now.
 - **Issue-tracker sync** (Jira/GitHub/Linear) — not in the alerting set.
 - **Horizontal scale / multi-node** — one node; Postgres adapter is the scale escape hatch.
 

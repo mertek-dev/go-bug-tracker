@@ -1,6 +1,6 @@
 # Domain model
 
-Single-tenant. Internal primary keys are **ULID** (text, sortable); the SDK's `event_id` (UUID hex)
+Users + Teams; projects belong to a Team (per-user membership/RBAC deferred). Internal primary keys are **ULID** (text, sortable); the SDK's `event_id` (UUID hex)
 is preserved as a separate column. SQLite types shown; keep SQL portable (isolate SQLite-isms).
 Timestamps are `INTEGER` epoch-millis unless noted. This is the schema contract; migrations in
 `migrations/` implement it incrementally per `docs/roadmap.md`.
@@ -10,6 +10,7 @@ Timestamps are `INTEGER` epoch-millis unless noted. This is the schema contract;
 ```
 User ──< ApiToken
 User ──< AuthSession
+Team ──< Project
 Project ──< ProjectKey (sentry_key/DSN)
 Project ──< Issue ──< Grouping ──< Event
 Issue ──< TurningPoint        (first_seen / regressed milestones)
@@ -25,7 +26,20 @@ Project ──< AlertRule ──< AlertDelivery
 Job                                     (durable queue; digest, alerts, sweeps)
 ```
 
-## Auth (single-tenant)
+## Teams
+
+```sql
+CREATE TABLE teams (
+  id         TEXT PRIMARY KEY,            -- ULID
+  name       TEXT NOT NULL,
+  slug       TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL
+);
+```
+A default team is seeded at startup. `projects.team_id` (nullable FK → teams) records ownership.
+Per-user membership and team-scoped access control are deferred.
+
+## Auth
 
 ```sql
 CREATE TABLE users (
@@ -61,6 +75,7 @@ CREATE TABLE api_tokens (
 CREATE TABLE projects (
   id            TEXT PRIMARY KEY,            -- ULID (internal references)
   project_number INTEGER NOT NULL UNIQUE,    -- sequential int used in the DSN path /api/{project_number}/
+  team_id       TEXT REFERENCES teams(id),   -- owning team (nullable; defaults to the seeded team)
   slug          TEXT NOT NULL UNIQUE,
   name          TEXT NOT NULL,
   platform      TEXT NOT NULL DEFAULT '',    -- hint: python, javascript, go, …

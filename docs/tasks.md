@@ -21,7 +21,11 @@ backend tasks within a phase can interleave.
 - [x] UI: wire paraglide-js (vite plugin, project.inlang, `messages/{en,vi}.json`, generated `src/translate` gitignored, biome-ignored)
 - [x] UI: app shell/layout, **setup wizard**, login page, project list + create, project detail (DSN + SDK snippet); dark-first tokens, cva primitives, Zustand auth store, CSRF-aware API client
 - [x] `docs/openapi.yaml`: setup + auth + projects paths
-- [ ] gates green; README dev instructions verified
+- [x] gates green; README dev instructions verified (`make dev` boots air + Vite; `/api` proxied to :8080)
+
+## Enhancements (beyond the original Phase 0 plan)
+- [x] Teams: `teams` table (migration 0003) + `projects.team_id`; list/create endpoints; default team seeded at startup; project create accepts `team_id` + custom `slug`
+- [x] Enhanced project-create flow (UI): dedicated `/projects/new` page; tabbed platform grid (Popular/Frontend/Backend/Mobile/All) + search, framework logos via `@icons-pack/react-simple-icons`; required-`*` name; auto-derived editable slug; team `<select>` + inline "New team"; alert section mirrors Sentry's **"Set your alert frequency"** (radio: high-priority / threshold `N occurrences|users per interval` / create-later) + a Notify-via row (Email/Slack/Discord) — all **non-persisting placeholders** (wired up in Phase 10). Default `ui/public/env.js` stub added so `/env.js` never 404s. Brand-colored platform logos (dark-brand ones rendered light for the dark theme). Fixed-height app shell (sidebar bounded to viewport, main scrolls) so tall pages don't stretch the sidebar. Headless-verified.
 
 ## Phase 1 — Error ingestion core
 - [ ] `internal/ingest`: parse `X-Sentry-Auth` / querystring / envelope `dsn` → resolve sentry_key

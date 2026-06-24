@@ -2,8 +2,10 @@
 
 ## Identities & access
 
-- **Single-tenant.** Users have a global role: `admin` (manage users, projects, settings) or
-  `member` (use all projects). No orgs/teams.
+- **Users + Teams.** Users have a global role: `admin` (manage users, projects, settings) or
+  `member` (use all projects). Projects belong to a **Team** (organizational grouping). Per-team
+  membership and access isolation are deferred — any authenticated user can currently see all teams
+  and projects.
 - **Ingest auth** is separate from user auth: it authenticates a *project* via its `sentry_key`
   (public DSN key), never a user. A leaked DSN key allows **sending** events to that project only
   (the documented Sentry threat model); it grants no read access. Keys are rotatable per project.
@@ -19,8 +21,9 @@
 ## Authorization
 
 - App API requires an authenticated session or a token with the required scope.
-- Project-scoped reads/writes check the project exists; in single-tenant any member may access any
-  project (admin-only for destructive project ops).
+- Project-scoped reads/writes check the project exists; any authenticated member may access any
+  project regardless of team (team-based access isolation is a future enhancement); admin-only for
+  destructive project ops.
 
 ## Web protections
 

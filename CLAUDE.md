@@ -44,8 +44,10 @@ tracker. Go (Fiber) backend, React (TanStack Router) frontend in `ui/`. This fil
   `window.__ENV__`) at container boot. A frontend change must never recompile the Go binary.
 - Decompress request bodies without enforcing BOTH compressed and decompressed size limits
   (decompression-bomb guard — see `docs/steering/ingestion-protocol.md`).
-- Add Session Replay, native (dSYM/PDB) symbolication, or multi-tenant orgs/teams without an
-  explicit scope change — they are deliberately out of scope (`docs/steering/product-vision.md`).
+- Add Session Replay or native (dSYM/PDB) symbolication without an explicit scope change — they are
+  deliberately out of scope (`docs/steering/product-vision.md`). (Teams exist as an organizational
+  grouping, but per-team membership/RBAC is intentionally deferred — don't add access isolation
+  without a scope change.)
 
 ## i18n — paraglide-js (mandatory for ALL user-visible UI strings)
 

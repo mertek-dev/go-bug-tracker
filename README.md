@@ -28,7 +28,7 @@ phased plan and `docs/tasks.md` for live progress.
 - **Dashboards** — event volume, top issues, trends.
 - **Source maps** — JS de-minification via per-release artifact uploads.
 - **Alerting** — Email, outbound Webhooks, Slack.
-- **Single-tenant** — flat Users + Projects (no orgs/teams).
+- **Teams** — projects are grouped into teams (per-user membership/RBAC is a later enhancement).
 
 ## Architecture
 

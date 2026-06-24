@@ -16,6 +16,7 @@ servers:
 tags:
   - name: ingest
   - name: auth
+  - name: teams
   - name: projects
   - name: issues
   - name: events
@@ -168,6 +169,45 @@ paths:
               schema: { $ref: "#/components/schemas/UserEnvelope" }
         "409": { $ref: "#/components/responses/Error" }   # already initialized
 
+  # ---------------- App API: teams ----------------
+  /api/_/teams:
+    get:
+      tags: [teams]
+      summary: List teams
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Team" } }
+    post:
+      tags: [teams]
+      summary: Create a team
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                slug: { type: string }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Team" } }
+        "409": { $ref: "#/components/responses/Error" }
+
   # ---------------- App API: projects ----------------
   /api/_/projects:
     get:
@@ -198,7 +238,9 @@ paths:
               required: [name]
               properties:
                 name: { type: string }
-                platform: { type: string }
+                platform: { type: string, description: "platform/framework id, e.g. javascript-react" }
+                slug: { type: string, description: "optional; derived from name when omitted" }
+                team_id: { type: string, description: "optional; defaults to the default team" }
       responses:
         "201":
           description: Created
@@ -207,6 +249,7 @@ paths:
               schema:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Project" } }
+        "409": { $ref: "#/components/responses/Error" }   # slug already in use
 
   /api/_/projects/{id}:
     get:
@@ -383,6 +426,12 @@ components:
           properties:
             next: { type: string, nullable: true }
             prev: { type: string, nullable: true }
+    Team:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
     User:
       type: object
       properties:
@@ -407,6 +456,7 @@ components:
       properties:
         id: { type: string, description: "internal ULID" }
         project_number: { type: integer, description: "numeric id used in the DSN path" }
+        team_id: { type: string, description: "owning team (empty if unassigned)" }
         slug: { type: string }
         name: { type: string }
         platform: { type: string }

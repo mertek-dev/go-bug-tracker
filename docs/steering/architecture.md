@@ -6,7 +6,7 @@
                        ┌─────────────────────────────────────────────┐
    Sentry SDKs ───────▶│  Fiber HTTP  (internal/transport/http)        │
    (any language)      │   /api/{project_id}/envelope/  /store/        │
-                       │   /api/* REST for the SPA   + embedded ui/dist │
+                       │   /api/* REST for the SPA   + static ui/dist   │
                        └───────────────┬──────────────┬────────────────┘
                                        │ ingest         │ REST
                                        ▼                ▼

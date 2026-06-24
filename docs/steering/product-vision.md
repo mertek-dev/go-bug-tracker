@@ -5,7 +5,7 @@
 `go-bug-tracker` is a **self-hosted, lightweight, Sentry-SDK-compatible** error and performance
 tracker. Teams point an existing Sentry SDK at it by changing only the DSN, and get error
 grouping, stacktraces, performance traces, release health, monitors, dashboards, and alerting —
-from **a single Go binary backed by SQLite**.
+from **a small Go service backed by SQLite** (the SPA is served as static files, not embedded).
 
 ## Why
 

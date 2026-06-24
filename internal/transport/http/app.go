@@ -15,6 +15,7 @@ import (
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/config"
 	"go-bug-tracker/internal/projects"
+	"go-bug-tracker/internal/teams"
 )
 
 // Params carries the dependencies the HTTP layer needs.
@@ -23,6 +24,7 @@ type Params struct {
 	DB       *sql.DB
 	Logger   *slog.Logger
 	Auth     *auth.Service
+	Teams    *teams.Service
 	Projects *projects.Service
 }
 
@@ -32,6 +34,7 @@ type Server struct {
 	log           *slog.Logger
 	db            *sql.DB
 	auth          *auth.Service
+	teams         *teams.Service
 	projects      *projects.Service
 	secureCookies bool
 }
@@ -42,6 +45,7 @@ func New(p Params) *Server {
 		log:           p.Logger,
 		db:            p.DB,
 		auth:          p.Auth,
+		teams:         p.Teams,
 		projects:      p.Projects,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}

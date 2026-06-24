@@ -27,6 +27,10 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	api.Post("/auth/logout", s.handleLogout)
 	api.Get("/auth/me", s.requireAuth, s.handleMe)
 
+	team := api.Group("/teams", s.requireAuth)
+	team.Get("/", s.handleListTeams)
+	team.Post("/", s.handleCreateTeam)
+
 	proj := api.Group("/projects", s.requireAuth)
 	proj.Get("/", s.handleListProjects)
 	proj.Post("/", s.handleCreateProject)

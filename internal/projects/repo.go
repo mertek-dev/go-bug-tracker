@@ -31,7 +31,7 @@ func NewRepository(db *sql.DB) Repository { return &repo{db: db} }
 
 const projectColumns = `id, project_number, slug, name, platform, retention_max_events,
 	perf_retention_days, issue_count, stored_event_count, digested_event_count,
-	alert_on_new_issue, alert_on_regression, created_at`
+	alert_on_new_issue, alert_on_regression, created_at, COALESCE(team_id, '')`
 
 func (r *repo) Create(ctx context.Context, p *Project, key *ProjectKey) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -50,10 +50,11 @@ func (r *repo) Create(ctx context.Context, p *Project, key *ProjectKey) error {
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO projects (id, project_number, slug, name, platform, retention_max_events,
 			perf_retention_days, issue_count, stored_event_count, digested_event_count,
-			alert_on_new_issue, alert_on_regression, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?)`,
+			alert_on_new_issue, alert_on_regression, created_at, team_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?, ?)`,
 		p.ID, p.ProjectNumber, p.Slug, p.Name, p.Platform, p.RetentionMaxEvents,
-		p.PerfRetentionDays, b2i(p.AlertOnNewIssue), b2i(p.AlertOnRegression), p.CreatedAt.UnixMilli()); err != nil {
+		p.PerfRetentionDays, b2i(p.AlertOnNewIssue), b2i(p.AlertOnRegression), p.CreatedAt.UnixMilli(),
+		nullStr(p.TeamID)); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx,
@@ -151,7 +152,7 @@ func scanProject(s scanner) (*Project, error) {
 	var createdMS int64
 	if err := s.Scan(&p.ID, &p.ProjectNumber, &p.Slug, &p.Name, &p.Platform, &p.RetentionMaxEvents,
 		&p.PerfRetentionDays, &p.IssueCount, &p.StoredEventCount, &p.DigestedEventCount,
-		&alertNew, &alertReg, &createdMS); err != nil {
+		&alertNew, &alertReg, &createdMS, &p.TeamID); err != nil {
 		return nil, err
 	}
 	p.AlertOnNewIssue = alertNew != 0
@@ -173,4 +174,12 @@ func b2i(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// nullStr stores "" as SQL NULL (so team_id stays a clean nullable FK).
+func nullStr(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }

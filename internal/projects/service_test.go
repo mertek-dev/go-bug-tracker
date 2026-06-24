@@ -33,7 +33,7 @@ func TestCreateAllocatesNumberSlugAndKey(t *testing.T) {
 	ctx := context.Background()
 	s := newService(t)
 
-	a, err := s.Create(ctx, "Web App", "javascript")
+	a, err := s.Create(ctx, CreateInput{Name: "Web App", Platform: "javascript"})
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestCreateAllocatesNumberSlugAndKey(t *testing.T) {
 		t.Fatalf("expected one 32-char sentry key, got %+v", a.Keys)
 	}
 
-	b, err := s.Create(ctx, "API", "go")
+	b, err := s.Create(ctx, CreateInput{Name: "API", Platform: "go"})
 	if err != nil {
 		t.Fatalf("create 2: %v", err)
 	}
@@ -59,8 +59,8 @@ func TestCreateAllocatesNumberSlugAndKey(t *testing.T) {
 func TestCreateUniqueSlug(t *testing.T) {
 	ctx := context.Background()
 	s := newService(t)
-	a, _ := s.Create(ctx, "Web App", "")
-	b, _ := s.Create(ctx, "Web App", "")
+	a, _ := s.Create(ctx, CreateInput{Name: "Web App"})
+	b, _ := s.Create(ctx, CreateInput{Name: "Web App"})
 	if a.Slug == b.Slug {
 		t.Fatalf("slugs collided: %q == %q", a.Slug, b.Slug)
 	}
@@ -72,7 +72,7 @@ func TestCreateUniqueSlug(t *testing.T) {
 func TestDSNRendering(t *testing.T) {
 	ctx := context.Background()
 	s := newService(t)
-	p, _ := s.Create(ctx, "Web App", "")
+	p, _ := s.Create(ctx, CreateInput{Name: "Web App"})
 	dsn := s.DSN(*p, p.Keys[0])
 	want := "https://" + p.Keys[0].SentryKey + "@bugs.example.com/1"
 	if dsn != want {
@@ -83,7 +83,7 @@ func TestDSNRendering(t *testing.T) {
 func TestResolveForIngest(t *testing.T) {
 	ctx := context.Background()
 	s := newService(t)
-	p, _ := s.Create(ctx, "Web App", "")
+	p, _ := s.Create(ctx, CreateInput{Name: "Web App"})
 	key := p.Keys[0]
 
 	gotP, gotK, err := s.repo.ResolveForIngest(ctx, p.ProjectNumber, key.SentryKey)

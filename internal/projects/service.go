@@ -13,8 +13,20 @@ import (
 	"go-bug-tracker/internal/ids"
 )
 
-// ErrInvalidName is returned when a project name is empty.
-var ErrInvalidName = errors.New("project name must not be empty")
+var (
+	// ErrInvalidName is returned when a project name is empty.
+	ErrInvalidName = errors.New("project name must not be empty")
+	// ErrSlugTaken is returned when a requested slug is already in use.
+	ErrSlugTaken = errors.New("slug already in use")
+)
+
+// CreateInput holds the fields accepted when creating a project.
+type CreateInput struct {
+	Name     string
+	Platform string
+	Slug     string // optional; derived from Name when empty
+	TeamID   string // optional owning team
+}
 
 // Service is the projects application service.
 type Service struct {
@@ -42,22 +54,24 @@ func NewService(repo Repository, cfg Config) *Service {
 	}
 }
 
-// Create makes a new project with a unique slug and one default DSN key.
-func (s *Service) Create(ctx context.Context, name, platform string) (*Project, error) {
-	name = strings.TrimSpace(name)
+// Create makes a new project with one default DSN key. Slug is derived from the
+// name unless one is supplied; a supplied slug must be unique (ErrSlugTaken).
+func (s *Service) Create(ctx context.Context, in CreateInput) (*Project, error) {
+	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		return nil, ErrInvalidName
 	}
-	slug, err := s.uniqueSlug(ctx, name)
+	slug, err := s.resolveSlug(ctx, name, in.Slug)
 	if err != nil {
 		return nil, err
 	}
 	now := s.now()
 	p := &Project{
 		ID:                 ids.New(),
+		TeamID:             strings.TrimSpace(in.TeamID),
 		Slug:               slug,
 		Name:               name,
-		Platform:           strings.TrimSpace(platform),
+		Platform:           strings.TrimSpace(in.Platform),
 		RetentionMaxEvents: s.retentionMaxEvents,
 		PerfRetentionDays:  s.perfRetentionDays,
 		AlertOnNewIssue:    true,
@@ -105,6 +119,22 @@ func (s *Service) DSN(p Project, key ProjectKey) string {
 		host = s.baseURL[i+3:]
 	}
 	return fmt.Sprintf("%s%s@%s/%d", scheme, key.SentryKey, host, p.ProjectNumber)
+}
+
+// resolveSlug uses a caller-supplied slug (validated unique) or derives one.
+func (s *Service) resolveSlug(ctx context.Context, name, requested string) (string, error) {
+	if strings.TrimSpace(requested) != "" {
+		slug := slugify(requested)
+		taken, err := s.repo.SlugExists(ctx, slug)
+		if err != nil {
+			return "", err
+		}
+		if taken {
+			return "", ErrSlugTaken
+		}
+		return slug, nil
+	}
+	return s.uniqueSlug(ctx, name)
 }
 
 func (s *Service) uniqueSlug(ctx context.Context, name string) (string, error) {

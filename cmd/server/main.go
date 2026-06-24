@@ -21,6 +21,7 @@ import (
 	applog "go-bug-tracker/internal/log"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/storage/sqlite"
+	"go-bug-tracker/internal/teams"
 	httptransport "go-bug-tracker/internal/transport/http"
 	"go-bug-tracker/migrations"
 )
@@ -66,14 +67,19 @@ func run(args []string) error {
 
 	// Application services.
 	authSvc := auth.NewService(auth.NewRepository(db))
+	teamsSvc := teams.NewService(teams.NewRepository(db))
 	projectsSvc := projects.NewService(projects.NewRepository(db), projects.Config{
 		BaseURL:            cfg.BaseURL,
 		RetentionMaxEvents: cfg.RetentionMaxEvents,
 		PerfRetentionDays:  cfg.PerfRetentionDays,
 	})
 
-	// Optionally create the first admin from env (otherwise the web setup wizard handles it).
+	// Optionally create the first admin from env (otherwise the web setup wizard handles it),
+	// and make sure there is always a team to assign projects to.
 	if err := authSvc.Bootstrap(context.Background(), cfg.BootstrapAdminEmail, cfg.BootstrapAdminPassword); err != nil {
+		return err
+	}
+	if err := teamsSvc.EnsureDefault(context.Background()); err != nil {
 		return err
 	}
 
@@ -86,6 +92,7 @@ func run(args []string) error {
 		DB:       db,
 		Logger:   logger,
 		Auth:     authSvc,
+		Teams:    teamsSvc,
 		Projects: projectsSvc,
 	})
 

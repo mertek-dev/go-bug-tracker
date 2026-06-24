@@ -5,7 +5,8 @@ import "time"
 // Project is a destination for events from one application/service.
 type Project struct {
 	ID                 string
-	ProjectNumber      int64 // numeric id used in the DSN path
+	ProjectNumber      int64  // numeric id used in the DSN path
+	TeamID             string // owning team (empty if unassigned)
 	Slug               string
 	Name               string
 	Platform           string

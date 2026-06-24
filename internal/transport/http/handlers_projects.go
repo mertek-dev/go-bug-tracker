@@ -2,11 +2,13 @@ package http
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 
 	"go-bug-tracker/internal/projects"
+	"go-bug-tracker/internal/teams"
 )
 
 type keyView struct {
@@ -20,6 +22,7 @@ type keyView struct {
 type projectView struct {
 	ID                 string    `json:"id"`
 	ProjectNumber      int64     `json:"project_number"`
+	TeamID             string    `json:"team_id"`
 	Slug               string    `json:"slug"`
 	Name               string    `json:"name"`
 	Platform           string    `json:"platform"`
@@ -33,6 +36,7 @@ func (s *Server) projectView(p *projects.Project) projectView {
 	v := projectView{
 		ID:                 p.ID,
 		ProjectNumber:      p.ProjectNumber,
+		TeamID:             p.TeamID,
 		Slug:               p.Slug,
 		Name:               p.Name,
 		Platform:           p.Platform,
@@ -68,11 +72,32 @@ func (s *Server) handleCreateProject(c *fiber.Ctx) error {
 	var body struct {
 		Name     string `json:"name"`
 		Platform string `json:"platform"`
+		Slug     string `json:"slug"`
+		TeamID   string `json:"team_id"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
 	}
-	p, err := s.projects.Create(c.UserContext(), body.Name, body.Platform)
+	ctx := c.UserContext()
+	teamID := strings.TrimSpace(body.TeamID)
+	if teamID == "" {
+		id, err := s.teams.DefaultID(ctx)
+		if err != nil {
+			return err
+		}
+		teamID = id
+	} else if _, err := s.teams.GetByID(ctx, teamID); err != nil {
+		if errors.Is(err, teams.ErrTeamNotFound) {
+			return apiErr(fiber.StatusUnprocessableEntity, "invalid_team", "team not found")
+		}
+		return err
+	}
+	p, err := s.projects.Create(ctx, projects.CreateInput{
+		Name:     body.Name,
+		Platform: body.Platform,
+		Slug:     body.Slug,
+		TeamID:   teamID,
+	})
 	if err != nil {
 		return mapProjectError(err)
 	}
@@ -93,6 +118,8 @@ func mapProjectError(err error) error {
 		return apiErr(fiber.StatusNotFound, "project_not_found", "project not found")
 	case errors.Is(err, projects.ErrInvalidName):
 		return apiErr(fiber.StatusUnprocessableEntity, "invalid_name", "project name must not be empty")
+	case errors.Is(err, projects.ErrSlugTaken):
+		return apiErr(fiber.StatusConflict, "slug_taken", "that slug is already in use")
 	default:
 		return err
 	}

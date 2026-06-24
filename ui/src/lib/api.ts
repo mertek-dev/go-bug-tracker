@@ -45,6 +45,7 @@ export interface Issue {
 	level: string;
 	status: "unresolved" | "resolved" | "ignored";
 	is_muted: boolean;
+	assignee_id?: string;
 	times_seen: number;
 	first_seen: string;
 	last_seen: string;
@@ -85,6 +86,13 @@ export interface SentryEventData {
 	exception?: { values?: SentryException[] };
 	breadcrumbs?: { values?: SentryBreadcrumb[] };
 	contexts?: Record<string, Record<string, unknown>>;
+	request?: { url?: string; method?: string };
+	user?: {
+		id?: string;
+		email?: string;
+		username?: string;
+		ip_address?: string;
+	};
 	tags?: Record<string, string>;
 	[k: string]: unknown;
 }
@@ -98,6 +106,26 @@ export interface EventDetail {
 	environment?: string;
 	release?: string;
 	data: SentryEventData;
+}
+
+export interface TurningPoint {
+	kind: string;
+	release?: string;
+	at: string;
+}
+
+export interface Bucket {
+	ts: string;
+	count: number;
+}
+
+export interface Comment {
+	id: string;
+	issue_id: string;
+	user_id: string;
+	author_name: string;
+	body: string;
+	created_at: string;
 }
 
 /** Error carrying the API envelope's stable code + HTTP status. */
@@ -195,6 +223,8 @@ export const api = {
 	createTeam: (b: { name: string; slug?: string }) =>
 		request<Team>("POST", "/teams/", b),
 
+	listUsers: () => request<User[]>("GET", "/users"),
+
 	listProjects: () => request<Project[]>("GET", "/projects/"),
 	createProject: (b: {
 		name: string;
@@ -220,6 +250,16 @@ export const api = {
 	getIssue: (id: string) => request<Issue>("GET", `/issues/${id}`),
 	latestEvent: (issueID: string) =>
 		request<EventDetail>("GET", `/issues/${issueID}/events/latest`),
+	issueActivity: (id: string) =>
+		request<TurningPoint[]>("GET", `/issues/${id}/activity`),
+	issueStats: (id: string, hours = 24) =>
+		request<Bucket[]>("GET", `/issues/${id}/stats?hours=${hours}`),
+	issueComments: (id: string) =>
+		request<Comment[]>("GET", `/issues/${id}/comments`),
+	addComment: (id: string, body: string) =>
+		request<Comment>("POST", `/issues/${id}/comments`, { body }),
+	assignIssue: (id: string, userID: string | null) =>
+		request<Issue>("POST", `/issues/${id}/assign`, { user_id: userID }),
 	resolveIssue: (id: string) =>
 		request<Issue>("POST", `/issues/${id}/resolve`, {}),
 	muteIssue: (id: string, until?: string) =>

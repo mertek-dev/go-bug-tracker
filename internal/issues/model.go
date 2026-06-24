@@ -20,6 +20,7 @@ type Issue struct {
 	Level            string
 	Status           string
 	IsMuted          bool
+	AssigneeID       string // "" when unassigned
 	TimesSeen        int64
 	StoredEventCount int64
 	FirstSeen        time.Time
@@ -30,6 +31,20 @@ type Issue struct {
 
 // Title is the human-readable issue title ("Type: value").
 func (i Issue) Title() string { return title(i.Type, i.Value) }
+
+// TurningPoint is a milestone in an issue's lifecycle (first_seen, regressed,
+// resolved, muted, unmuted) shown on the activity timeline.
+type TurningPoint struct {
+	Kind    string
+	Release string
+	At      time.Time
+}
+
+// Bucket is one hourly event-count slot, used to draw the volume sparkline.
+type Bucket struct {
+	TS    time.Time
+	Count int64
+}
 
 // ListFilter narrows + paginates an issue list.
 type ListFilter struct {

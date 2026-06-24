@@ -19,6 +19,18 @@ func toUserView(u *auth.User) userView {
 	return userView{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Role: u.Role}
 }
 
+func (s *Server) handleListUsers(c *fiber.Ctx) error {
+	users, err := s.auth.ListUsers(c.UserContext())
+	if err != nil {
+		return err
+	}
+	views := make([]userView, 0, len(users))
+	for i := range users {
+		views = append(views, toUserView(&users[i]))
+	}
+	return ok(c, views)
+}
+
 func (s *Server) handleSetupStatus(c *fiber.Ctx) error {
 	needs, err := s.auth.NeedsSetup(c.UserContext())
 	if err != nil {

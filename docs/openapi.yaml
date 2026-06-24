@@ -354,6 +354,147 @@ paths:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Issue" } }
 
+  /api/_/issues/{id}/unmute:
+    post:
+      tags: [issues]
+      summary: Unmute / unresolve an issue
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Issue" } }
+
+  /api/_/issues/{id}/assign:
+    post:
+      tags: [issues]
+      summary: Assign (or unassign) an issue
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                  nullable: true
+                  description: "User id to assign; null or empty clears the assignee."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Issue" } }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/issues/{id}/activity:
+    get:
+      tags: [issues]
+      summary: Issue activity timeline (turning points, newest first)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/TurningPoint" }
+
+  /api/_/issues/{id}/stats:
+    get:
+      tags: [issues]
+      summary: Hourly event-volume buckets for an issue (sparkline)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - in: query
+          name: hours
+          schema: { type: integer, default: 24 }
+          description: "Look-back window in hours (clamped server-side)."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Bucket" }
+
+  /api/_/issues/{id}/comments:
+    get:
+      tags: [issues]
+      summary: List an issue's comments (oldest first)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Comment" }
+    post:
+      tags: [issues]
+      summary: Add a comment to an issue
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, maxLength: 10000 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Comment" } }
+        "422": { $ref: "#/components/responses/Error" }
+
+  # ---------------- App API: users ----------------
+  /api/_/users:
+    get:
+      tags: [users]
+      summary: List active users (for assignee pickers)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+
   # ---------------- App API: events ----------------
   /api/_/issues/{id}/events/latest:
     get:
@@ -495,3 +636,25 @@ components:
         environment: { type: string, nullable: true }
         release: { type: string, nullable: true }
         data: { type: object, additionalProperties: true, description: "raw Sentry v7 event JSON" }
+    TurningPoint:
+      type: object
+      description: "A milestone in an issue's lifecycle."
+      properties:
+        kind: { type: string, enum: [first_seen, regressed, resolved, muted, unmuted] }
+        release: { type: string }
+        at: { type: string, format: date-time }
+    Bucket:
+      type: object
+      description: "One hourly event-count slot for the volume sparkline."
+      properties:
+        ts: { type: string, format: date-time }
+        count: { type: integer }
+    Comment:
+      type: object
+      properties:
+        id: { type: string }
+        issue_id: { type: string }
+        user_id: { type: string }
+        author_name: { type: string }
+        body: { type: string }
+        created_at: { type: string, format: date-time }

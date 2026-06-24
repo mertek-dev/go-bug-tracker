@@ -22,6 +22,7 @@ type issueView struct {
 	Level        string `json:"level"`
 	Status       string `json:"status"`
 	IsMuted      bool   `json:"is_muted"`
+	AssigneeID   string `json:"assignee_id,omitempty"`
 	TimesSeen    int64  `json:"times_seen"`
 	FirstSeen    string `json:"first_seen"`
 	LastSeen     string `json:"last_seen"`
@@ -33,7 +34,7 @@ func toIssueView(i issues.Issue) issueView {
 	return issueView{
 		ID: i.ID, ShortID: i.ShortID, Title: i.Title(), Type: i.Type, Value: i.Value,
 		Culprit: i.Culprit, Level: i.Level, Status: i.Status, IsMuted: i.IsMuted,
-		TimesSeen: i.TimesSeen,
+		AssigneeID: i.AssigneeID, TimesSeen: i.TimesSeen,
 		FirstSeen: i.FirstSeen.UTC().Format(time.RFC3339), LastSeen: i.LastSeen.UTC().Format(time.RFC3339),
 		FirstRelease: i.FirstRelease, LastRelease: i.LastRelease,
 	}
@@ -138,6 +139,67 @@ func (s *Server) handleUnmuteIssue(c *fiber.Ctx) error {
 		return mapIssueError(err)
 	}
 	return ok(c, toIssueView(*i))
+}
+
+func (s *Server) handleAssignIssue(c *fiber.Ctx) error {
+	var body struct {
+		UserID *string `json:"user_id"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	assignee := ""
+	if body.UserID != nil {
+		assignee = *body.UserID
+	}
+	if assignee != "" {
+		if _, err := s.auth.GetUser(c.UserContext(), assignee); err != nil {
+			return apiErr(fiber.StatusUnprocessableEntity, "invalid_assignee", "user not found")
+		}
+	}
+	i, err := s.issues.Assign(c.UserContext(), c.Params("id"), assignee)
+	if err != nil {
+		return mapIssueError(err)
+	}
+	return ok(c, toIssueView(*i))
+}
+
+type turningPointView struct {
+	Kind    string `json:"kind"`
+	Release string `json:"release,omitempty"`
+	At      string `json:"at"`
+}
+
+func (s *Server) handleIssueActivity(c *fiber.Ctx) error {
+	tps, err := s.issues.Activity(c.UserContext(), c.Params("id"))
+	if err != nil {
+		return err
+	}
+	views := make([]turningPointView, 0, len(tps))
+	for _, tp := range tps {
+		views = append(views, turningPointView{
+			Kind: tp.Kind, Release: tp.Release, At: tp.At.UTC().Format(time.RFC3339),
+		})
+	}
+	return ok(c, views)
+}
+
+type bucketView struct {
+	TS    string `json:"ts"`
+	Count int64  `json:"count"`
+}
+
+func (s *Server) handleIssueStats(c *fiber.Ctx) error {
+	hours, _ := strconv.Atoi(c.Query("hours"))
+	buckets, err := s.issues.Stats(c.UserContext(), c.Params("id"), hours)
+	if err != nil {
+		return err
+	}
+	views := make([]bucketView, 0, len(buckets))
+	for _, b := range buckets {
+		views = append(views, bucketView{TS: b.TS.UTC().Format(time.RFC3339), Count: b.Count})
+	}
+	return ok(c, views)
 }
 
 func mapIssueError(err error) error {

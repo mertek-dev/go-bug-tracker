@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 
 	"go-bug-tracker/internal/auth"
+	"go-bug-tracker/internal/comments"
 	"go-bug-tracker/internal/config"
 	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/ingest"
@@ -31,6 +32,7 @@ type Params struct {
 	Projects *projects.Service
 	Issues   *issues.Service
 	Events   *events.Service
+	Comments *comments.Service
 	Ingest   *ingest.Service
 }
 
@@ -44,6 +46,7 @@ type Server struct {
 	projects      *projects.Service
 	issues        *issues.Service
 	events        *events.Service
+	comments      *comments.Service
 	ingest        *ingest.Service
 	secureCookies bool
 }
@@ -58,6 +61,7 @@ func New(p Params) *Server {
 		projects:      p.Projects,
 		issues:        p.Issues,
 		events:        p.Events,
+		comments:      p.Comments,
 		ingest:        p.Ingest,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}

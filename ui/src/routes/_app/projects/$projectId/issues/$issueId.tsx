@@ -1,13 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { IssueComments } from "#/components/issue/IssueComments";
 import { SeverityDot } from "#/components/issue/SeverityDot";
+import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
 import { StatusBadge } from "#/components/issue/StatusBadge";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
-import { ApiError, api, type EventDetail, type Issue } from "#/lib/api";
+import {
+	ApiError,
+	api,
+	type Bucket,
+	type EventDetail,
+	type Issue,
+	type TurningPoint,
+	type User,
+} from "#/lib/api";
 import { relativeTime } from "#/lib/time";
 import { m } from "#/translate/messages.js";
 
@@ -21,6 +32,9 @@ function IssueDetailPage() {
 	const { projectId, issueId } = Route.useParams();
 	const [issue, setIssue] = useState<Issue | null>(null);
 	const [event, setEvent] = useState<EventDetail | null>(null);
+	const [activity, setActivity] = useState<TurningPoint[]>([]);
+	const [stats, setStats] = useState<Bucket[]>([]);
+	const [users, setUsers] = useState<User[]>([]);
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
 
@@ -43,10 +57,33 @@ function IssueDetailPage() {
 			.catch(() => {
 				/* no events yet → leave null */
 			});
+		api
+			.issueActivity(issueId)
+			.then((a) => active && setActivity(a ?? []))
+			.catch(() => {});
+		api
+			.issueStats(issueId)
+			.then((s) => active && setStats(s ?? []))
+			.catch(() => {});
+		api
+			.listUsers()
+			.then((u) => active && setUsers(u ?? []))
+			.catch(() => {});
 		return () => {
 			active = false;
 		};
 	}, [issueId]);
+
+	async function assign(userID: string) {
+		setBusy(true);
+		try {
+			setIssue(await api.assignIssue(issueId, userID || null));
+		} catch (e) {
+			setError(e instanceof ApiError ? e.message : m.common_error_generic());
+		} finally {
+			setBusy(false);
+		}
+	}
 
 	async function act(fn: () => Promise<Issue>) {
 		setBusy(true);
@@ -67,6 +104,8 @@ function IssueDetailPage() {
 	const tags = event?.data?.tags ?? {};
 	const breadcrumbs = event?.data?.breadcrumbs?.values ?? [];
 	const contexts = event?.data?.contexts ?? {};
+	const request = event?.data?.request;
+	const user = event?.data?.user;
 	const resolved = issue.status === "resolved";
 	const ignored = issue.status === "ignored";
 
@@ -130,6 +169,20 @@ function IssueDetailPage() {
 						)}
 						{ignored ? m.issue_unmute() : m.issue_mute()}
 					</Button>
+					<Select
+						aria-label={m.issue_assignee()}
+						className="w-40 cursor-pointer"
+						disabled={busy}
+						value={issue.assignee_id ?? ""}
+						onChange={(e) => assign(e.target.value)}
+					>
+						<option value="">{m.issue_unassigned()}</option>
+						{users.map((u) => (
+							<option key={u.id} value={u.id}>
+								{u.display_name}
+							</option>
+						))}
+					</Select>
 				</div>
 			</div>
 
@@ -146,6 +199,12 @@ function IssueDetailPage() {
 					label={m.issue_last_seen()}
 					value={relativeTime(issue.last_seen)}
 				/>
+				{stats.length > 0 ? (
+					<div className="flex-1 px-4 py-3">
+						<div className="text-muted text-xs">{m.issue_volume()}</div>
+						<Sparkline buckets={stats} className="mt-1.5" />
+					</div>
+				) : null}
 			</Card>
 
 			<section className="mt-6">
@@ -226,8 +285,78 @@ function IssueDetailPage() {
 					</div>
 				</section>
 			) : null}
+
+			{request || user ? (
+				<section className="mt-6 grid gap-3 sm:grid-cols-2">
+					{request ? (
+						<Card className="p-3">
+							<div className="mb-1 font-medium text-xs">
+								{m.issue_request()}
+							</div>
+							<div className="break-all font-mono text-fg text-xs">
+								{request.method ? `${request.method} ` : ""}
+								{request.url}
+							</div>
+						</Card>
+					) : null}
+					{user ? (
+						<Card className="p-3">
+							<div className="mb-1 font-medium text-xs">{m.issue_user()}</div>
+							<div className="font-mono text-fg text-xs">
+								{user.email ||
+									user.username ||
+									user.id ||
+									user.ip_address ||
+									"—"}
+							</div>
+						</Card>
+					) : null}
+				</section>
+			) : null}
+
+			{activity.length > 0 ? (
+				<section className="mt-6">
+					<h2 className="mb-2 font-medium text-sm">{m.issue_activity()}</h2>
+					<ul className="space-y-2">
+						{activity.map((a) => (
+							<li
+								key={`${a.kind}-${a.at}`}
+								className="flex items-center gap-2 text-sm"
+							>
+								<span className="size-1.5 rounded-full bg-muted" />
+								<span className="text-fg">{activityLabel(a.kind)}</span>
+								{a.release ? (
+									<span className="text-muted text-xs">in {a.release}</span>
+								) : null}
+								<span className="ml-auto text-muted text-xs">
+									{relativeTime(a.at)}
+								</span>
+							</li>
+						))}
+					</ul>
+				</section>
+			) : null}
+
+			<IssueComments issueId={issueId} />
 		</div>
 	);
+}
+
+function activityLabel(kind: string): string {
+	switch (kind) {
+		case "first_seen":
+			return m.activity_first_seen();
+		case "regressed":
+			return m.activity_regressed();
+		case "resolved":
+			return m.activity_resolved();
+		case "muted":
+			return m.activity_muted();
+		case "unmuted":
+			return m.activity_unmuted();
+		default:
+			return kind;
+	}
 }
 
 function Stat({ label, value }: { label: string; value: ReactNode }) {

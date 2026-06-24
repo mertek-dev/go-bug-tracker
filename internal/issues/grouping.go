@@ -81,6 +81,9 @@ func title(typ, value string) string {
 	return typ + ": " + value
 }
 
+// Title composes the human-readable issue title from a type and value.
+func Title(typ, value string) string { return title(typ, value) }
+
 // applyFingerprint joins a custom fingerprint, substituting the {{ default }}
 // token with the auto-computed default key.
 func applyFingerprint(fingerprint []string, defaultKey string) string {

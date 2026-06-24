@@ -95,6 +95,16 @@ func (s *Service) createUser(ctx context.Context, email, password, displayName, 
 	return &u, nil
 }
 
+// ListUsers returns all active accounts (for assignee pickers and notifications).
+func (s *Service) ListUsers(ctx context.Context) ([]User, error) {
+	return s.repo.ListUsers(ctx)
+}
+
+// GetUser returns one account by id, or ErrUserNotFound.
+func (s *Service) GetUser(ctx context.Context, id string) (*User, error) {
+	return s.repo.GetUserByID(ctx, id)
+}
+
 // Login verifies credentials and starts a session. It returns ErrInvalidCredentials
 // for both unknown emails and bad passwords (no account enumeration).
 func (s *Service) Login(ctx context.Context, email, password, userAgent, ip string) (*Session, *User, error) {

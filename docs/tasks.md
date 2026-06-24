@@ -45,18 +45,22 @@ backend tasks within a phase can interleave.
 - [x] tests: parser (incl. oversized), auth/DSN, grouping table (9), digest store (`-race`), end-to-end pipeline; **live-verified** (HTTP envelope → 200 → grouped issue; bad key → 403)
 
 ## Phase 2 — Issue experience
-- [~] issue list API: `GET /projects/:id/issues` — status filter + keyset cursor pagination + sort by last_seen done (live-verified); level/env/release/free-text filters + per-issue volume sparkline pending
-- [~] issue detail API: `GET /issues/:id` + `GET /issues/:id/events/latest` (returns raw event `data`) done; specific event/neighbors + activity timeline pending
-- [x] state actions API: `POST /issues/:id/{resolve,mute,unmute}` (+ turning points); resolve-in-next-release / assign pending
+- [~] issue list API: `GET /projects/:id/issues` — status filter + keyset cursor pagination + sort by last_seen done (live-verified); level/env/release filters pending (free-text + `key:value` done)
+- [x] issue detail API: `GET /issues/:id` + `GET /issues/:id/events/latest` (raw event `data`) + `GET /issues/:id/activity` + `GET /issues/:id/stats?hours=N` (hourly volume buckets); specific event/neighbors pending
+- [x] state actions API: `POST /issues/:id/{resolve,mute,unmute,assign}` (+ turning points); `GET /users` for the assignee picker. resolve-in-next-release pending
 - [x] regression detection in digest (event on a resolved issue → reopen + `regressed` turning point; tested `-race`)
-- [ ] comments API
+- [x] comments API: `GET/POST /issues/:id/comments` (`internal/comments`: trim/empty-guard/length-cap, author-name join); tested — live-verified
+- [x] basic email-on-new-issue / regression hook (`internal/notify`: SMTP or log-only sender, best-effort from the digest worker; fires on create + regression); tested (`-race`) + **live-verified** (logged email on a new issue)
 - [x] `event_tags` + per-issue `issue_tags` rollup (digest writes; env/release/level added as synthetic tags); `event_buckets` hourly volume rollup; **FTS5** `issues_fts` for free-text — tested (`-race`)
 - [x] `query=` parser: free-text → FTS5 MATCH (prefix), `key:value` → `issue_tags` EXISTS — tested + live (`undefined`, `browser:chrome`)
-- [x] UI: issue list — status tabs, **search box** (debounced, free-text + `key:value`), severity dots, event counts, relative time, empty/loading, "load more" (sparkline + nuqs URL-sync pending)
-- [x] UI: issue detail — stacktrace (in-app vs system + highlighted context line), tags, **breadcrumbs timeline**, **context cards** (os/browser/runtime…), stats, Resolve/Ignore (request/user panels + event-to-event nav pending); project page restructured (issues primary, settings sub-page)
-- [~] UI: state controls (resolve/ignore done); assignment, comments, activity timeline pending
+- [x] UI: issue list — status tabs, **search box** (debounced, free-text + `key:value`), severity dots, event counts, relative time, empty/loading, "load more" (per-issue sparkline + nuqs URL-sync pending)
+- [x] UI: per-issue **volume sparkline** (`Sparkline` gap-fills sparse hourly buckets into a 24-bar chart) in the detail stats card — live-verified (24 bars rendered)
+- [x] UI: **assignee** picker (header `<select>` over `/users`, persists via `/assign`) + **comments** thread (`IssueComments`: list + add form) — live-verified
+- [x] UI: issue detail — stacktrace (in-app vs system + highlighted context line), tags, **breadcrumbs**, **context cards**, **request/user panels**, **activity timeline**, stats, Resolve/Ignore; project page restructured (issues primary, settings sub-page). Event-to-event nav pending.
+- [x] issue activity API (`GET /issues/:id/activity` over turning_points) + UI timeline — live-verified
+- [x] UI: state controls — resolve/ignore + activity timeline + assignment + comments (all done + live-verified)
 - [ ] basic email-on-new-issue / regression hook (precursor to Phase 10)
-- [~] tests + i18n: issues repo tests, digest regression test, e2e read; UI live-verified headless; i18n keys added (openapi for issue/state endpoints pending)
+- [x] tests + i18n + contract: issues repo/assign tests, comments tests, notify tests (`-race`), digest regression+notify test, e2e read; UI live-verified headless; i18n keys (en+vi); OpenAPI updated for assign/unmute/activity/stats/comments/users + Comment/TurningPoint/Bucket schemas (redocly: valid)
 
 ## Phase 3 — Quota, rate limiting & retention
 - [ ] quota counters (per-project + global; 5min/hour/month) + `is_quota_exceeded`

@@ -8,6 +8,7 @@ import (
 
 	"go-bug-tracker/internal/ids"
 	"go-bug-tracker/internal/issues"
+	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/sentry"
 )
 
@@ -16,10 +17,15 @@ import (
 // writes, so per-project work is effectively serialized (no read-modify-write
 // races on short_id/counters). See docs/steering/architecture.md.
 type Store struct {
-	db *sql.DB
+	db       *sql.DB
+	notifier notify.IssueNotifier
 }
 
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
+
+// SetNotifier attaches a notifier invoked when an issue is created or reopened.
+// Optional — when unset, the digest stage simply persists without alerting.
+func (s *Store) SetNotifier(n notify.IssueNotifier) { s.notifier = n }
 
 // PersistInput carries everything needed to store one digested event.
 type PersistInput struct {

@@ -23,6 +23,22 @@ func (s *Service) Get(ctx context.Context, id string) (*Issue, error) {
 	return s.repo.Get(ctx, id)
 }
 
+// Activity returns the issue's lifecycle milestones, newest first.
+func (s *Service) Activity(ctx context.Context, id string) ([]TurningPoint, error) {
+	return s.repo.Activity(ctx, id)
+}
+
+// Stats returns hourly event-count buckets for the last `hours` hours,
+// oldest first. Hours is clamped to a sane window.
+func (s *Service) Stats(ctx context.Context, id string, hours int) ([]Bucket, error) {
+	if hours <= 0 || hours > 24*30 {
+		hours = 24
+	}
+	since := s.now().Add(-time.Duration(hours) * time.Hour)
+	sinceMS := (since.UnixMilli() / 3_600_000) * 3_600_000
+	return s.repo.Stats(ctx, id, sinceMS)
+}
+
 // Resolve marks an issue resolved.
 func (s *Service) Resolve(ctx context.Context, id, userID string) (*Issue, error) {
 	if err := s.repo.UpdateState(ctx, id, StatusResolved, false, nil); err != nil {
@@ -43,6 +59,14 @@ func (s *Service) Mute(ctx context.Context, id, userID string, until *time.Time)
 		return nil, err
 	}
 	_ = s.repo.AddTurningPoint(ctx, id, "muted", userID, s.now().UnixMilli())
+	return s.repo.Get(ctx, id)
+}
+
+// Assign sets an issue's assignee (assigneeID "" clears it).
+func (s *Service) Assign(ctx context.Context, id, assigneeID string) (*Issue, error) {
+	if err := s.repo.Assign(ctx, id, assigneeID); err != nil {
+		return nil, err
+	}
 	return s.repo.Get(ctx, id)
 }
 

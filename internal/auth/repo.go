@@ -17,6 +17,7 @@ var (
 // Repository persists users and sessions.
 type Repository interface {
 	CountUsers(ctx context.Context) (int, error)
+	ListUsers(ctx context.Context) ([]User, error)
 	CreateUser(ctx context.Context, u User) error
 	GetUserByEmail(ctx context.Context, email string) (*User, error)
 	GetUserByID(ctx context.Context, id string) (*User, error)
@@ -36,6 +37,29 @@ func (r *repo) CountUsers(ctx context.Context) (int, error) {
 	var n int
 	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&n)
 	return n, err
+}
+
+func (r *repo) ListUsers(ctx context.Context) ([]User, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, email, password_hash, display_name, role, is_active, created_at
+		 FROM users WHERE is_active = 1 ORDER BY display_name, email`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []User
+	for rows.Next() {
+		var u User
+		var active int
+		var createdMS int64
+		if err := rows.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.Role, &active, &createdMS); err != nil {
+			return nil, err
+		}
+		u.IsActive = active != 0
+		u.CreatedAt = time.UnixMilli(createdMS)
+		out = append(out, u)
+	}
+	return out, rows.Err()
 }
 
 func (r *repo) CreateUser(ctx context.Context, u User) error {

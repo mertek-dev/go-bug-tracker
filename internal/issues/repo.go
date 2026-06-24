@@ -24,6 +24,9 @@ type Repository interface {
 	Get(ctx context.Context, id string) (*Issue, error)
 	UpdateState(ctx context.Context, id, status string, isMuted bool, muteUntilMS *int64) error
 	AddTurningPoint(ctx context.Context, issueID, kind, userID string, atMS int64) error
+	Activity(ctx context.Context, issueID string) ([]TurningPoint, error)
+	Stats(ctx context.Context, issueID string, sinceMS int64) ([]Bucket, error)
+	Assign(ctx context.Context, id, assigneeID string) error
 }
 
 type repo struct{ db *sql.DB }
@@ -32,7 +35,7 @@ type repo struct{ db *sql.DB }
 func NewRepository(db *sql.DB) Repository { return &repo{db: db} }
 
 const issueColumns = `id, project_id, short_id, calculated_type, calculated_value, culprit, level,
-	status, is_muted, times_seen, stored_event_count, first_seen, last_seen,
+	status, is_muted, COALESCE(assignee_id, ''), times_seen, stored_event_count, first_seen, last_seen,
 	COALESCE(first_release, ''), COALESCE(last_release, '')`
 
 // List returns a page of issues for a project, newest activity first, plus the
@@ -126,6 +129,22 @@ func (r *repo) UpdateState(ctx context.Context, id, status string, isMuted bool,
 	return nil
 }
 
+// Assign sets (or clears, when assigneeID is "") an issue's assignee.
+func (r *repo) Assign(ctx context.Context, id, assigneeID string) error {
+	var aid any
+	if assigneeID != "" {
+		aid = assigneeID
+	}
+	res, err := r.db.ExecContext(ctx, `UPDATE issues SET assignee_id = ? WHERE id = ?`, aid, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrIssueNotFound
+	}
+	return nil
+}
+
 func (r *repo) AddTurningPoint(ctx context.Context, issueID, kind, userID string, atMS int64) error {
 	var uid any
 	if userID != "" {
@@ -137,6 +156,52 @@ func (r *repo) AddTurningPoint(ctx context.Context, issueID, kind, userID string
 	return err
 }
 
+func (r *repo) Activity(ctx context.Context, issueID string) ([]TurningPoint, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT kind, COALESCE(release, ''), at FROM turning_points WHERE issue_id = ? ORDER BY at DESC, id DESC`,
+		issueID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []TurningPoint
+	for rows.Next() {
+		var tp TurningPoint
+		var atMS int64
+		if err := rows.Scan(&tp.Kind, &tp.Release, &atMS); err != nil {
+			return nil, err
+		}
+		tp.At = time.UnixMilli(atMS)
+		out = append(out, tp)
+	}
+	return out, rows.Err()
+}
+
+// Stats returns hourly event-count buckets for an issue since sinceMS,
+// oldest first. Empty hours are omitted; the UI fills the gaps.
+func (r *repo) Stats(ctx context.Context, issueID string, sinceMS int64) ([]Bucket, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT bucket_ts, count FROM event_buckets
+		 WHERE scope = 'issue' AND scope_id = ? AND bucket_ts >= ?
+		 ORDER BY bucket_ts ASC`,
+		issueID, sinceMS)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Bucket
+	for rows.Next() {
+		var b Bucket
+		var tsMS int64
+		if err := rows.Scan(&tsMS, &b.Count); err != nil {
+			return nil, err
+		}
+		b.TS = time.UnixMilli(tsMS)
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
 type scanner interface{ Scan(dest ...any) error }
 
 func scanIssue(s scanner) (*Issue, error) {
@@ -144,7 +209,7 @@ func scanIssue(s scanner) (*Issue, error) {
 	var muted int
 	var firstMS, lastMS int64
 	if err := s.Scan(&i.ID, &i.ProjectID, &i.ShortID, &i.Type, &i.Value, &i.Culprit, &i.Level,
-		&i.Status, &muted, &i.TimesSeen, &i.StoredEventCount, &firstMS, &lastMS,
+		&i.Status, &muted, &i.AssigneeID, &i.TimesSeen, &i.StoredEventCount, &firstMS, &lastMS,
 		&i.FirstRelease, &i.LastRelease); err != nil {
 		return nil, err
 	}

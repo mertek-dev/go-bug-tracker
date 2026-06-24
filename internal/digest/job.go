@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go-bug-tracker/internal/issues"
+	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/sentry"
 )
 
@@ -41,12 +42,42 @@ func (s *Store) HandleJob(ctx context.Context, payload string) error {
 	if err != nil {
 		return fmt.Errorf("parse event: %w", err)
 	}
-	_, err = s.Persist(ctx, PersistInput{
+	g := issues.ComputeGrouping(e)
+	res, err := s.Persist(ctx, PersistInput{
 		ProjectID:  p.ProjectID,
 		Event:      e,
-		Grouping:   issues.ComputeGrouping(e),
+		Grouping:   g,
 		Raw:        p.Raw,
 		ReceivedAt: time.Now(),
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	s.notify(ctx, p.ProjectID, res, g, e)
+	return nil
+}
+
+// notify fires a best-effort issue alert when an issue is created or reopened.
+func (s *Store) notify(ctx context.Context, projectID string, res Result, g issues.GroupingResult, e *sentry.Event) {
+	if s.notifier == nil {
+		return
+	}
+	kind := ""
+	switch {
+	case res.IssueCreated:
+		kind = notify.KindNew
+	case res.Regressed:
+		kind = notify.KindRegression
+	default:
+		return
+	}
+	s.notifier.IssueAlert(ctx, notify.Alert{
+		Kind:      kind,
+		ProjectID: projectID,
+		IssueID:   res.IssueID,
+		ShortID:   res.ShortID,
+		Title:     issues.Title(g.Type, g.Value),
+		Culprit:   g.Transaction,
+		Level:     string(e.Level),
+	})
 }

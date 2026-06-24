@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go-bug-tracker/internal/auth"
+	"go-bug-tracker/internal/comments"
 	"go-bug-tracker/internal/config"
 	"go-bug-tracker/internal/digest"
 	"go-bug-tracker/internal/events"
@@ -23,6 +24,7 @@ import (
 	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/jobs"
 	applog "go-bug-tracker/internal/log"
+	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/storage/sqlite"
 	"go-bug-tracker/internal/teams"
@@ -79,6 +81,7 @@ func run(args []string) error {
 	})
 	issuesSvc := issues.NewService(issues.NewRepository(db))
 	eventsSvc := events.NewService(events.NewRepository(db))
+	commentsSvc := comments.NewService(comments.NewRepository(db))
 
 	// Optionally create the first admin from env (otherwise the web setup wizard handles it),
 	// and make sure there is always a team to assign projects to.
@@ -89,9 +92,42 @@ func run(args []string) error {
 		return err
 	}
 
+	// Email notifications for new/regressed issues (best-effort; logs only when
+	// SMTP is unconfigured). A small precursor to the Phase 10 alerting engine.
+	notifySvc := notify.NewService(notify.Config{
+		Sender: notify.NewSender(notify.SMTPConfig{
+			Host:     cfg.SMTPHost,
+			Port:     cfg.SMTPPort,
+			Username: cfg.SMTPUsername,
+			Password: cfg.SMTPPassword,
+			From:     cfg.SMTPFrom,
+		}, logger),
+		BaseURL: cfg.BaseURL,
+		Recipients: func(ctx context.Context) ([]string, error) {
+			users, err := authSvc.ListUsers(ctx)
+			if err != nil {
+				return nil, err
+			}
+			emails := make([]string, 0, len(users))
+			for _, u := range users {
+				emails = append(emails, u.Email)
+			}
+			return emails, nil
+		},
+		ProjectName: func(ctx context.Context, projectID string) (string, error) {
+			p, err := projectsSvc.Get(ctx, projectID)
+			if err != nil {
+				return "", err
+			}
+			return p.Name, nil
+		},
+		Logger: logger,
+	})
+
 	// Ingest → queue → digest pipeline.
 	queue := jobs.NewQueue(db)
 	digestStore := digest.NewStore(db)
+	digestStore.SetNotifier(notifySvc)
 	ingestSvc := ingest.NewService(ingest.Config{
 		Projects:         projectsSvc,
 		Queue:            queue,
@@ -114,6 +150,7 @@ func run(args []string) error {
 		Projects: projectsSvc,
 		Issues:   issuesSvc,
 		Events:   eventsSvc,
+		Comments: commentsSvc,
 		Ingest:   ingestSvc,
 	})
 

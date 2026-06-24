@@ -316,6 +316,52 @@ paths:
                   data: { $ref: "#/components/schemas/IngestStats" }
         "404": { $ref: "#/components/responses/Error" }
 
+  /api/_/projects/{id}/artifacts:
+    get:
+      tags: [projects]
+      summary: List a release's source-map artifacts
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { in: query, name: release, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Artifact" } }
+        "422": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [projects]
+      summary: Upload a source-map artifact (minified bundle or .map) for a release
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [release, name, type, content_base64]
+              properties:
+                release: { type: string }
+                name: { type: string, description: "logical name / URL, e.g. app.min.js or app.min.js.map" }
+                type: { type: string, enum: [minified, sourcemap] }
+                content_base64: { type: string, description: "base64-encoded file content" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Artifact" } }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /api/_/issues/{id}:
     get:
       tags: [issues]
@@ -686,6 +732,15 @@ components:
         per_5min: { type: integer }
         per_hour: { type: integer }
         per_month: { type: integer }
+    Artifact:
+      type: object
+      properties:
+        id: { type: string }
+        release: { type: string }
+        name: { type: string }
+        type: { type: string, enum: [minified, sourcemap] }
+        size: { type: integer }
+        created_at: { type: string, format: date-time }
     IngestStats:
       type: object
       properties:

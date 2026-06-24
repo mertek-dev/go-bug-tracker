@@ -38,7 +38,15 @@ func (s *Store) HandleJob(ctx context.Context, payload string) error {
 	if err := json.Unmarshal([]byte(payload), &p); err != nil {
 		return fmt.Errorf("decode digest job: %w", err)
 	}
-	e, err := sentry.ParseEvent([]byte(p.Raw))
+	raw := p.Raw
+	// Resolve minified JS frames to original source before grouping + storage, so
+	// the issue groups on (and the UI shows) original frames.
+	if s.resolver != nil {
+		if resolved, changed, rerr := s.resolver.ResolveEventJSON(ctx, p.ProjectID, []byte(p.Raw)); rerr == nil && changed {
+			raw = string(resolved)
+		}
+	}
+	e, err := sentry.ParseEvent([]byte(raw))
 	if err != nil {
 		return fmt.Errorf("parse event: %w", err)
 	}
@@ -47,7 +55,7 @@ func (s *Store) HandleJob(ctx context.Context, payload string) error {
 		ProjectID:  p.ProjectID,
 		Event:      e,
 		Grouping:   g,
-		Raw:        p.Raw,
+		Raw:        raw,
 		ReceivedAt: time.Now(),
 	})
 	if err != nil {

@@ -21,23 +21,25 @@ import (
 	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/quota"
+	"go-bug-tracker/internal/sourcemaps"
 	"go-bug-tracker/internal/teams"
 )
 
 // Params carries the dependencies the HTTP layer needs.
 type Params struct {
-	Config   *config.Config
-	DB       *sql.DB
-	Logger   *slog.Logger
-	Auth     *auth.Service
-	Teams    *teams.Service
-	Projects *projects.Service
-	Issues   *issues.Service
-	Events   *events.Service
-	Comments *comments.Service
-	Ingest   *ingest.Service
-	Quota    *quota.Service
-	Stats    *ingeststats.Recorder
+	Config     *config.Config
+	DB         *sql.DB
+	Logger     *slog.Logger
+	Auth       *auth.Service
+	Teams      *teams.Service
+	Projects   *projects.Service
+	Issues     *issues.Service
+	Events     *events.Service
+	Comments   *comments.Service
+	Ingest     *ingest.Service
+	Quota      *quota.Service
+	Stats      *ingeststats.Recorder
+	Sourcemaps *sourcemaps.Service
 }
 
 // Server wraps the Fiber app. This package is the only one that imports Fiber.
@@ -54,6 +56,7 @@ type Server struct {
 	ingest        *ingest.Service
 	quota         *quota.Service
 	stats         *ingeststats.Recorder
+	sourcemaps    *sourcemaps.Service
 	secureCookies bool
 }
 
@@ -71,6 +74,7 @@ func New(p Params) *Server {
 		ingest:        p.Ingest,
 		quota:         p.Quota,
 		stats:         p.Stats,
+		sourcemaps:    p.Sourcemaps,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}
 

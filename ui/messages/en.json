@@ -105,6 +105,7 @@
   "issue_times_seen": "Events",
   "issue_volume": "Last 24h",
   "issue_stacktrace": "Stack trace",
+  "issue_source_mapped": "source-mapped",
   "issue_tags": "Tags",
   "issue_no_event": "No event data captured yet.",
   "issues_search_placeholder": "Search… e.g. undefined browser:chrome",

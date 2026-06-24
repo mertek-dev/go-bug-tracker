@@ -16,9 +16,16 @@ import (
 // → insert event → bump counters, all in one transaction. SQLite serializes
 // writes, so per-project work is effectively serialized (no read-modify-write
 // races on short_id/counters). See docs/steering/architecture.md.
+// FrameResolver rewrites minified JS frames in a raw event to original source
+// (satisfied by sourcemaps.Service). Optional.
+type FrameResolver interface {
+	ResolveEventJSON(ctx context.Context, projectID string, raw []byte) ([]byte, bool, error)
+}
+
 type Store struct {
 	db       *sql.DB
 	notifier notify.IssueNotifier
+	resolver FrameResolver
 }
 
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
@@ -26,6 +33,10 @@ func NewStore(db *sql.DB) *Store { return &Store{db: db} }
 // SetNotifier attaches a notifier invoked when an issue is created or reopened.
 // Optional — when unset, the digest stage simply persists without alerting.
 func (s *Store) SetNotifier(n notify.IssueNotifier) { s.notifier = n }
+
+// SetResolver attaches a source-map resolver applied before grouping/storage.
+// Optional — when unset, frames are stored as received.
+func (s *Store) SetResolver(r FrameResolver) { s.resolver = r }
 
 // PersistInput carries everything needed to store one digested event.
 type PersistInput struct {

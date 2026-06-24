@@ -105,6 +105,7 @@
   "issue_times_seen": "Sự kiện",
   "issue_volume": "24h qua",
   "issue_stacktrace": "Ngăn xếp lỗi",
+  "issue_source_mapped": "đã ánh xạ nguồn",
   "issue_tags": "Thẻ",
   "issue_no_event": "Chưa có dữ liệu sự kiện.",
   "issues_search_placeholder": "Tìm… ví dụ: undefined browser:chrome",

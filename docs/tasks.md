@@ -70,10 +70,11 @@ backend tasks within a phase can interleave.
 - [x] tests (`-race`): quota math (windows/rollover/global/batch/usage), ingest 429 + client_report integration, ingeststats record/summary, retention eviction (keeps cap, preserves markers, repairs counters, sweep-all); OpenAPI ingest-stats + IngestStats schema (redocly valid)
 
 ## Phase 4 — JS source maps
-- [ ] artifact upload API (per release): source + sourcemap → blob store; `sourcemap_artifacts`
-- [ ] source-map resolver (VLQ mappings) in digest: minified frame → original; source context
-- [ ] grouping uses resolved frames; UI indicator for resolved vs raw
-- [ ] tests with a real minified bundle + map fixture
+- [x] content-addressed blob store (`internal/storage/blob`: sha256 key, sharded, idempotent atomic write) under `DATA_DIR/blobs`
+- [x] artifact upload API (per release): `POST/GET /projects/:id/artifacts` (`internal/sourcemaps` + migration 0008 `sourcemap_artifacts`, UPSERT by (project,release,name); JSON+base64 body) — **live-verified**
+- [x] source-map resolver (Base64-VLQ v3 mappings) in digest: minified frame → original file/line/col/function + source context (`pre/post_context`); applied before grouping + storage so issues group on resolved frames — **live-verified** (`app.min.js:1:11` → `src/checkout.ts:6 in total`)
+- [x] grouping uses resolved frames (resolver runs before `ComputeGrouping`); UI indicator — `source-mapped` badge + per-frame dot + original source context in `Stacktrace` — **headless-verified**
+- [x] tests (`-race`): VLQ round-trip, sourcemap parse/resolve-by-column/context-window, blob put/get/idempotent, service upload+resolve end-to-end (fixture), digest resolver-wiring (grouping + storage use resolved JSON); OpenAPI artifacts paths + Artifact schema (redocly valid)
 
 ## Phase 5 — Releases & health
 - [ ] releases + deploys API/UI; event→release association

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -29,6 +30,8 @@ import (
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/quota"
 	"go-bug-tracker/internal/retention"
+	"go-bug-tracker/internal/sourcemaps"
+	"go-bug-tracker/internal/storage/blob"
 	"go-bug-tracker/internal/storage/sqlite"
 	"go-bug-tracker/internal/teams"
 	httptransport "go-bug-tracker/internal/transport/http"
@@ -147,6 +150,16 @@ func run(args []string) error {
 		MaxEnvelopeBytes: cfg.MaxEnvelopeBytes,
 	})
 
+	// Source-map artifacts (blob store + per-release resolution in digest).
+	blobStore, err := blob.NewStore(filepath.Join(cfg.DataDir, "blobs"))
+	if err != nil {
+		return err
+	}
+	sourcemapsSvc := sourcemaps.NewService(sourcemaps.NewRepository(db), blobStore, cfg.MaxSourcemapBytes)
+	if cfg.SourcemapsEnabled {
+		digestStore.SetResolver(sourcemapsSvc)
+	}
+
 	// Retention eviction sweeper (background).
 	sweeper := retention.NewSweeper(db, cfg.RetentionMaxEvents, cfg.RetentionSweepInterval, logger)
 
@@ -157,18 +170,19 @@ func run(args []string) error {
 	})
 
 	srv := httptransport.New(httptransport.Params{
-		Config:   cfg,
-		DB:       db,
-		Logger:   logger,
-		Auth:     authSvc,
-		Teams:    teamsSvc,
-		Projects: projectsSvc,
-		Issues:   issuesSvc,
-		Events:   eventsSvc,
-		Comments: commentsSvc,
-		Ingest:   ingestSvc,
-		Quota:    quotaSvc,
-		Stats:    statsRec,
+		Config:     cfg,
+		DB:         db,
+		Logger:     logger,
+		Auth:       authSvc,
+		Teams:      teamsSvc,
+		Projects:   projectsSvc,
+		Issues:     issuesSvc,
+		Events:     eventsSvc,
+		Comments:   commentsSvc,
+		Ingest:     ingestSvc,
+		Quota:      quotaSvc,
+		Stats:      statsRec,
+		Sourcemaps: sourcemapsSvc,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

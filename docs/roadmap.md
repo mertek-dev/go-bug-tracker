@@ -71,12 +71,19 @@ denormalized counts; `client_report` discarded events are counted and surfaced (
 - `client_report` accounting; ingest metrics surfaced.
 **Exit:** a flood is shed with 429s without stalling; disk stays bounded at the configured cap. ✓
 
-## Phase 4 — JS source maps ☐
+## Phase 4 — JS source maps ☑
 **Goal:** readable stacktraces for minified JS.
+**Status:** complete + live-verified — content-addressed blob store
+(`internal/storage/blob`); per-release artifact upload/list API
+(`POST/GET /projects/:id/artifacts`, `internal/sourcemaps` + migration 0008); a Base64-VLQ v3
+resolver that rewrites minified frames to original file/line/col/function + source context, applied
+in the digest **before** grouping + storage (so issues group on, and the UI shows, original frames);
+UI `source-mapped` badge + per-frame indicator + source context in the stacktrace.
 - Artifact upload API (per release): `source` + `sourcemap`, stored in blob store.
 - Source-map resolution in digest: minified frame → original file/line/col/function + source context.
 - Grouping uses resolved frames. UI shows original frames with an indicator.
-**Exit:** a `@sentry/react` production error shows original source frames, not minified.
+**Exit:** a `@sentry/react` production error shows original source frames, not minified. ✓
+(verified: `app.min.js:1:11 in n` → `src/checkout.ts:6 in total` with source context)
 
 ## Phase 5 — Releases & health ☐
 **Goal:** know which release is healthy.

@@ -65,6 +65,7 @@ export interface SentryFrame {
 	context_line?: string;
 	pre_context?: string[];
 	post_context?: string[];
+	resolved?: boolean;
 }
 export interface SentryException {
 	type?: string;
@@ -125,6 +126,15 @@ export interface Comment {
 	user_id: string;
 	author_name: string;
 	body: string;
+	created_at: string;
+}
+
+export interface Artifact {
+	id: string;
+	release: string;
+	name: string;
+	type: "minified" | "sourcemap";
+	size: number;
 	created_at: string;
 }
 
@@ -233,6 +243,15 @@ export const api = {
 		team_id?: string;
 	}) => request<Project>("POST", "/projects/", b),
 	getProject: (id: string) => request<Project>("GET", `/projects/${id}`),
+	listArtifacts: (projectID: string, release: string) =>
+		request<Artifact[]>(
+			"GET",
+			`/projects/${projectID}/artifacts?release=${encodeURIComponent(release)}`,
+		),
+	uploadArtifact: (
+		projectID: string,
+		b: { release: string; name: string; type: string; content_base64: string },
+	) => request<Artifact>("POST", `/projects/${projectID}/artifacts`, b),
 
 	listIssues: (
 		projectID: string,

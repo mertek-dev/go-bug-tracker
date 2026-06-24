@@ -1,5 +1,6 @@
 import type { SentryException } from "#/lib/api";
 import { cn } from "#/lib/cn";
+import { m } from "#/translate/messages.js";
 
 // Renders an exception chain with stack frames. Frames are shown crashing-first
 // (most recent call first); in-app frames are emphasized, system frames dimmed.
@@ -8,14 +9,20 @@ export function Stacktrace({ exceptions }: { exceptions: SentryException[] }) {
 		<div className="space-y-5">
 			{exceptions.map((ex) => {
 				const frames = (ex.stacktrace?.frames ?? []).slice().reverse();
+				const anyResolved = frames.some((f) => f.resolved);
 				return (
 					<div key={`${ex.type ?? "ex"}:${ex.value ?? ""}`}>
-						<div className="font-mono text-sm">
+						<div className="flex items-center gap-2 font-mono text-sm">
 							<span className="font-medium text-error">
 								{ex.type ?? "Error"}
 							</span>
 							{ex.value ? (
 								<span className="text-muted">: {ex.value}</span>
+							) : null}
+							{anyResolved ? (
+								<span className="rounded bg-accent-soft px-1.5 py-0.5 font-sans text-[10px] text-accent">
+									{m.issue_source_mapped()}
+								</span>
 							) : null}
 						</div>
 						{frames.length > 0 ? (
@@ -41,10 +48,34 @@ export function Stacktrace({ exceptions }: { exceptions: SentryException[] }) {
 												{f.function ? (
 													<span className="text-accent">in {f.function}</span>
 												) : null}
+												{f.resolved ? (
+													<span
+														title={m.issue_source_mapped()}
+														className="text-[10px] text-accent"
+													>
+														●
+													</span>
+												) : null}
 											</div>
-											{f.context_line ? (
-												<pre className="mt-1 overflow-x-auto text-fg">
-													{f.context_line.replace(/\t/g, "  ").trimEnd()}
+											{f.context_line || (f.pre_context?.length ?? 0) > 0 ? (
+												<pre className="mt-1 overflow-x-auto text-muted">
+													{(f.pre_context ?? []).map((l, i) => (
+														// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
+														<div key={`pre-${i}`}>
+															{l.replace(/\t/g, "  ").trimEnd()}
+														</div>
+													))}
+													{f.context_line ? (
+														<div className="text-fg">
+															{f.context_line.replace(/\t/g, "  ").trimEnd()}
+														</div>
+													) : null}
+													{(f.post_context ?? []).map((l, i) => (
+														// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
+														<div key={`post-${i}`}>
+															{l.replace(/\t/g, "  ").trimEnd()}
+														</div>
+													))}
 												</pre>
 											) : null}
 										</li>

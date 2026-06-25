@@ -1,11 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { LanguageDropdown } from "#/components/LanguageDropdown";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { ApiError, api } from "#/lib/api";
+import { cn } from "#/lib/cn";
 import { useAuth } from "#/stores/auth";
+import { type Theme, useTheme } from "#/stores/theme";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/settings/profile")({
@@ -73,6 +77,9 @@ function ProfilePage() {
 
 	return (
 		<div className="max-w-xl space-y-6">
+			<AppearanceCard />
+			<LanguageCard />
+
 			<Card className="p-5">
 				<h2 className="font-medium">{m.settings_profile_title()}</h2>
 				<p className="mt-0.5 mb-4 text-muted text-sm">
@@ -147,5 +154,58 @@ function ProfilePage() {
 				</form>
 			</Card>
 		</div>
+	);
+}
+
+function AppearanceCard() {
+	const theme = useTheme((s) => s.theme);
+	const setTheme = useTheme((s) => s.setTheme);
+	const options: {
+		value: Theme;
+		label: string;
+		Icon: typeof Monitor;
+	}[] = [
+		{ value: "system", label: m.theme_system(), Icon: Monitor },
+		{ value: "light", label: m.theme_light(), Icon: Sun },
+		{ value: "dark", label: m.theme_dark(), Icon: Moon },
+	];
+	return (
+		<Card className="p-5">
+			<h2 className="font-medium">{m.settings_appearance_title()}</h2>
+			<p className="mt-0.5 mb-4 text-muted text-sm">
+				{m.settings_appearance_desc()}
+			</p>
+			<div className="inline-grid grid-cols-3 rounded-md border border-border p-0.5">
+				{options.map((o) => (
+					<button
+						key={o.value}
+						type="button"
+						aria-pressed={theme === o.value}
+						onClick={() => setTheme(o.value)}
+						className={cn(
+							"flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded px-4 py-1.5 font-medium text-sm transition-colors",
+							theme === o.value
+								? "bg-accent text-accent-fg"
+								: "text-muted hover:text-fg",
+						)}
+					>
+						<o.Icon className="size-4 shrink-0" />
+						{o.label}
+					</button>
+				))}
+			</div>
+		</Card>
+	);
+}
+
+function LanguageCard() {
+	return (
+		<Card className="p-5">
+			<h2 className="font-medium">{m.settings_language_title()}</h2>
+			<p className="mt-0.5 mb-4 text-muted text-sm">
+				{m.settings_language_desc()}
+			</p>
+			<LanguageDropdown />
+		</Card>
 	);
 }

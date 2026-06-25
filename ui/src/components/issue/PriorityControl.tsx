@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { Popover } from "#/components/ui/popover";
 import { cn } from "#/lib/cn";
 import { m } from "#/translate/messages.js";
 
@@ -52,25 +53,8 @@ export function PriorityControl({
 	const [open, setOpen] = useState(false);
 	const ref = useRef<HTMLDivElement>(null);
 
-	useEffect(() => {
-		if (!open) return;
-		function onDoc(e: MouseEvent) {
-			if (ref.current && !ref.current.contains(e.target as Node))
-				setOpen(false);
-		}
-		function onKey(e: KeyboardEvent) {
-			if (e.key === "Escape") setOpen(false);
-		}
-		document.addEventListener("mousedown", onDoc);
-		document.addEventListener("keydown", onKey);
-		return () => {
-			document.removeEventListener("mousedown", onDoc);
-			document.removeEventListener("keydown", onKey);
-		};
-	}, [open]);
-
 	return (
-		<div ref={ref} className="relative">
+		<div ref={ref} className="relative inline-flex">
 			<button
 				type="button"
 				disabled={disabled}
@@ -88,11 +72,15 @@ export function PriorityControl({
 				{triggerLabel ? <span>{triggerLabel}</span> : null}
 				<ChevronDown className="size-3 text-muted" />
 			</button>
-			{open ? (
+			<Popover
+				open={open}
+				onClose={() => setOpen(false)}
+				anchorRef={ref}
+				className="w-32 overflow-hidden rounded-md border border-border bg-surface p-1 shadow-lg"
+			>
 				<ul
 					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul
 					role="listbox"
-					className="absolute right-0 z-30 mt-1 w-32 overflow-hidden rounded-md border border-border bg-surface p-1 shadow-lg"
 				>
 					{ORDER.map((p) => (
 						<li key={p}>
@@ -115,7 +103,7 @@ export function PriorityControl({
 						</li>
 					))}
 				</ul>
-			) : null}
+			</Popover>
 		</div>
 	);
 }

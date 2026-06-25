@@ -1,6 +1,7 @@
 import {
 	Link,
 	type LinkProps,
+	useLocation,
 	useNavigate,
 	useParams,
 } from "@tanstack/react-router";
@@ -25,6 +26,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { cn } from "#/lib/cn";
 import { useProject } from "#/lib/useProject";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
@@ -36,6 +38,28 @@ export function AppShell({ children }: { children: ReactNode }) {
 	// Available on any /projects/$projectId/* route; undefined elsewhere.
 	const { projectId } = useParams({ strict: false }) as { projectId?: string };
 	const project = useProject(projectId);
+
+	// Sub-nav highlighting: detail pages live on sibling paths (issue detail under
+	// /issues, the trace waterfall under /traces) so a plain prefix/exact match on
+	// the nav target misses them. Match each item against the paths it owns.
+	const pathname = useLocation({ select: (l) => l.pathname }).replace(
+		/\/+$/,
+		"",
+	);
+	const base = projectId ? `/projects/${projectId}` : "";
+	const active = {
+		// Issues lives at the project root; its details live under /issues.
+		issues:
+			!!projectId &&
+			(pathname === base || pathname.startsWith(`${base}/issues`)),
+		// Traces are part of the performance experience.
+		performance:
+			pathname.startsWith(`${base}/performance`) ||
+			pathname.startsWith(`${base}/traces`),
+		profiling: pathname.startsWith(`${base}/profiling`),
+		releases: pathname.startsWith(`${base}/releases`),
+		settings: pathname.startsWith(`${base}/settings`),
+	};
 
 	async function onLogout() {
 		await logout();
@@ -86,31 +110,35 @@ export function AppShell({ children }: { children: ReactNode }) {
 							<SubLink
 								to="/projects/$projectId"
 								params={{ projectId }}
-								exact
+								active={active.issues}
 								icon={Bug}
 								label={m.issues_title()}
 							/>
 							<SubLink
 								to="/projects/$projectId/performance"
 								params={{ projectId }}
+								active={active.performance}
 								icon={Gauge}
 								label={m.issues_view_performance()}
 							/>
 							<SubLink
 								to="/projects/$projectId/profiling"
 								params={{ projectId }}
+								active={active.profiling}
 								icon={Flame}
 								label={m.nav_profiling()}
 							/>
 							<SubLink
 								to="/projects/$projectId/releases"
 								params={{ projectId }}
+								active={active.releases}
 								icon={Rocket}
 								label={m.issues_view_releases()}
 							/>
 							<SubLink
 								to="/projects/$projectId/settings"
 								params={{ projectId }}
+								active={active.settings}
 								icon={SlidersHorizontal}
 								label={m.issues_view_settings()}
 							/>
@@ -120,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 					<NavLink to="/settings" icon={Settings} label={m.nav_settings()} />
 				</nav>
 			</aside>
-			<main className="min-w-0 overflow-y-auto">{children}</main>
+			<main className="min-w-0 overflow-y-auto pb-16">{children}</main>
 		</div>
 	);
 }
@@ -152,20 +180,24 @@ function SubLink({
 	params,
 	icon: Icon,
 	label,
-	exact,
+	active,
 }: {
 	to: LinkProps["to"];
 	params: LinkProps["params"];
 	icon: Icon;
 	label: string;
-	exact?: boolean;
+	// Active is computed by the parent (detail pages live on sibling paths), so
+	// we drive styling off it rather than the router's built-in match.
+	active?: boolean;
 }) {
 	return (
 		<Link
 			to={to}
 			params={params}
-			activeOptions={exact ? { exact: true } : undefined}
-			className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-muted text-sm hover:bg-elevated hover:text-fg [&.active]:bg-elevated [&.active]:text-fg"
+			className={cn(
+				"flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-muted text-sm hover:bg-elevated hover:text-fg",
+				active && "bg-elevated text-fg",
+			)}
 		>
 			<Icon className="size-3.5" />
 			{label}

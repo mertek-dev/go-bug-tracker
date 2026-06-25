@@ -124,6 +124,7 @@ export interface SentryBreadcrumb {
 	category?: string;
 	level?: string;
 	message?: string;
+	data?: Record<string, unknown>;
 }
 export interface SentryEventData {
 	platform?: string;
@@ -141,6 +142,10 @@ export interface SentryEventData {
 		ip_address?: string;
 	};
 	tags?: Record<string, string>;
+	sdk?: { name?: string; version?: string };
+	modules?: Record<string, string>;
+	extra?: Record<string, unknown>;
+	server_name?: string;
 	[k: string]: unknown;
 }
 export interface EventDetail {

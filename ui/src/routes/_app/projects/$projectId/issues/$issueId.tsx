@@ -9,6 +9,7 @@ import { StatusBadge } from "#/components/issue/StatusBadge";
 import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
 import {
@@ -17,9 +18,17 @@ import {
 	type Bucket,
 	type EventDetail,
 	type Issue,
+	type SentryBreadcrumb,
 	type TurningPoint,
 	type User,
 } from "#/lib/api";
+import { cn } from "#/lib/cn";
+import {
+	contextTitle,
+	formatContextValue,
+	humanizeKey,
+} from "#/lib/contextformat";
+import { levelColor } from "#/lib/severity";
 import { relativeTime } from "#/lib/time";
 import { m } from "#/translate/messages.js";
 
@@ -107,6 +116,9 @@ function IssueDetailPage() {
 	const contexts = event?.data?.contexts ?? {};
 	const request = event?.data?.request;
 	const user = event?.data?.user;
+	const sdk = event?.data?.sdk;
+	const modules = event?.data?.modules;
+	const extra = event?.data?.extra;
 	const resolved = issue.status === "resolved";
 	const ignored = issue.status === "ignored";
 
@@ -250,16 +262,32 @@ function IssueDetailPage() {
 						{breadcrumbs.map((b) => (
 							<li
 								key={`${b.timestamp ?? ""}-${b.category ?? ""}-${b.message ?? ""}`}
-								className="flex items-baseline gap-3 border-border border-b px-3 py-2 text-xs last:border-b-0"
+								className={cn(
+									"flex items-baseline gap-3 border-border border-b px-3 py-2 text-xs last:border-b-0",
+									breadcrumbTint(b.level),
+								)}
 							>
-								<span className="w-20 shrink-0 truncate text-muted">
+								<span
+									className={cn(
+										"size-2 shrink-0 self-center rounded-full bg-current",
+										levelColor(b.level || "info"),
+									)}
+								/>
+								<span className="w-24 shrink-0 truncate text-muted">
 									{b.category || b.type || "—"}
 								</span>
 								<span className="min-w-0 flex-1 truncate font-mono text-fg">
-									{b.message || ""}
+									{breadcrumbText(b)}
 								</span>
 								{b.level ? (
-									<span className="shrink-0 text-muted">{b.level}</span>
+									<span
+										className={cn(
+											"shrink-0 font-medium uppercase",
+											levelColor(b.level || "info"),
+										)}
+									>
+										{b.level}
+									</span>
 								) : null}
 							</li>
 						))}
@@ -274,7 +302,7 @@ function IssueDetailPage() {
 						{Object.entries(contexts).map(([name, fields]) => (
 							<Card key={name} className="p-3">
 								<div className="mb-1 font-medium text-xs capitalize">
-									{name}
+									{contextTitle(name)}
 								</div>
 								<dl className="space-y-0.5">
 									{Object.entries(fields)
@@ -284,9 +312,9 @@ function IssueDetailPage() {
 												key={k}
 												className="flex justify-between gap-2 text-xs"
 											>
-												<dt className="text-muted">{k}</dt>
+												<dt className="text-muted">{humanizeKey(k)}</dt>
 												<dd className="truncate font-mono text-fg">
-													{String(v)}
+													{formatContextValue(k, v)}
 												</dd>
 											</div>
 										))}
@@ -297,8 +325,47 @@ function IssueDetailPage() {
 				</section>
 			) : null}
 
-			{request || user ? (
+			{modules && Object.keys(modules).length > 0 ? (
+				<PackagesSection modules={modules} />
+			) : null}
+
+			{extra && Object.keys(extra).length > 0 ? (
+				<section className="mt-6">
+					<h2 className="mb-2 font-medium text-sm">
+						{m.issue_additional_data()}
+					</h2>
+					<Card className="p-3">
+						<dl className="space-y-2">
+							{Object.entries(extra).map(([k, v]) => (
+								<div key={k} className="text-xs">
+									<dt className="text-muted">{k}</dt>
+									<dd className="mt-0.5 break-words font-mono text-fg">
+										{typeof v === "object" && v !== null ? (
+											<pre className="overflow-x-auto whitespace-pre-wrap">
+												{JSON.stringify(v, null, 2)}
+											</pre>
+										) : (
+											String(v)
+										)}
+									</dd>
+								</div>
+							))}
+						</dl>
+					</Card>
+				</section>
+			) : null}
+
+			{request || user || sdk ? (
 				<section className="mt-6 grid gap-3 sm:grid-cols-2">
+					{sdk?.name ? (
+						<Card className="p-3">
+							<div className="mb-1 font-medium text-xs">{m.issue_sdk()}</div>
+							<div className="font-mono text-fg text-xs">
+								{sdk.name}
+								{sdk.version ? ` ${sdk.version}` : ""}
+							</div>
+						</Card>
+					) : null}
 					{request ? (
 						<Card className="p-3">
 							<div className="mb-1 font-medium text-xs">
@@ -368,6 +435,78 @@ function activityLabel(kind: string): string {
 		default:
 			return kind;
 	}
+}
+
+function PackagesSection({ modules }: { modules: Record<string, string> }) {
+	const [q, setQ] = useState("");
+	const entries = Object.entries(modules).sort(([a], [b]) =>
+		a.localeCompare(b),
+	);
+	const filtered = q
+		? entries.filter(([n]) => n.toLowerCase().includes(q.toLowerCase()))
+		: entries;
+	return (
+		<section className="mt-6">
+			<div className="mb-2 flex items-center justify-between">
+				<h2 className="font-medium text-sm">{m.issue_packages()}</h2>
+				<span className="text-muted text-xs">{entries.length}</span>
+			</div>
+			<Card className="p-0">
+				<div className="border-border border-b p-2">
+					<Input
+						value={q}
+						onChange={(e) => setQ(e.target.value)}
+						placeholder={m.packages_filter()}
+						className="h-8"
+					/>
+				</div>
+				<ul className="max-h-72 divide-y divide-border overflow-auto">
+					{filtered.map(([name, version]) => (
+						<li
+							key={name}
+							className="flex items-center justify-between gap-3 px-3 py-1.5 font-mono text-xs"
+						>
+							<span className="truncate text-fg">{name}</span>
+							<span className="shrink-0 text-muted">{version}</span>
+						</li>
+					))}
+				</ul>
+			</Card>
+		</section>
+	);
+}
+
+// breadcrumbTint adds a faint row background for alert-level breadcrumbs.
+function breadcrumbTint(level?: string): string {
+	switch (level) {
+		case "fatal":
+		case "error":
+			return "bg-error/5";
+		case "warning":
+			return "bg-warning/5";
+		default:
+			return "";
+	}
+}
+
+// breadcrumbText is the breadcrumb's message, or a compact summary of its data
+// (http/navigation breadcrumbs often have no message but carry data).
+function breadcrumbText(b: SentryBreadcrumb): string {
+	if (b.message) return b.message;
+	const d = b.data;
+	if (!d) return "";
+	const parts: string[] = [];
+	if (d.method) parts.push(String(d.method));
+	if (d.url) parts.push(String(d.url));
+	if (d.status_code) parts.push(String(d.status_code));
+	if (!parts.length && d.from !== undefined && d.to !== undefined) {
+		parts.push(`${String(d.from)} → ${String(d.to)}`);
+	}
+	if (parts.length) return parts.join(" ");
+	return Object.keys(d)
+		.slice(0, 3)
+		.map((k) => `${k}=${String(d[k])}`)
+		.join("  ");
 }
 
 function Stat({ label, value }: { label: string; value: ReactNode }) {

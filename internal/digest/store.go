@@ -149,13 +149,13 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 	userKey := e.User.Key()
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO events (id, event_id, project_id, issue_id, grouping_id, received_at, timestamp,
-			level, platform, environment, release, dist, txn, server_name, logger, user_id, sdk_name, sdk_version,
+			level, platform, environment, release, dist, txn, server_name, logger, user_id, trace_id, sdk_name, sdk_version,
 			calculated_type, calculated_value, last_frame_filename, last_frame_module, last_frame_function,
 			data, irrelevance, never_evict)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
 		eventULID, e.EventID, in.ProjectID, issueID, groupingID, recvMS, tsMS,
 		levelOf(e), e.Platform, e.Environment, e.Release, e.Dist, e.Transaction, e.ServerName, e.Logger,
-		nullStr(userKey), sdkName, sdkVersion, in.Grouping.Type, in.Grouping.Value, lastFile, lastModule, lastFunc,
+		nullStr(userKey), nullStr(e.TraceID()), sdkName, sdkVersion, in.Grouping.Type, in.Grouping.Value, lastFile, lastModule, lastFunc,
 		in.Raw, b2i(issueCreated)); err != nil {
 		return Result{}, err
 	}

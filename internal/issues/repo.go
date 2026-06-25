@@ -29,6 +29,7 @@ type Repository interface {
 	BatchStats(ctx context.Context, issueIDs []string, sinceMS int64) (map[string][]Bucket, error)
 	Assign(ctx context.Context, id, assigneeID string) error
 	SetPriority(ctx context.Context, id, priority string) error
+	EnvironmentsFor(ctx context.Context, projectID string) ([]string, error)
 }
 
 type repo struct{ db *sql.DB }
@@ -40,12 +41,37 @@ const issueColumns = `id, project_id, short_id, calculated_type, calculated_valu
 	priority, COALESCE(platform, ''), status, is_muted, COALESCE(assignee_id, ''), times_seen, users_seen,
 	stored_event_count, first_seen, last_seen, COALESCE(first_release, ''), COALESCE(last_release, '')`
 
-// List returns a page of issues for a project, newest activity first, plus the
-// cursor for the next page ("" when exhausted).
+// orderBy maps a sort key to its ORDER BY expression. The "trend" sort orders by
+// the event count within the trend window (a `?` placeholder filled by the caller).
+func orderBy(sort string) string {
+	switch sort {
+	case SortFirstSeen:
+		return "first_seen DESC, id DESC"
+	case SortEvents:
+		return "times_seen DESC, id DESC"
+	case SortUsers:
+		return "users_seen DESC, id DESC"
+	case SortTrend:
+		return "(SELECT COALESCE(SUM(eb.count),0) FROM event_buckets eb WHERE eb.scope = 'issue' AND eb.scope_id = issues.id AND eb.bucket_ts >= ?) DESC, id DESC"
+	default:
+		return "last_seen DESC, id DESC"
+	}
+}
+
+// List returns a page of issues for a project plus the cursor for the next page
+// ("" when exhausted). Paginated by offset so any sort order works.
 func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issue, string, error) {
 	limit := f.Limit
 	if limit <= 0 || limit > 100 {
 		limit = 50
+	}
+	offset := 0
+	if f.Cursor != "" {
+		o, ok := decodeOffset(f.Cursor)
+		if !ok {
+			return nil, "", fmt.Errorf("invalid cursor")
+		}
+		offset = o
 	}
 
 	where := []string{"project_id = ?"}
@@ -54,14 +80,17 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 		where = append(where, "status = ?")
 		args = append(args, f.Status)
 	}
-	if f.Cursor != "" {
-		ms, id, ok := decodeCursor(f.Cursor)
-		if !ok {
-			return nil, "", fmt.Errorf("invalid cursor")
-		}
-		// Keyset pagination over (last_seen DESC, id DESC).
-		where = append(where, "(last_seen < ? OR (last_seen = ? AND id < ?))")
-		args = append(args, ms, ms, id)
+	if f.SinceMS > 0 {
+		where = append(where, "last_seen >= ?")
+		args = append(args, f.SinceMS)
+	}
+	if f.UntilMS > 0 {
+		where = append(where, "last_seen <= ?")
+		args = append(args, f.UntilMS)
+	}
+	if f.Environment != "" {
+		where = append(where, "EXISTS (SELECT 1 FROM issue_tags it WHERE it.issue_id = issues.id AND it.key = 'environment' AND it.value = ?)")
+		args = append(args, f.Environment)
 	}
 	if f.RegressedInRelease != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM turning_points tp WHERE tp.issue_id = issues.id AND tp.kind = 'regressed' AND tp.release = ?)")
@@ -79,9 +108,13 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 		}
 	}
 
+	order := orderBy(f.Sort)
 	query := `SELECT ` + issueColumns + ` FROM issues WHERE ` + strings.Join(where, " AND ") +
-		` ORDER BY last_seen DESC, id DESC LIMIT ?`
-	args = append(args, limit+1) // fetch one extra to detect a next page
+		` ORDER BY ` + order + ` LIMIT ? OFFSET ?`
+	if f.Sort == SortTrend {
+		args = append(args, f.TrendWindowMS) // fills the `?` inside the ORDER BY subquery
+	}
+	args = append(args, limit+1, offset) // one extra row detects a next page
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -103,11 +136,32 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 
 	next := ""
 	if len(out) > limit {
-		last := out[limit-1]
-		next = encodeCursor(last.LastSeen.UnixMilli(), last.ID)
+		next = encodeOffset(offset + limit)
 		out = out[:limit]
 	}
 	return out, next, nil
+}
+
+// EnvironmentsFor returns the distinct environment tag values seen for a project.
+func (r *repo) EnvironmentsFor(ctx context.Context, projectID string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT DISTINCT it.value FROM issue_tags it
+		 JOIN issues i ON i.id = it.issue_id
+		 WHERE i.project_id = ? AND it.key = 'environment' AND it.value != ''
+		 ORDER BY it.value`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
 }
 
 func (r *repo) Get(ctx context.Context, id string) (*Issue, error) {
@@ -301,22 +355,18 @@ func sanitizeFTS(s string) string {
 	return b.String()
 }
 
-func encodeCursor(lastSeenMS int64, id string) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(lastSeenMS, 10) + ":" + id))
+func encodeOffset(offset int) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(offset)))
 }
 
-func decodeCursor(c string) (int64, string, bool) {
+func decodeOffset(c string) (int, bool) {
 	b, err := base64.RawURLEncoding.DecodeString(c)
 	if err != nil {
-		return 0, "", false
+		return 0, false
 	}
-	ms, id, ok := strings.Cut(string(b), ":")
-	if !ok {
-		return 0, "", false
+	n, err := strconv.Atoi(string(b))
+	if err != nil || n < 0 {
+		return 0, false
 	}
-	n, err := strconv.ParseInt(ms, 10, 64)
-	if err != nil {
-		return 0, "", false
-	}
-	return n, id, true
+	return n, true
 }

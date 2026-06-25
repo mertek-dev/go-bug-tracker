@@ -73,10 +73,18 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Patch("/:id", s.requireAdmin, s.handleUpdateProject)
 	proj.Get("/:id/issues", s.handleListIssues)
 	proj.Get("/:id/issue-stats", s.handleBatchIssueStats)
+	proj.Get("/:id/environments", s.handleListEnvironments)
+	proj.Get("/:id/saved-searches", s.handleListSavedSearches)
+	proj.Post("/:id/saved-searches", s.handleCreateSavedSearch)
+	proj.Get("/:id/performance", s.handleListPerformance)
+	proj.Get("/:id/traces/:traceId", s.handleGetTrace)
 	proj.Get("/:id/releases", s.handleListReleases)
 	proj.Get("/:id/ingest-stats", s.handleIngestStats)
 	proj.Get("/:id/artifacts", s.handleListArtifacts)
 	proj.Post("/:id/artifacts", s.handleUploadArtifact)
+
+	ss := api.Group("/saved-searches", s.requireAuth)
+	ss.Delete("/:id", s.handleDeleteSavedSearch)
 
 	rel := api.Group("/releases", s.requireAuth)
 	rel.Get("/:id", s.handleGetRelease)

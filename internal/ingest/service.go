@@ -9,6 +9,7 @@ import (
 
 	"go-bug-tracker/internal/digest"
 	"go-bug-tracker/internal/ingeststats"
+	"go-bug-tracker/internal/perf"
 	"go-bug-tracker/internal/quota"
 )
 
@@ -112,12 +113,15 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 	limited := LimitReader(decoded, s.maxEnvelopeBytes)
 
 	var events [][]byte
+	var transactions [][]byte
 	var sessionItems, sessionAggItems [][]byte
 	clientDiscarded := 0
 	header, err := ParseEnvelope(limited, s.maxEventBytes, func(h ItemHeader, p []byte) error {
 		switch h.Type {
 		case "event":
 			events = append(events, append([]byte(nil), p...))
+		case "transaction":
+			transactions = append(transactions, append([]byte(nil), p...))
 		case "session":
 			sessionItems = append(sessionItems, append([]byte(nil), p...))
 		case "sessions":
@@ -149,6 +153,14 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 
 	s.record(ctx, projectID, ingeststats.OutcomeClientDiscarded, clientDiscarded)
 	s.recordSessions(ctx, projectID, sessionItems, sessionAggItems)
+
+	// Transactions are a separate data category: sampled by the SDK, stored in
+	// full, no server-side resampling and no error-quota consumption.
+	for _, raw := range transactions {
+		if err := s.enqueueTransaction(ctx, projectID, raw); err != nil {
+			return "", err
+		}
+	}
 
 	if len(events) > 0 {
 		if err := s.checkQuota(ctx, projectID, len(events)); err != nil {
@@ -247,6 +259,15 @@ func (s *Service) enqueue(ctx context.Context, projectID string, raw []byte) err
 		return err
 	}
 	_, err = s.queue.Enqueue(ctx, digest.JobKind, payload, time.Time{})
+	return err
+}
+
+func (s *Service) enqueueTransaction(ctx context.Context, projectID string, raw []byte) error {
+	payload, err := perf.EncodeJob(projectID, string(raw))
+	if err != nil {
+		return err
+	}
+	_, err = s.queue.Enqueue(ctx, perf.JobKind, payload, time.Time{})
 	return err
 }
 

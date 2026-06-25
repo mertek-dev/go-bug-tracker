@@ -47,10 +47,25 @@ func toIssueView(i issues.Issue) issueView {
 
 func (s *Server) handleListIssues(c *fiber.Ctx) error {
 	limit, _ := strconv.Atoi(c.Query("limit"))
+	// Absolute epoch-ms range (since/until) takes precedence; otherwise fall back
+	// to the relative period_days window. until=0 means "open-ended / up to now".
+	var sinceMS, untilMS int64
+	if v, _ := strconv.ParseInt(c.Query("since"), 10, 64); v > 0 {
+		sinceMS = v
+	} else if days, _ := strconv.Atoi(c.Query("period_days")); days > 0 {
+		sinceMS = time.Now().AddDate(0, 0, -days).UnixMilli()
+	}
+	if v, _ := strconv.ParseInt(c.Query("until"), 10, 64); v > 0 {
+		untilMS = v
+	}
 	list, next, err := s.issues.List(c.UserContext(), c.Params("id"), issues.ListFilter{
 		Status:             c.Query("status"),
 		Query:              c.Query("query"),
+		Environment:        c.Query("environment"),
 		RegressedInRelease: c.Query("regressed_in"),
+		SinceMS:            sinceMS,
+		UntilMS:            untilMS,
+		Sort:               c.Query("sort"),
 		Limit:              limit,
 		Cursor:             c.Query("cursor"),
 	})
@@ -168,6 +183,17 @@ func (s *Server) handleAssignIssue(c *fiber.Ctx) error {
 		return mapIssueError(err)
 	}
 	return ok(c, toIssueView(*i))
+}
+
+func (s *Server) handleListEnvironments(c *fiber.Ctx) error {
+	envs, err := s.issues.Environments(c.UserContext(), c.Params("id"))
+	if err != nil {
+		return err
+	}
+	if envs == nil {
+		envs = []string{}
+	}
+	return ok(c, envs)
 }
 
 func (s *Server) handleSetPriority(c *fiber.Ctx) error {

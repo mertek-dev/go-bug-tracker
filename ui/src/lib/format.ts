@@ -16,6 +16,13 @@ export function formatCompact(n: number): string {
 	return f.format(n);
 }
 
+/** Human duration from milliseconds: 0.4 → "<1ms", 485 → "485ms", 1234 → "1.23s". */
+export function formatDuration(ms: number): string {
+	if (ms < 1) return "<1ms";
+	if (ms < 1000) return `${Math.round(ms)}ms`;
+	return `${(ms / 1000).toFixed(2)}s`;
+}
+
 /**
  * Label for a sparkline bucket's tooltip in the active locale. Daily buckets
  * show the date ("Jun 25"); hourly buckets add the hour ("Jun 25, 2 PM").

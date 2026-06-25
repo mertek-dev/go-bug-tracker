@@ -11,12 +11,63 @@ import (
 	"time"
 )
 
+// PerfEvictor deletes a project's performance data older than a cutoff
+// (satisfied by perf.Store).
+type PerfEvictor interface {
+	EvictOlderThan(ctx context.Context, projectID string, cutoffMS int64) (int, error)
+}
+
 // Sweeper performs retention eviction.
 type Sweeper struct {
 	db        *sql.DB
 	maxEvents int
 	interval  time.Duration
 	log       *slog.Logger
+
+	perf     PerfEvictor // optional: transactions/spans eviction
+	perfDays int         // perf_retention_days
+}
+
+// SetPerf enables performance-data eviction on the same sweep clock, keeping
+// transactions/spans bounded independently of error retention.
+func (s *Sweeper) SetPerf(e PerfEvictor, retentionDays int) {
+	s.perf = e
+	s.perfDays = retentionDays
+}
+
+// SweepPerfAll evicts every project's transactions older than perf_retention_days.
+func (s *Sweeper) SweepPerfAll(ctx context.Context) (int, error) {
+	if s.perf == nil || s.perfDays <= 0 {
+		return 0, nil
+	}
+	cutoff := time.Now().Add(-time.Duration(s.perfDays) * 24 * time.Hour).UnixMilli()
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM projects`)
+	if err != nil {
+		return 0, err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, id := range ids {
+		n, err := s.perf.EvictOlderThan(ctx, id, cutoff)
+		if err != nil {
+			s.log.Warn("retention: perf evict failed", "project_id", id, "err", err)
+			continue
+		}
+		total += n
+	}
+	return total, nil
 }
 
 // NewSweeper builds a retention sweeper. maxEvents is the per-project stored-event
@@ -115,7 +166,7 @@ func (s *Sweeper) SweepAll(ctx context.Context) (int, error) {
 
 // Run sweeps on a ticker until ctx is cancelled. Intended to run in its own goroutine.
 func (s *Sweeper) Run(ctx context.Context) {
-	if s.maxEvents <= 0 || s.interval <= 0 {
+	if s.interval <= 0 || (s.maxEvents <= 0 && (s.perf == nil || s.perfDays <= 0)) {
 		s.log.Info("retention: sweeper disabled", "max_events", s.maxEvents)
 		return
 	}
@@ -126,10 +177,17 @@ func (s *Sweeper) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if n, err := s.SweepAll(ctx); err != nil {
-				s.log.Warn("retention: sweep failed", "err", err)
+			if s.maxEvents > 0 {
+				if n, err := s.SweepAll(ctx); err != nil {
+					s.log.Warn("retention: sweep failed", "err", err)
+				} else if n > 0 {
+					s.log.Info("retention: evicted events", "deleted", n)
+				}
+			}
+			if n, err := s.SweepPerfAll(ctx); err != nil {
+				s.log.Warn("retention: perf sweep failed", "err", err)
 			} else if n > 0 {
-				s.log.Info("retention: evicted events", "deleted", n)
+				s.log.Info("retention: evicted transactions", "deleted", n)
 			}
 		}
 	}

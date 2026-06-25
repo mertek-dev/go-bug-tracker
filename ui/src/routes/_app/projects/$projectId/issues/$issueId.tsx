@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Check, Eye, EyeOff, Network } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { IssueComments } from "#/components/issue/IssueComments";
 import { SeverityDot } from "#/components/issue/SeverityDot";
@@ -28,6 +28,7 @@ import {
 	formatContextValue,
 	humanizeKey,
 } from "#/lib/contextformat";
+import { markSeen } from "#/lib/seen";
 import { levelColor } from "#/lib/severity";
 import { relativeTime } from "#/lib/time";
 import { m } from "#/translate/messages.js";
@@ -53,7 +54,11 @@ function IssueDetailPage() {
 		setError("");
 		api
 			.getIssue(issueId)
-			.then((i) => active && setIssue(i))
+			.then((i) => {
+				if (!active) return;
+				setIssue(i);
+				markSeen(i.id, i.last_seen); // mark read (clears the list's unread dot)
+			})
 			.catch(
 				(e) =>
 					active &&
@@ -119,6 +124,8 @@ function IssueDetailPage() {
 	const sdk = event?.data?.sdk;
 	const modules = event?.data?.modules;
 	const extra = event?.data?.extra;
+	const traceId = (contexts.trace as { trace_id?: string } | undefined)
+		?.trace_id;
 	const resolved = issue.status === "resolved";
 	const ignored = issue.status === "ignored";
 
@@ -148,6 +155,16 @@ function IssueDetailPage() {
 					<p className="mt-0.5 text-muted text-xs">
 						{issue.culprit} · <span className="tabular">#{issue.short_id}</span>
 					</p>
+					{traceId ? (
+						<Link
+							to="/projects/$projectId/traces/$traceId"
+							params={{ projectId, traceId }}
+							className="mt-1 inline-flex cursor-pointer items-center gap-1 text-accent text-xs hover:underline"
+						>
+							<Network className="size-3.5" />
+							{m.issue_view_trace()}
+						</Link>
+					) : null}
 				</div>
 				<div className="flex shrink-0 gap-2">
 					<Button

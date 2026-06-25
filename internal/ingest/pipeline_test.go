@@ -14,6 +14,7 @@ import (
 	"go-bug-tracker/internal/ids"
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/jobs"
+	"go-bug-tracker/internal/perf"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/sessions"
 	"go-bug-tracker/internal/storage/sqlite"
@@ -128,6 +129,39 @@ func TestEnvelopeSessionsRouted(t *testing.T) {
 	}
 	if total != 10 || crashed != 2 {
 		t.Fatalf("aggregates = %d/%d, want 10/2", total, crashed)
+	}
+}
+
+// TestEnvelopeTransactionRouted verifies a "transaction" envelope item is routed
+// to a perf job and persisted by the perf store (end-to-end).
+func TestEnvelopeTransactionRouted(t *testing.T) {
+	svc, queue, _, db, num := setupPipeline(t)
+	ctx := context.Background()
+	payload := `{"event_id":"tx1","type":"transaction","transaction":"GET /x",` +
+		`"start_timestamp":1000000.0,"timestamp":1000000.2,` +
+		`"contexts":{"trace":{"trace_id":"tr1","span_id":"root","op":"http.server"}}}`
+	env := "{}\n" + fmt.Sprintf("{\"type\":\"transaction\",\"length\":%d}\n%s\n", len(payload), payload)
+
+	if _, err := svc.Envelope(ctx, num, "Sentry sentry_key=goodkey", "", "", strings.NewReader(env)); err != nil {
+		t.Fatalf("Envelope: %v", err)
+	}
+	job, err := queue.Dequeue(ctx)
+	if err != nil || job == nil {
+		t.Fatalf("dequeue = (%v, %v), want a job", job, err)
+	}
+	if job.Kind != perf.JobKind {
+		t.Fatalf("job kind = %q, want %q", job.Kind, perf.JobKind)
+	}
+	if err := perf.NewStore(db).HandleJob(ctx, job.Payload); err != nil {
+		t.Fatalf("HandleJob: %v", err)
+	}
+	var n int
+	var dur float64
+	if err := db.QueryRow(`SELECT COUNT(*), COALESCE(MAX(duration_ms),0) FROM transactions WHERE trace_id='tr1'`).Scan(&n, &dur); err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if n != 1 || dur < 199 || dur > 201 {
+		t.Fatalf("transactions = %d / dur %.3f, want 1 / ~200ms", n, dur)
 	}
 }
 

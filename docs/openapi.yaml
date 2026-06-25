@@ -737,7 +737,10 @@ paths:
         - { in: query, name: release, schema: { type: string } }
         - { in: query, name: query, schema: { type: string }, description: "free-text + key:value tags" }
         - { in: query, name: regressed_in, schema: { type: string }, description: "only issues that regressed in this release version" }
-        - { in: query, name: sort, schema: { type: string, enum: [last_seen, first_seen, events, users] } }
+        - { in: query, name: period_days, schema: { type: integer }, description: "relative date range: only issues with last_seen within N days (ignored if since is set)" }
+        - { in: query, name: since, schema: { type: integer, format: int64 }, description: "absolute date range start (epoch ms): only issues with last_seen >= this" }
+        - { in: query, name: until, schema: { type: integer, format: int64 }, description: "absolute date range end (epoch ms): only issues with last_seen <= this" }
+        - { in: query, name: sort, schema: { type: string, enum: [last_seen, first_seen, events, users, trend] } }
         - { in: query, name: cursor, schema: { type: string } }
         - { in: query, name: limit, schema: { type: integer, default: 50, maximum: 100 } }
       responses:
@@ -781,6 +784,112 @@ paths:
               schema:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Release" } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/projects/{id}/environments:
+    get:
+      tags: [issues]
+      summary: Distinct environments seen for a project
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { type: array, items: { type: string } } }
+
+  /api/_/projects/{id}/saved-searches:
+    get:
+      tags: [issues]
+      summary: List a project's saved searches
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/SavedSearch" } }
+    post:
+      tags: [issues]
+      summary: Save the current query + filters + sort
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                query: { type: string }
+                status: { type: string }
+                environment: { type: string }
+                period_days: { type: integer }
+                period_minutes: { type: integer, description: "relative window in minutes (source of truth when non-zero; supports sub-day windows like 'last hour')" }
+                sort: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/SavedSearch" } }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/saved-searches/{id}:
+    delete:
+      tags: [issues]
+      summary: Delete a saved search
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/projects/{id}/performance:
+    get:
+      tags: [performance]
+      summary: Per-transaction-name performance stats (p50/75/95/99 + throughput)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: hours, in: query, schema: { type: integer, default: 24 }, description: "look-back window" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/TxStat" } }
+
+  /api/_/projects/{id}/traces/{traceId}:
+    get:
+      tags: [performance]
+      summary: Assemble a trace (span waterfall + errors on the same trace)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: traceId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Trace" } }
         "404": { $ref: "#/components/responses/Error" }
 
   /api/_/releases/{id}/deploys:
@@ -1338,6 +1447,60 @@ components:
         date_started: { type: string, format: date-time }
         date_finished: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
+    SavedSearch:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        query: { type: string }
+        status: { type: string }
+        environment: { type: string }
+        period_days: { type: integer }
+        period_minutes: { type: integer }
+        sort: { type: string }
+        created_at: { type: string, format: date-time }
+    TxStat:
+      type: object
+      description: Aggregated performance of one transaction name over a window.
+      properties:
+        transaction: { type: string }
+        op: { type: string }
+        count: { type: integer }
+        avg_ms: { type: number }
+        p50: { type: number }
+        p75: { type: number }
+        p95: { type: number }
+        p99: { type: number }
+        tpm: { type: number, description: "throughput: transactions per minute" }
+    Trace:
+      type: object
+      properties:
+        trace_id: { type: string }
+        spans:
+          type: array
+          items:
+            type: object
+            properties:
+              span_id: { type: string }
+              parent_span_id: { type: string }
+              op: { type: string }
+              description: { type: string }
+              status: { type: string }
+              start_ms: { type: number }
+              end_ms: { type: number }
+              duration_ms: { type: number }
+              is_transaction: { type: boolean }
+              transaction: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              event_id: { type: string }
+              issue_id: { type: string }
+              type: { type: string }
+              value: { type: string }
+              level: { type: string }
     Issue:
       type: object
       properties:

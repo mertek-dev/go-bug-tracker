@@ -28,10 +28,12 @@ import (
 	applog "go-bug-tracker/internal/log"
 	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/org"
+	"go-bug-tracker/internal/perf"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/quota"
 	"go-bug-tracker/internal/releases"
 	"go-bug-tracker/internal/retention"
+	"go-bug-tracker/internal/savedsearch"
 	"go-bug-tracker/internal/sessions"
 	"go-bug-tracker/internal/sourcemaps"
 	"go-bug-tracker/internal/storage/blob"
@@ -93,6 +95,7 @@ func run(args []string) error {
 	commentsSvc := comments.NewService(comments.NewRepository(db))
 	orgSvc := org.NewService(db)
 	releasesSvc := releases.NewService(db)
+	savedSearchSvc := savedsearch.NewService(db)
 
 	// Optionally create the first admin from env (otherwise the web setup wizard handles it),
 	// and make sure there is always a team to assign projects to.
@@ -142,6 +145,7 @@ func run(args []string) error {
 	)
 	statsRec := ingeststats.NewRecorder(db)
 	sessionRec := sessions.NewRecorder(db)
+	perfStore := perf.NewStore(db)
 
 	// Ingest → queue → digest pipeline.
 	queue := jobs.NewQueue(db)
@@ -167,13 +171,17 @@ func run(args []string) error {
 		digestStore.SetResolver(sourcemapsSvc)
 	}
 
-	// Retention eviction sweeper (background).
+	// Retention eviction sweeper (background): errors by cap + perf by age.
 	sweeper := retention.NewSweeper(db, cfg.RetentionMaxEvents, cfg.RetentionSweepInterval, logger)
+	sweeper.SetPerf(perfStore, cfg.PerfRetentionDays)
 
 	// Background worker pool. Register handlers before Run.
 	pool := jobs.NewPool(queue, cfg.DigestWorkers, logger)
 	pool.Register(digest.JobKind, func(ctx context.Context, job jobs.Job) error {
 		return digestStore.HandleJob(ctx, job.Payload)
+	})
+	pool.Register(perf.JobKind, func(ctx context.Context, job jobs.Job) error {
+		return perfStore.HandleJob(ctx, job.Payload)
 	})
 
 	srv := httptransport.New(httptransport.Params{
@@ -192,6 +200,8 @@ func run(args []string) error {
 		Sourcemaps: sourcemapsSvc,
 		Org:        orgSvc,
 		Releases:   releasesSvc,
+		Perf:       perfStore,
+		Saved:      savedSearchSvc,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

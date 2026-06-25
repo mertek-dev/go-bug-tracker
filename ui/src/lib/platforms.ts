@@ -217,3 +217,28 @@ export function platformsForTab(tab: PlatformTab): Platform[] {
 export function findPlatform(id: string): Platform | undefined {
 	return PLATFORMS.find((p) => p.id === id);
 }
+
+// SDK platform-string base → a PLATFORMS id, for bases that don't match directly.
+const EVENT_PLATFORM_ALIASES: Record<string, string> = {
+	csharp: "dotnet",
+	cocoa: "apple-ios",
+	apple: "apple-ios",
+	objc: "apple-ios",
+	swift: "apple-swift",
+	kotlin: "android-kotlin",
+};
+
+// findPlatformByEvent resolves an event's raw `platform` string to a Platform,
+// always returning at least the "Other" catch-all. It first tries the full
+// framework id ("javascript.react" → "javascript-react" → React icon), then
+// falls back to the base language ("javascript" → JavaScript icon).
+export function findPlatformByEvent(platform: string): Platform {
+	const lower = (platform || "").toLowerCase();
+	const full = lower.replace(/[._/]+/g, "-");
+	const base = lower.split(/[._/-]/)[0];
+	return (
+		findPlatform(full) ??
+		findPlatform(EVENT_PLATFORM_ALIASES[base] ?? base) ??
+		(findPlatform("other") as Platform)
+	);
+}

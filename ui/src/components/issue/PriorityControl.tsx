@@ -40,10 +40,14 @@ export function PriorityControl({
 	priority,
 	onChange,
 	disabled,
+	triggerLabel,
 }: {
 	priority: Priority;
 	onChange: (p: Priority) => void;
 	disabled?: boolean;
+	/** When set, the trigger shows this label (e.g. bulk "Set priority") instead
+	 *  of being icon-only. */
+	triggerLabel?: string;
 }) {
 	const [open, setOpen] = useState(false);
 	const ref = useRef<HTMLDivElement>(null);
@@ -71,13 +75,17 @@ export function PriorityControl({
 				type="button"
 				disabled={disabled}
 				onClick={() => setOpen((v) => !v)}
-				title={META[priority].label()}
-				aria-label={META[priority].label()}
-				className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border px-1.5 py-1 text-fg hover:border-accent/50 disabled:opacity-50"
+				title={triggerLabel ?? META[priority].label()}
+				aria-label={triggerLabel ?? META[priority].label()}
+				className={cn(
+					"inline-flex cursor-pointer items-center gap-1 rounded-md border border-border py-1 text-fg hover:border-accent/50 disabled:opacity-50",
+					triggerLabel ? "px-2 text-xs" : "px-1.5",
+				)}
 				aria-haspopup="listbox"
 				aria-expanded={open}
 			>
 				<PriorityBars priority={priority} />
+				{triggerLabel ? <span>{triggerLabel}</span> : null}
 				<ChevronDown className="size-3 text-muted" />
 			</button>
 			{open ? (

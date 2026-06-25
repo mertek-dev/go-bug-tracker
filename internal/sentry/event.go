@@ -40,6 +40,12 @@ type Event struct {
 	Fingerprint []string            `json:"fingerprint"`
 	Tags        Tags                `json:"tags"`
 	User        *User               `json:"user"`
+	Contexts    *Contexts           `json:"contexts"`
+
+	// Performance (type == "transaction").
+	Type           string          `json:"type"`
+	StartTimestamp json.RawMessage `json:"start_timestamp"`
+	Spans          []Span          `json:"spans"`
 
 	SDK *SDK `json:"sdk"`
 }
@@ -198,17 +204,21 @@ func (e *Event) CrashFrame() *Frame {
 
 // Time parses the event timestamp (epoch seconds as a number, or an RFC3339
 // string). Returns the zero time if absent/unparseable.
-func (e *Event) Time() time.Time {
-	if len(e.Timestamp) == 0 {
+func (e *Event) Time() time.Time { return parseTimestamp(e.Timestamp) }
+
+// parseTimestamp parses a Sentry timestamp: epoch seconds (number) or an
+// RFC3339 string. Returns the zero time if absent/unparseable.
+func parseTimestamp(raw json.RawMessage) time.Time {
+	if len(raw) == 0 {
 		return time.Time{}
 	}
 	var num float64
-	if err := json.Unmarshal(e.Timestamp, &num); err == nil {
+	if err := json.Unmarshal(raw, &num); err == nil {
 		sec := int64(num)
 		return time.Unix(sec, int64((num-float64(sec))*1e9)).UTC()
 	}
 	var str string
-	if err := json.Unmarshal(e.Timestamp, &str); err == nil {
+	if err := json.Unmarshal(raw, &str); err == nil {
 		for _, layout := range []string{time.RFC3339Nano, time.RFC3339} {
 			if t, err := time.Parse(layout, str); err == nil {
 				return t.UTC()

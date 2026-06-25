@@ -122,8 +122,15 @@ Verified live: 10 sessions/1 crashed → 90% crash-free sessions; 10 users/1 cra
 users; resolve→re-fire shows up under regressions; deploy recorded.
 **Exit:** crash-free % (sessions + users) and adoption per release; "regressed in X" is visible. ✓
 
-## Phase 7 — Performance & tracing ☐
+## Phase 7 — Performance & tracing ☑
 **Goal:** transactions and distributed traces.
+**Status:** complete + verified. `transaction` envelope items → `transactions`/`spans` (migration 0019),
+ingested via a separate `perf` job (SDK-sampled, stored in full, no server resampling). Reads:
+`GET /projects/:id/performance` (per-transaction p50/75/95/99 + throughput) and
+`GET /projects/:id/traces/:traceId` (span waterfall + errors on the trace, linked via `events.trace_id`).
+UI: Performance table + op-colored trace waterfall + error→trace link. Perf data evicted on
+`perf_retention_days` (separate sweep). Live-verified: percentiles correct, waterfall assembled,
+error linked to its trace.
 - Transaction/span ingestion; trace assembly via `trace_id`/`parent_span_id`. Volume is controlled by
   the SDK's `traceSampleRate`; we store sampled transactions in full and evict perf data on its own
   shorter clock (`perf_retention_days`), independent of error retention.
@@ -193,7 +200,11 @@ ordering.
   sparkline to the screenshot's dual chart).
 - **Saved searches / custom views** ("All Views"): named, reusable issue filters.
 - **Advanced search grammar**: `is:unresolved assigned:me level:error environment:prod` qualifiers +
-  boolean operators (beyond today's free-text + `key:value`).
+  boolean operators (beyond today's free-text + `key:value`). _Query-input autosuggest is partially
+  done (key + enum-value completion); remaining: continue suggesting after a value commits (suggest
+  the next key), **dynamic value completion from real data** (needs `GET /projects/:id/tags/:key/values`),
+  `has:`-suggests-keys, relative-date/operator hints for date keys, grouped headers + key descriptions,
+  and caret-aware / click-to-edit chips. See `docs/tasks.md`._
 - **Seen-by / participants / subscriptions**: who viewed ("People"), subscribe/unsubscribe,
   `@mention` in comments.
 **Exit:** an on-call engineer can prioritize, archive-until-escalating, see user impact, page through

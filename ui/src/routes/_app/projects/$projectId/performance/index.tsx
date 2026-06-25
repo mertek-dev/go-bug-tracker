@@ -1,0 +1,127 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Spinner } from "#/components/ui/spinner";
+import { ApiError, api, type TxStat } from "#/lib/api";
+import { formatDuration } from "#/lib/format";
+import { m } from "#/translate/messages.js";
+
+export const Route = createFileRoute("/_app/projects/$projectId/performance/")({
+	component: PerformancePage,
+});
+
+function PerformancePage() {
+	const { projectId } = Route.useParams();
+	const [stats, setStats] = useState<TxStat[] | null>(null);
+	const [error, setError] = useState("");
+
+	useEffect(() => {
+		let active = true;
+		api
+			.listPerformance(projectId)
+			.then((s) => active && setStats(s ?? []))
+			.catch(
+				(e) =>
+					active &&
+					setError(
+						e instanceof ApiError ? e.message : m.common_error_network(),
+					),
+			);
+		return () => {
+			active = false;
+		};
+	}, [projectId]);
+
+	return (
+		<div className="px-6 py-8">
+			<Link
+				to="/projects/$projectId"
+				params={{ projectId }}
+				className="mb-4 inline-flex cursor-pointer items-center gap-1 text-muted text-sm hover:text-fg"
+			>
+				<ArrowLeft className="size-4" />
+				{m.issues_title()}
+			</Link>
+			<h1 className="mb-1 font-semibold text-lg">{m.perf_title()}</h1>
+			<p className="mb-5 text-muted text-sm">{m.perf_subtitle()}</p>
+
+			{error ? <p className="mb-4 text-error text-sm">{error}</p> : null}
+
+			{stats === null ? (
+				<div className="grid place-items-center py-16">
+					<Spinner />
+				</div>
+			) : stats.length === 0 ? (
+				<div className="grid place-items-center rounded-lg border border-border px-6 py-16 text-center">
+					<h2 className="font-medium">{m.perf_empty_title()}</h2>
+					<p className="mt-1 max-w-sm text-muted text-sm">
+						{m.perf_empty_desc()}
+					</p>
+				</div>
+			) : (
+				<div className="overflow-x-auto rounded-lg border border-border">
+					<table className="w-full text-sm">
+						<thead>
+							<tr className="border-border border-b bg-elevated/40 text-[11px] text-muted uppercase tracking-wide">
+								<th className="px-3 py-2 text-left font-medium">
+									{m.perf_col_transaction()}
+								</th>
+								<Th>{m.perf_col_count()}</Th>
+								<Th>{m.perf_col_p50()}</Th>
+								<Th>{m.perf_col_p75()}</Th>
+								<Th>{m.perf_col_p95()}</Th>
+								<Th>{m.perf_col_p99()}</Th>
+								<Th>{m.perf_col_tpm()}</Th>
+							</tr>
+						</thead>
+						<tbody>
+							{stats.map((t) => (
+								<tr
+									key={t.transaction}
+									className="border-border border-b last:border-b-0 hover:bg-elevated/30"
+								>
+									<td className="px-3 py-2">
+										<div className="truncate font-medium font-mono">
+											{t.transaction}
+										</div>
+										{t.op ? (
+											<div className="text-[11px] text-muted">{t.op}</div>
+										) : null}
+									</td>
+									<Td>{t.count.toLocaleString()}</Td>
+									<Td>{formatDuration(t.p50)}</Td>
+									<Td>{formatDuration(t.p75)}</Td>
+									<Td className="font-medium text-fg">
+										{formatDuration(t.p95)}
+									</Td>
+									<Td>{formatDuration(t.p99)}</Td>
+									<Td>{t.tpm.toFixed(2)}</Td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+		</div>
+	);
+}
+
+function Th({ children }: { children: React.ReactNode }) {
+	return <th className="px-3 py-2 text-right font-medium">{children}</th>;
+}
+
+function Td({
+	children,
+	className,
+}: {
+	children: React.ReactNode;
+	className?: string;
+}) {
+	return (
+		<td
+			className={`tabular px-3 py-2 text-right text-muted ${className ?? ""}`}
+		>
+			{children}
+		</td>
+	);
+}

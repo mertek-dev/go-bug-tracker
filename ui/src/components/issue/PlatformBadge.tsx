@@ -1,53 +1,26 @@
-import { cn } from "#/lib/cn";
+import { findPlatformByEvent } from "#/lib/platforms";
 
-// Short label per SDK platform, Sentry-style. The platform string is often
-// dotted (e.g. "javascript.react", "node.express") — we match on the prefix.
-const LABELS: Record<string, string> = {
-	javascript: "JS",
-	node: "N",
-	python: "PY",
-	ruby: "RB",
-	php: "PHP",
-	java: "JV",
-	go: "Go",
-	csharp: "C#",
-	dotnet: ".N",
-	cocoa: "iOS",
-	apple: "iOS",
-	android: "AND",
-	rust: "RS",
-	elixir: "EX",
-	dart: "DT",
-	flutter: "FL",
-	kotlin: "KT",
-	swift: "SW",
-	native: "C",
-	perl: "PL",
-};
-
-function labelFor(platform: string): string {
-	const base = platform.toLowerCase().split(/[.\-_]/)[0];
-	return LABELS[base] ?? (base.slice(0, 2).toUpperCase() || "?");
-}
-
-/** Compact monogram badge identifying an issue's platform/runtime. */
+/**
+ * Brand icon for an issue's platform/runtime (Node.js, Python, …) with the
+ * platform name as a hover tooltip. Unknown platforms fall back to a generic
+ * code icon. Brand colors are used unless the logo is too dark for the theme
+ * (the platform's `mono` flag), in which case it inherits the text color.
+ */
 export function PlatformBadge({
 	platform,
+	size = 14,
 	className,
 }: {
 	platform?: string;
+	size?: number;
 	className?: string;
 }) {
 	if (!platform) return null;
+	const p = findPlatformByEvent(platform);
+	const Icon = p.Icon;
 	return (
-		<span
-			title={platform}
-			className={cn(
-				"inline-flex h-4 min-w-4 items-center justify-center rounded-sm bg-elevated px-1 font-medium text-[9px] text-muted leading-none",
-				className,
-			)}
-		>
-			{labelFor(platform)}
+		<span role="img" title={p.name} className={className} aria-label={p.name}>
+			<Icon size={size} color={p.mono ? "currentColor" : "default"} />
 		</span>
 	);
 }

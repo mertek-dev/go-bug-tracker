@@ -59,6 +59,57 @@ export interface Deploy {
 	created_at: string;
 }
 
+export interface TxStat {
+	transaction: string;
+	op?: string;
+	count: number;
+	avg_ms: number;
+	p50: number;
+	p75: number;
+	p95: number;
+	p99: number;
+	tpm: number;
+}
+
+export interface TraceSpan {
+	span_id: string;
+	parent_span_id?: string;
+	op?: string;
+	description?: string;
+	status?: string;
+	start_ms: number;
+	end_ms: number;
+	duration_ms: number;
+	is_transaction: boolean;
+	transaction?: string;
+}
+
+export interface TraceErrorRef {
+	event_id: string;
+	issue_id: string;
+	type: string;
+	value?: string;
+	level: string;
+}
+
+export interface TraceData {
+	trace_id: string;
+	spans: TraceSpan[];
+	errors: TraceErrorRef[];
+}
+
+export interface SavedSearch {
+	id: string;
+	name: string;
+	query?: string;
+	status?: string;
+	environment?: string;
+	period_days: number;
+	period_minutes?: number;
+	sort?: string;
+	created_at: string;
+}
+
 export interface OrgSettings {
 	name: string;
 	default_retention_max_events: number;
@@ -394,6 +445,11 @@ export const api = {
 			query?: string;
 			cursor?: string;
 			regressed_in?: string;
+			environment?: string;
+			period_days?: number;
+			since?: number;
+			until?: number;
+			sort?: string;
 		},
 	) => {
 		const q = new URLSearchParams();
@@ -401,11 +457,34 @@ export const api = {
 		if (params?.query) q.set("query", params.query);
 		if (params?.cursor) q.set("cursor", params.cursor);
 		if (params?.regressed_in) q.set("regressed_in", params.regressed_in);
+		if (params?.environment) q.set("environment", params.environment);
+		if (params?.period_days) q.set("period_days", String(params.period_days));
+		if (params?.since) q.set("since", String(params.since));
+		if (params?.until) q.set("until", String(params.until));
+		if (params?.sort) q.set("sort", params.sort);
 		const qs = q.toString();
 		return requestPage<Issue>(
 			`/projects/${projectID}/issues${qs ? `?${qs}` : ""}`,
 		);
 	},
+	listEnvironments: (projectID: string) =>
+		request<string[]>("GET", `/projects/${projectID}/environments`),
+	listSavedSearches: (projectID: string) =>
+		request<SavedSearch[]>("GET", `/projects/${projectID}/saved-searches`),
+	createSavedSearch: (
+		projectID: string,
+		b: {
+			name: string;
+			query?: string;
+			status?: string;
+			environment?: string;
+			period_days?: number;
+			period_minutes?: number;
+			sort?: string;
+		},
+	) => request<SavedSearch>("POST", `/projects/${projectID}/saved-searches`, b),
+	deleteSavedSearch: (id: string) =>
+		request<void>("DELETE", `/saved-searches/${id}`),
 	listDeploys: (releaseID: string) =>
 		request<Deploy[]>("GET", `/releases/${releaseID}/deploys`),
 	createDeploy: (
@@ -421,6 +500,16 @@ export const api = {
 	listReleases: (projectID: string) =>
 		request<Release[]>("GET", `/projects/${projectID}/releases`),
 	getRelease: (id: string) => request<Release>("GET", `/releases/${id}`),
+	listPerformance: (projectID: string, hours = 24) =>
+		request<TxStat[]>(
+			"GET",
+			`/projects/${projectID}/performance?hours=${hours}`,
+		),
+	getTrace: (projectID: string, traceID: string) =>
+		request<TraceData>(
+			"GET",
+			`/projects/${projectID}/traces/${encodeURIComponent(traceID)}`,
+		),
 
 	getIssue: (id: string) => request<Issue>("GET", `/issues/${id}`),
 	latestEvent: (issueID: string) =>

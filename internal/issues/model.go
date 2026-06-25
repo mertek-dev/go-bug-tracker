@@ -61,11 +61,25 @@ type Bucket struct {
 	Count int64
 }
 
+// Sort options for the issue list.
+const (
+	SortLastSeen  = "last_seen"
+	SortFirstSeen = "first_seen" // "Age"
+	SortEvents    = "events"     // total times_seen
+	SortUsers     = "users"      // distinct users_seen
+	SortTrend     = "trend"      // events within the window
+)
+
 // ListFilter narrows + paginates an issue list.
 type ListFilter struct {
 	Status             string // optional: unresolved | resolved | ignored
 	Query              string // optional: free-text + key:value tag tokens (e.g. "undefined browser:chrome")
+	Environment        string // optional: filter by the environment tag
 	RegressedInRelease string // optional: only issues that regressed in this release version
+	SinceMS            int64  // optional date range: only issues with last_seen >= this (0 = all time)
+	UntilMS            int64  // optional date range: only issues with last_seen <= this (0 = now/open-ended)
+	TrendWindowMS      int64  // window start for the "trend" sort's event count (set by the service)
+	Sort               string // last_seen | first_seen | events | users | trend (default last_seen)
 	Limit              int    // capped server-side
-	Cursor             string // opaque; empty for the first page
+	Cursor             string // opaque offset cursor; empty for the first page
 }

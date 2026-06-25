@@ -103,12 +103,12 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] crash-free *users*: `session_users` dedup (0018) keyed by (project, release, did) with a sticky crash flag (single `session` items only; aggregated items carry no did); computed on read in `internal/releases`; shown in the health card — **live-verified** (10 users / 1 crashed → 90%)
 - [x] tests (`-race`): crash-free-users recorder (distinct dids, sticky crash), releases crash-free-users math + deploys CRUD, issues regressed_in filter; OpenAPI Deploy schema + deploy endpoints + regressed_in param (redocly valid)
 
-## Phase 7 — Performance & tracing
-- [ ] transaction/span ingestion (item type=transaction); spans table
-- [ ] trace assembly (trace_id/parent_span_id); link to errors via contexts.trace
-- [ ] performance list (slow txns, p50/75/95/99, throughput); trace waterfall UI
-- [ ] separate perf retention (`perf_retention_days`) eviction sweep; honor SDK sampling (no server resampling)
-- [ ] tests: percentile calc, trace assembly, perf eviction
+## Phase 7 — Performance & tracing ☑
+- [x] transaction/span ingestion (item type=`transaction`): `transactions` + `spans` tables (migration 0019); `sentry.Event` extended with Type/StartTimestamp/Spans/Contexts.Trace; ingest routes transaction items → `perf` job (separate category, no event-quota); `perf.Store.HandleJob` persists tx+spans (idempotent; no-trace dropped) — **live-verified**
+- [x] trace assembly (`trace_id`/`parent_span_id`): `GET /projects/:id/traces/:traceId` returns transaction roots + spans + **errors on the same trace** (errors link via the new `events.trace_id`, set in digest) — **live-verified** (resolve→trace shows the error)
+- [x] performance list: `GET /projects/:id/performance` → per-transaction p50/75/95/99 (linear-interpolated percentiles) + throughput (tpm), slowest-p95 first; **Performance** page (table) + **trace waterfall** UI (op-colored bars positioned by timing) + error→trace link on issue detail + nav — **headless-verified**
+- [x] separate perf retention: sweeper `SetPerf` + `SweepPerfAll` evicts transactions/spans older than `perf_retention_days` on the same clock; honors SDK sampling (stored in full, no server resampling)
+- [x] tests (`-race`): percentile calc (p50/75/95/99 + avg + tpm), trace assembly, perf eviction (incl. span cascade), idempotency/no-trace-dropped, ingest→perf routing end-to-end; OpenAPI TxStat/Trace schemas + 2 endpoints (redocly valid)
 
 ## Phase 8 — Profiling
 - [ ] profile ingestion + blob storage; aggregation
@@ -150,8 +150,21 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [ ] **event-to-event navigation** on detail (older/newer/first/latest/recommended)
 - [ ] **tag value distribution** (percent breakdown per tag) + dedicated Tags view (All/Custom/Application/Client/Other) + top-tags sidebar
 - [ ] per-issue events+users **time-series chart** w/ environment + date-range filters (upgrade 24h sparkline)
-- [ ] **saved searches / custom views** (named reusable filters)
-- [ ] **advanced search grammar** (`is:`/`assigned:`/`level:`/`environment:` qualifiers + boolean)
+- [x] **Sentry-style issues toolbar** — project selector (w/ platform brand icon), environment filter (`GET /projects/:id/environments`), **date-range filter** (relative presets incl. *Last hour* + absolute custom-range calendar w/ start/end time → `since`/`until` epoch-ms), token-chip query builder w/ autosuggest, **sort** (Last Seen / Age / Trends / Events / Users; offset pagination + windowed-trend sort in the repo), and **Save as**. Only the project switcher carries a button icon. — **headless-verified**
+- [x] **date-range filter (absolute + sub-day)**: `since`/`until` epoch-ms params on `GET /issues` (`ListFilter.UntilMS`); dependency-free two-month range calendar (`ui/.../calendar-range.tsx`) + relative presets in `lib/timerange.ts`; saved searches persist the window in minutes (`period_minutes`, migration 0021). — **headless-verified**
+- [◐] **search autosuggest**: focusing the query input suggests filter keys (Sentry's catalog minus AI/Seer keys, `lib/searchKeys.ts`, grouped + value completions); `key:` → value suggestions; keyboard (↑/↓/Enter/Tab/Esc) + mouse. — **headless-verified**. _Pending polish:_
+  - [ ] keep suggesting after a value is committed — re-open contextually (suggest the **next** filter key, not just re-show the whole list) and after selecting a key chip mid-query.
+  - [ ] **dynamic value completion** from real data: `environment:` (use `GET /environments`), `release:`, `user.email:`/`user.id:`, `transaction:`, `dist:`, `server_name:` — fetch distinct tag values (needs a `GET /projects/:id/tags/:key/values` endpoint).
+  - [ ] `has:` should suggest filter keys as its value; date keys (`age`/`firstSeen`/`lastSeen`/`timestamp`) should suggest relative-date values (`-24h`, `+14d`) and operators (`>`, `<`, `>=`).
+  - [ ] grouped section headers in the dropdown + key descriptions (currently only a right-aligned group tag); free-text/`message` hinting.
+  - [ ] edit an existing chip (click to re-open it in the input) and caret-aware suggestion (suggest for the token under the cursor, not only the trailing text).
+- [x] **saved searches / custom views**: `saved_searches` table (0020 + 0021 `period_minutes`) + `internal/savedsearch` CRUD (`GET`/`POST /projects/:id/saved-searches`, `DELETE /saved-searches/:id`); Save-as popover stores query+status+environment+period+sort and re-applies on click.
+- [x] sort by last_seen / first_seen(age) / events / users / trend(windowed); date-range + environment filters on the issue list.
+- [◐] **advanced search grammar**: `is:<status>` + free-text + `key:value` tag tokens as chips + autosuggest done; `assigned:` resolution / boolean operators pending.
+- [x] **read/unread indicator**: client-side seen-tracking (localStorage, keyed on `last_seen`); unread dot in the select column; small per-level bar in front of the description line. — **headless-verified**
+- [ ] **event-to-event navigation** on detail (older/newer/first/latest/recommended)
+- [ ] **tag value distribution** (percent breakdown per tag) + dedicated Tags view (All/Custom/Application/Client/Other) + top-tags sidebar
+- [ ] per-issue events+users **time-series chart** w/ environment + date-range filters (upgrade 24h sparkline)
 - [ ] **seen-by / participants / subscriptions** + `@mention` in comments
 - [ ] tests + i18n + OpenAPI
 

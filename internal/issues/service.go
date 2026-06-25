@@ -17,9 +17,21 @@ type Service struct {
 
 func NewService(repo Repository) *Service { return &Service{repo: repo, now: time.Now} }
 
-// List returns a page of issues + the next cursor.
+// List returns a page of issues + the next cursor. The trend-sort window
+// defaults to the date filter, or the last 14 days when no date filter is set.
 func (s *Service) List(ctx context.Context, projectID string, f ListFilter) ([]Issue, string, error) {
+	if f.Sort == SortTrend {
+		f.TrendWindowMS = f.SinceMS
+		if f.TrendWindowMS == 0 {
+			f.TrendWindowMS = s.now().Add(-14 * 24 * time.Hour).UnixMilli()
+		}
+	}
 	return s.repo.List(ctx, projectID, f)
+}
+
+// Environments lists the distinct environments seen for a project.
+func (s *Service) Environments(ctx context.Context, projectID string) ([]string, error) {
+	return s.repo.EnvironmentsFor(ctx, projectID)
 }
 
 // Get returns one issue, or ErrIssueNotFound.

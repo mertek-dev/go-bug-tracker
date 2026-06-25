@@ -29,6 +29,7 @@ import (
 	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/org"
 	"go-bug-tracker/internal/perf"
+	"go-bug-tracker/internal/profiles"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/quota"
 	"go-bug-tracker/internal/releases"
@@ -158,10 +159,11 @@ func run(args []string) error {
 		Stats:            statsRec,
 		Sessions:         sessionRec,
 		MaxEventBytes:    cfg.MaxEventBytes,
+		MaxProfileBytes:  cfg.MaxProfileBytes,
 		MaxEnvelopeBytes: cfg.MaxEnvelopeBytes,
 	})
 
-	// Source-map artifacts (blob store + per-release resolution in digest).
+	// Source-map artifacts + profiles share the content-addressed blob store.
 	blobStore, err := blob.NewStore(filepath.Join(cfg.DataDir, "blobs"))
 	if err != nil {
 		return err
@@ -170,10 +172,12 @@ func run(args []string) error {
 	if cfg.SourcemapsEnabled {
 		digestStore.SetResolver(sourcemapsSvc)
 	}
+	profileStore := profiles.NewStore(db, blobStore)
 
-	// Retention eviction sweeper (background): errors by cap + perf by age.
+	// Retention eviction sweeper (background): errors by cap + perf/profiles by age.
 	sweeper := retention.NewSweeper(db, cfg.RetentionMaxEvents, cfg.RetentionSweepInterval, logger)
 	sweeper.SetPerf(perfStore, cfg.PerfRetentionDays)
+	sweeper.SetProfiles(profileStore, cfg.ProfileRetentionDays)
 
 	// Background worker pool. Register handlers before Run.
 	pool := jobs.NewPool(queue, cfg.DigestWorkers, logger)
@@ -182,6 +186,9 @@ func run(args []string) error {
 	})
 	pool.Register(perf.JobKind, func(ctx context.Context, job jobs.Job) error {
 		return perfStore.HandleJob(ctx, job.Payload)
+	})
+	pool.Register(profiles.JobKind, func(ctx context.Context, job jobs.Job) error {
+		return profileStore.HandleJob(ctx, job.Payload)
 	})
 
 	srv := httptransport.New(httptransport.Params{
@@ -201,6 +208,7 @@ func run(args []string) error {
 		Org:        orgSvc,
 		Releases:   releasesSvc,
 		Perf:       perfStore,
+		Profiles:   profileStore,
 		Saved:      savedSearchSvc,
 	})
 

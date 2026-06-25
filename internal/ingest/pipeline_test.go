@@ -15,8 +15,10 @@ import (
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/jobs"
 	"go-bug-tracker/internal/perf"
+	"go-bug-tracker/internal/profiles"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/sessions"
+	"go-bug-tracker/internal/storage/blob"
 	"go-bug-tracker/internal/storage/sqlite"
 	"go-bug-tracker/migrations"
 )
@@ -162,6 +164,45 @@ func TestEnvelopeTransactionRouted(t *testing.T) {
 	}
 	if n != 1 || dur < 199 || dur > 201 {
 		t.Fatalf("transactions = %d / dur %.3f, want 1 / ~200ms", n, dur)
+	}
+}
+
+// TestEnvelopeProfileRouted verifies a "profile" envelope item is routed to a
+// profile job and persisted by the profiles store (end-to-end), bypassing the
+// event quota.
+func TestEnvelopeProfileRouted(t *testing.T) {
+	svc, queue, _, db, num := setupPipeline(t)
+	ctx := context.Background()
+	payload := `{"event_id":"prof1","version":"1","platform":"python",` +
+		`"profile":{"frames":[{"function":"main","in_app":true}],"stacks":[[0]],` +
+		`"samples":[{"stack_id":0,"thread_id":"1","elapsed_since_start_ns":0},` +
+		`{"stack_id":0,"thread_id":"1","elapsed_since_start_ns":5000000}]},` +
+		`"transaction":{"id":"tx1","name":"GET /","trace_id":"tr9","active_thread_id":"1"}}`
+	env := "{}\n" + fmt.Sprintf("{\"type\":\"profile\",\"length\":%d}\n%s\n", len(payload), payload)
+
+	if _, err := svc.Envelope(ctx, num, "Sentry sentry_key=goodkey", "", "", strings.NewReader(env)); err != nil {
+		t.Fatalf("Envelope: %v", err)
+	}
+	job, err := queue.Dequeue(ctx)
+	if err != nil || job == nil {
+		t.Fatalf("dequeue = (%v, %v), want a job", job, err)
+	}
+	if job.Kind != profiles.JobKind {
+		t.Fatalf("job kind = %q, want %q", job.Kind, profiles.JobKind)
+	}
+	bs, err := blob.NewStore(filepath.Join(t.TempDir(), "blobs"))
+	if err != nil {
+		t.Fatalf("blob: %v", err)
+	}
+	if err := profiles.NewStore(db, bs).HandleJob(ctx, job.Payload); err != nil {
+		t.Fatalf("HandleJob: %v", err)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM profiles WHERE trace_id='tr9'`).Scan(&n); err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("profiles = %d, want 1", n)
 	}
 }
 

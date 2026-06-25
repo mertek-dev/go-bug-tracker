@@ -139,10 +139,21 @@ error linked to its trace.
 **Exit:** a traced request shows its span waterfall and links to any errors on the same trace; perf
 data stays bounded under high transaction volume.
 
-## Phase 8 — Profiling ☐
+## Phase 8 — Profiling ☑
 **Goal:** flamegraphs for slow code.
+**Status:** complete + live + headless-verified. `profile` envelope items (Sentry sample format v1)
+→ separate `digest_profile` job (SDK-sampled, stored in full, bypasses the event quota); raw profile
+JSON in the content-addressed blob store, metadata + trace/transaction linkage in `profiles`
+(migration 0022, idempotent on `(project,event_id)`). Aggregation is server-side: samples→stacks→
+frames fold into a per-thread icicle tree (stacks reversed leaf→root, weights = sample count). Reads:
+`GET /projects/:id/profiles` (`?trace=` for the trace→profile link) and `…/profiles/:id` (`?thread=`)
+→ metadata + flamegraph. UI: Profiling list + a self-contained click-to-zoom `Flamegraph`
+(hover total/self %, in-app vs system shading), sidebar sub-nav, "View profile →" on the trace page.
+Profiles evict on their own clock (`profile_retention_days`). Live-verified: envelope → list +
+correct tree (`all→wsgi_app→dispatch→checkout_view→{calc_totals→db_query, render_template→json_encode}`).
 - `profile` ingestion + blob storage; aggregation; flamegraph UI tied to transactions.
-**Exit:** open a slow transaction → view its flamegraph.
+**Exit:** open a slow transaction → view its flamegraph. ✓
+_Deferred:_ cross-transaction **aggregate** flamegraph (merge all profiles for one transaction name).
 
 ## Phase 9 — Monitors (crons + uptime) ☐
 **Goal:** alert on jobs that didn't run and endpoints that went down.

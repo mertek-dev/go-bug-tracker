@@ -21,6 +21,7 @@ import (
 	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/org"
 	"go-bug-tracker/internal/perf"
+	"go-bug-tracker/internal/profiles"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/quota"
 	"go-bug-tracker/internal/releases"
@@ -47,6 +48,7 @@ type Params struct {
 	Org        *org.Service
 	Releases   *releases.Service
 	Perf       *perf.Store
+	Profiles   *profiles.Store
 	Saved      *savedsearch.Service
 }
 
@@ -68,6 +70,7 @@ type Server struct {
 	org           *org.Service
 	releases      *releases.Service
 	perf          *perf.Store
+	profiles      *profiles.Store
 	saved         *savedsearch.Service
 	secureCookies bool
 }
@@ -90,6 +93,7 @@ func New(p Params) *Server {
 		org:           p.Org,
 		releases:      p.Releases,
 		perf:          p.Perf,
+		profiles:      p.Profiles,
 		saved:         p.Saved,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}

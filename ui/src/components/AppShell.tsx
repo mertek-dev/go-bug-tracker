@@ -7,6 +7,7 @@ import {
 import {
 	Bug,
 	ChevronsUpDown,
+	Flame,
 	FolderKanban,
 	Gauge,
 	LogOut,
@@ -94,6 +95,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 								params={{ projectId }}
 								icon={Gauge}
 								label={m.issues_view_performance()}
+							/>
+							<SubLink
+								to="/projects/$projectId/profiling"
+								params={{ projectId }}
+								icon={Flame}
+								label={m.nav_profiling()}
 							/>
 							<SubLink
 								to="/projects/$projectId/releases"

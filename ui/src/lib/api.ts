@@ -98,6 +98,48 @@ export interface TraceData {
 	errors: TraceErrorRef[];
 }
 
+export interface ProfileSummary {
+	id: string;
+	event_id: string;
+	trace_id?: string;
+	transaction_id?: string;
+	transaction?: string;
+	duration_ms: number;
+	sample_count: number;
+	thread_count: number;
+	environment?: string;
+	release?: string;
+	platform?: string;
+	received_at: number;
+}
+
+export interface FlameNode {
+	name: string;
+	file?: string;
+	line?: number;
+	in_app: boolean;
+	value: number;
+	self: number;
+	children?: FlameNode[];
+}
+
+export interface FlameThread {
+	id: string;
+	name: string;
+	sample_count: number;
+}
+
+export interface Flamegraph {
+	thread_id: string;
+	sample_count: number;
+	threads: FlameThread[];
+	root: FlameNode;
+}
+
+export interface ProfileDetail extends ProfileSummary {
+	flamegraph: Flamegraph;
+}
+
 export interface SavedSearch {
 	id: string;
 	name: string;
@@ -509,6 +551,26 @@ export const api = {
 		request<TraceData>(
 			"GET",
 			`/projects/${projectID}/traces/${encodeURIComponent(traceID)}`,
+		),
+	listProfiles: (
+		projectID: string,
+		opts?: { trace?: string; limit?: number },
+	) => {
+		const qs = new URLSearchParams();
+		if (opts?.trace) qs.set("trace", opts.trace);
+		if (opts?.limit) qs.set("limit", String(opts.limit));
+		const q = qs.toString();
+		return request<ProfileSummary[]>(
+			"GET",
+			`/projects/${projectID}/profiles${q ? `?${q}` : ""}`,
+		);
+	},
+	getProfile: (projectID: string, profileID: string, thread?: string) =>
+		request<ProfileDetail>(
+			"GET",
+			`/projects/${projectID}/profiles/${encodeURIComponent(profileID)}${
+				thread ? `?thread=${encodeURIComponent(thread)}` : ""
+			}`,
 		),
 
 	getIssue: (id: string) => request<Issue>("GET", `/issues/${id}`),

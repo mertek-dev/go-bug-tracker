@@ -892,6 +892,44 @@ paths:
                 properties: { data: { $ref: "#/components/schemas/Trace" } }
         "404": { $ref: "#/components/responses/Error" }
 
+  /api/_/projects/{id}/profiles:
+    get:
+      tags: [performance]
+      summary: List stored profiles (newest first); optionally filter by trace
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: trace, in: query, schema: { type: string }, description: "filter to one trace id (the trace→profile link)" }
+        - { name: limit, in: query, schema: { type: integer, default: 100 }, description: "max profiles (1-500)" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/ProfileSummary" } }
+
+  /api/_/projects/{id}/profiles/{profileId}:
+    get:
+      tags: [performance]
+      summary: One profile's metadata + aggregated flamegraph
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: profileId, in: path, required: true, schema: { type: string } }
+        - { name: thread, in: query, schema: { type: string }, description: "thread to render (default: active/busiest)" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/ProfileDetail" } }
+        "404": { $ref: "#/components/responses/Error" }
+
   /api/_/releases/{id}/deploys:
     get:
       tags: [releases]
@@ -1501,6 +1539,56 @@ components:
               type: { type: string }
               value: { type: string }
               level: { type: string }
+    ProfileSummary:
+      type: object
+      description: Metadata for one stored profile (Sentry sample format v1).
+      properties:
+        id: { type: string }
+        event_id: { type: string }
+        trace_id: { type: string, description: "linked trace (contexts.trace.trace_id)" }
+        transaction_id: { type: string, description: "linked transaction event id" }
+        transaction: { type: string, description: "transaction name" }
+        duration_ms: { type: number }
+        sample_count: { type: integer }
+        thread_count: { type: integer }
+        environment: { type: string }
+        release: { type: string }
+        platform: { type: string }
+        received_at: { type: integer, description: "epoch ms" }
+    FlameNode:
+      type: object
+      description: One node in an aggregated flamegraph (icicle) tree.
+      properties:
+        name: { type: string, description: "function label" }
+        file: { type: string }
+        line: { type: integer }
+        in_app: { type: boolean }
+        value: { type: integer, description: "samples through this node (subtree weight)" }
+        self: { type: integer, description: "samples where this node is the leaf" }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/FlameNode" }
+    Flamegraph:
+      type: object
+      description: Aggregated tree for one thread + the list of threads in the profile.
+      properties:
+        thread_id: { type: string }
+        sample_count: { type: integer, description: "samples on the rendered thread" }
+        threads:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              sample_count: { type: integer }
+        root: { $ref: "#/components/schemas/FlameNode" }
+    ProfileDetail:
+      allOf:
+        - $ref: "#/components/schemas/ProfileSummary"
+        - type: object
+          properties:
+            flamegraph: { $ref: "#/components/schemas/Flamegraph" }
     Issue:
       type: object
       properties:

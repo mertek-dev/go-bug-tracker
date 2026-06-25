@@ -22,6 +22,7 @@ function TracePage() {
 	const project = useProject(projectId);
 	useDocumentTitle(m.trace_title(), project?.name);
 	const [trace, setTrace] = useState<TraceData | null>(null);
+	const [profileId, setProfileId] = useState<string | null>(null);
 	const [error, setError] = useState("");
 
 	useEffect(() => {
@@ -37,6 +38,12 @@ function TracePage() {
 						e instanceof ApiError ? e.message : m.common_error_network(),
 					),
 			);
+		// Best-effort: surface a "View profile" link if a profile was captured on
+		// this trace.
+		api
+			.listProfiles(projectId, { trace: traceId, limit: 1 })
+			.then((ps) => active && setProfileId(ps?.[0]?.id ?? null))
+			.catch(() => {});
 		return () => {
 			active = false;
 		};
@@ -76,6 +83,16 @@ function TracePage() {
 					duration: formatDuration(total),
 				})}
 			</p>
+
+			{profileId ? (
+				<Link
+					to="/projects/$projectId/profiling/$profileId"
+					params={{ projectId, profileId }}
+					className="mt-1 inline-block cursor-pointer text-accent text-sm hover:underline"
+				>
+					{m.trace_view_profile()}
+				</Link>
+			) : null}
 
 			{trace.errors.length > 0 ? (
 				<section className="mt-5">

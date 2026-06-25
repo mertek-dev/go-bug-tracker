@@ -111,10 +111,15 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] separate perf retention: sweeper `SetPerf` + `SweepPerfAll` evicts transactions/spans older than `perf_retention_days` on the same clock; honors SDK sampling (stored in full, no server resampling)
 - [x] tests (`-race`): percentile calc (p50/75/95/99 + avg + tpm), trace assembly, perf eviction (incl. span cascade), idempotency/no-trace-dropped, ingest→perf routing end-to-end; OpenAPI TxStat/Trace schemas + 2 endpoints (redocly valid)
 
-## Phase 8 — Profiling
-- [ ] profile ingestion + blob storage; aggregation
-- [ ] flamegraph UI tied to transactions
-- [ ] tests
+## Phase 8 — Profiling ☑
+- [x] profile ingestion (item type `profile`, Sentry sample format v1): `internal/sentry/profile.go` parser (FlexStr/FlexUint for string-or-number thread ids / ns), ingest routes `profile` items → `digest_profile` job (bypasses event quota, like transactions); per-item cap raised to `MAX_PROFILE_BYTES` (50MB) while events keep the tight `MAX_EVENT_BYTES` guard — **live-verified**
+- [x] blob storage + metadata: raw profile JSON stored in the content-addressed blob store (shared with sourcemaps); `profiles` table (migration 0022) keeps metadata + trace/transaction linkage + blob key; idempotent on `(project_id, event_id)` (pre-check + `INSERT OR IGNORE`) — **live-verified**
+- [x] aggregation (server-side, frontend never aggregates): `internal/profiles` flamegraph builder folds samples→stacks→frames into a per-thread icicle tree (stacks reversed leaf→root→root→leaf; weights = sample count; self = leaf samples; children sorted heaviest-first), thread picker defaults to the transaction's active thread else busiest
+- [x] read API: `GET /projects/:id/profiles` (newest-first, `?trace=` filter for the trace→profile link, `?limit=`) + `GET /projects/:id/profiles/:profileId` (`?thread=`) returning metadata + flamegraph — **live-verified** (envelope → `digest_profile` → list + correct tree)
+- [x] separate profile retention: sweeper `SetProfiles` + `SweepProfilesAll` evicts `profiles` older than `PROFILE_RETENTION_DAYS` (default 7) on the same clock (blobs not GC'd — content-addressed/shared, matches sourcemaps)
+- [x] flamegraph UI tied to transactions: Profiling list page + detail with a self-contained icicle `Flamegraph` component (no new dep — click-to-zoom + ancestor chain + hover tooltip with total/self %, in-app vivid vs system dimmed, hashed per-frame color), sidebar `Profiling` sub-nav (Flame icon), thread picker, "View profile →" link on the trace page, i18n en+vi — **headless-verified** (list + rendered flamegraph)
+- [x] tests (`-race`): sentry profile parse (FlexStr/FlexUint, Txn precedence); flamegraph aggregation (leaf→root reversal, weights, self, thread selection, heaviest-first sort); profiles store (persist+blob round-trip, idempotency, list+trace filter, get flamegraph, evict, not-found, no-event-id drop); ingest profile-routing end-to-end; UI flamegraph layout/zoom/color unit tests; OpenAPI profiles paths + ProfileSummary/Flamegraph/FlameNode/ProfileDetail schemas (redocly valid)
+- [-] cross-transaction **aggregate** flamegraph (merge all profiles for one transaction name into one tree, Sentry's "aggregate" view) — deferred follow-up; per-profile flamegraph ships now (satisfies "open a slow transaction → view its flamegraph")
 
 ## Phase 9 — Monitors
 - [ ] cron check_in ingestion; schedule (crontab/interval) eval → missed/late/timeout (scheduled job)

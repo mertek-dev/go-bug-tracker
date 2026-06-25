@@ -10,6 +10,7 @@ import (
 	"go-bug-tracker/internal/digest"
 	"go-bug-tracker/internal/ingeststats"
 	"go-bug-tracker/internal/perf"
+	"go-bug-tracker/internal/profiles"
 	"go-bug-tracker/internal/quota"
 )
 
@@ -65,6 +66,7 @@ type Config struct {
 	Stats            StatsRecorder   // optional; nil disables outcome accounting
 	Sessions         SessionRecorder // optional; nil disables release-health rollups
 	MaxEventBytes    int64
+	MaxProfileBytes  int64 // per-item cap for profile items (larger than events)
 	MaxEnvelopeBytes int64
 }
 
@@ -78,6 +80,7 @@ type Service struct {
 	stats            StatsRecorder
 	sessions         SessionRecorder
 	maxEventBytes    int64
+	maxProfileBytes  int64
 	maxEnvelopeBytes int64
 }
 
@@ -89,8 +92,18 @@ func NewService(cfg Config) *Service {
 		stats:            cfg.Stats,
 		sessions:         cfg.Sessions,
 		maxEventBytes:    cfg.MaxEventBytes,
+		maxProfileBytes:  cfg.MaxProfileBytes,
 		maxEnvelopeBytes: cfg.MaxEnvelopeBytes,
 	}
+}
+
+// maxItemBytes is the per-item cap handed to the envelope parser: large enough
+// for profiles, while the event guard stays tight (enforced per-item below).
+func (s *Service) maxItemBytes() int64 {
+	if s.maxProfileBytes > s.maxEventBytes {
+		return s.maxProfileBytes
+	}
+	return s.maxEventBytes
 }
 
 // Envelope handles POST /api/{project_number}/envelope/. Returns the envelope's
@@ -114,14 +127,22 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 
 	var events [][]byte
 	var transactions [][]byte
+	var profileItems [][]byte
 	var sessionItems, sessionAggItems [][]byte
 	clientDiscarded := 0
-	header, err := ParseEnvelope(limited, s.maxEventBytes, func(h ItemHeader, p []byte) error {
+	header, err := ParseEnvelope(limited, s.maxItemBytes(), func(h ItemHeader, p []byte) error {
 		switch h.Type {
 		case "event":
+			// Events keep the tight per-item cap even though the parser allows
+			// larger profile items.
+			if int64(len(p)) > s.maxEventBytes {
+				return ErrItemTooLarge
+			}
 			events = append(events, append([]byte(nil), p...))
 		case "transaction":
 			transactions = append(transactions, append([]byte(nil), p...))
+		case "profile":
+			profileItems = append(profileItems, append([]byte(nil), p...))
 		case "session":
 			sessionItems = append(sessionItems, append([]byte(nil), p...))
 		case "sessions":
@@ -158,6 +179,14 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 	// full, no server-side resampling and no error-quota consumption.
 	for _, raw := range transactions {
 		if err := s.enqueueTransaction(ctx, projectID, raw); err != nil {
+			return "", err
+		}
+	}
+
+	// Profiles are likewise SDK-sampled and stored in full; they don't consume
+	// the event quota.
+	for _, raw := range profileItems {
+		if err := s.enqueueProfile(ctx, projectID, raw); err != nil {
 			return "", err
 		}
 	}
@@ -268,6 +297,15 @@ func (s *Service) enqueueTransaction(ctx context.Context, projectID string, raw 
 		return err
 	}
 	_, err = s.queue.Enqueue(ctx, perf.JobKind, payload, time.Time{})
+	return err
+}
+
+func (s *Service) enqueueProfile(ctx context.Context, projectID string, raw []byte) error {
+	payload, err := profiles.EncodeJob(projectID, string(raw))
+	if err != nil {
+		return err
+	}
+	_, err = s.queue.Enqueue(ctx, profiles.JobKind, payload, time.Time{})
 	return err
 }
 

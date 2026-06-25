@@ -12,7 +12,7 @@ import (
 )
 
 // PerfEvictor deletes a project's performance data older than a cutoff
-// (satisfied by perf.Store).
+// (satisfied by perf.Store and profiles.Store).
 type PerfEvictor interface {
 	EvictOlderThan(ctx context.Context, projectID string, cutoffMS int64) (int, error)
 }
@@ -26,6 +26,9 @@ type Sweeper struct {
 
 	perf     PerfEvictor // optional: transactions/spans eviction
 	perfDays int         // perf_retention_days
+
+	profiles     PerfEvictor // optional: profile eviction
+	profilesDays int         // profile_retention_days
 }
 
 // SetPerf enables performance-data eviction on the same sweep clock, keeping
@@ -35,12 +38,30 @@ func (s *Sweeper) SetPerf(e PerfEvictor, retentionDays int) {
 	s.perfDays = retentionDays
 }
 
+// SetProfiles enables profile eviction on the same sweep clock, bounded by
+// profile_retention_days (independent of error + transaction retention).
+func (s *Sweeper) SetProfiles(e PerfEvictor, retentionDays int) {
+	s.profiles = e
+	s.profilesDays = retentionDays
+}
+
 // SweepPerfAll evicts every project's transactions older than perf_retention_days.
 func (s *Sweeper) SweepPerfAll(ctx context.Context) (int, error) {
-	if s.perf == nil || s.perfDays <= 0 {
+	return s.sweepByAge(ctx, s.perf, s.perfDays, "perf")
+}
+
+// SweepProfilesAll evicts every project's profiles older than profile_retention_days.
+func (s *Sweeper) SweepProfilesAll(ctx context.Context) (int, error) {
+	return s.sweepByAge(ctx, s.profiles, s.profilesDays, "profile")
+}
+
+// sweepByAge evicts an age-bounded data category (transactions or profiles)
+// across all projects using its dedicated retention clock.
+func (s *Sweeper) sweepByAge(ctx context.Context, e PerfEvictor, days int, label string) (int, error) {
+	if e == nil || days <= 0 {
 		return 0, nil
 	}
-	cutoff := time.Now().Add(-time.Duration(s.perfDays) * 24 * time.Hour).UnixMilli()
+	cutoff := time.Now().Add(-time.Duration(days) * 24 * time.Hour).UnixMilli()
 	rows, err := s.db.QueryContext(ctx, `SELECT id FROM projects`)
 	if err != nil {
 		return 0, err
@@ -60,9 +81,9 @@ func (s *Sweeper) SweepPerfAll(ctx context.Context) (int, error) {
 	}
 	total := 0
 	for _, id := range ids {
-		n, err := s.perf.EvictOlderThan(ctx, id, cutoff)
+		n, err := e.EvictOlderThan(ctx, id, cutoff)
 		if err != nil {
-			s.log.Warn("retention: perf evict failed", "project_id", id, "err", err)
+			s.log.Warn("retention: "+label+" evict failed", "project_id", id, "err", err)
 			continue
 		}
 		total += n
@@ -166,7 +187,9 @@ func (s *Sweeper) SweepAll(ctx context.Context) (int, error) {
 
 // Run sweeps on a ticker until ctx is cancelled. Intended to run in its own goroutine.
 func (s *Sweeper) Run(ctx context.Context) {
-	if s.interval <= 0 || (s.maxEvents <= 0 && (s.perf == nil || s.perfDays <= 0)) {
+	perfOff := s.perf == nil || s.perfDays <= 0
+	profilesOff := s.profiles == nil || s.profilesDays <= 0
+	if s.interval <= 0 || (s.maxEvents <= 0 && perfOff && profilesOff) {
 		s.log.Info("retention: sweeper disabled", "max_events", s.maxEvents)
 		return
 	}
@@ -188,6 +211,11 @@ func (s *Sweeper) Run(ctx context.Context) {
 				s.log.Warn("retention: perf sweep failed", "err", err)
 			} else if n > 0 {
 				s.log.Info("retention: evicted transactions", "deleted", n)
+			}
+			if n, err := s.SweepProfilesAll(ctx); err != nil {
+				s.log.Warn("retention: profile sweep failed", "err", err)
+			} else if n > 0 {
+				s.log.Info("retention: evicted profiles", "deleted", n)
 			}
 		}
 	}

@@ -26,6 +26,7 @@ type Config struct {
 	MaxEnvelopeCompressedBytes int64
 	MaxEnvelopeBytes           int64
 	MaxEventBytes              int64
+	MaxProfileBytes            int64 // per-item cap for profile envelope items (larger than events)
 	MaxAttachmentBytes         int64
 
 	// Quota / rate limiting (per-project).
@@ -42,6 +43,7 @@ type Config struct {
 	RetentionMaxEvents     int
 	RetentionSweepInterval time.Duration
 	PerfRetentionDays      int
+	ProfileRetentionDays   int
 
 	// Workers.
 	DigestWorkers int
@@ -79,6 +81,7 @@ func Load() (*Config, error) {
 		MaxEnvelopeCompressedBytes: getInt64("MAX_ENVELOPE_COMPRESSED_BYTES", 20<<20),
 		MaxEnvelopeBytes:           getInt64("MAX_ENVELOPE_BYTES", 100<<20),
 		MaxEventBytes:              getInt64("MAX_EVENT_BYTES", 1<<20),
+		MaxProfileBytes:            getInt64("MAX_PROFILE_BYTES", 50<<20),
 		MaxAttachmentBytes:         getInt64("MAX_ATTACHMENT_BYTES", 20<<20),
 
 		MaxEventsPer5Min:  getInt("MAX_EVENTS_PER_PROJECT_PER_5MIN", 2000),
@@ -92,6 +95,7 @@ func Load() (*Config, error) {
 		RetentionMaxEvents:     getInt("RETENTION_MAX_EVENTS_PER_PROJECT", 10000),
 		RetentionSweepInterval: time.Duration(getInt("RETENTION_SWEEP_INTERVAL_SECONDS", 600)) * time.Second,
 		PerfRetentionDays:      getInt("PERF_RETENTION_DAYS", 7),
+		ProfileRetentionDays:   getInt("PROFILE_RETENTION_DAYS", 7),
 
 		DigestWorkers: getInt("DIGEST_WORKERS", 4),
 

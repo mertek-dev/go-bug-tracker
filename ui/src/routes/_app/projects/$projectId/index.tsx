@@ -1,13 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-	Check,
-	EyeOff,
-	Gauge,
-	Rocket,
-	RotateCcw,
-	Settings,
-	X,
-} from "lucide-react";
+import { Check, EyeOff, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AssigneePicker } from "#/components/issue/AssigneePicker";
 import { IssuesToolbar } from "#/components/issue/IssuesToolbar";
@@ -15,6 +7,7 @@ import { IssueTrend } from "#/components/issue/IssueTrend";
 import { PlatformBadge } from "#/components/issue/PlatformBadge";
 import { PriorityControl } from "#/components/issue/PriorityControl";
 import { StatusBadge } from "#/components/issue/StatusBadge";
+import { PageHeader } from "#/components/PageHeader";
 import { Spinner } from "#/components/ui/spinner";
 import {
 	ApiError,
@@ -28,7 +21,7 @@ import {
 import { cn } from "#/lib/cn";
 import { formatCompact } from "#/lib/format";
 import { isUnread } from "#/lib/seen";
-import { levelColor } from "#/lib/severity";
+import { levelBarColor } from "#/lib/severity";
 import { relativeTime, shortAge } from "#/lib/time";
 import {
 	DEFAULT_RANGE,
@@ -266,36 +259,19 @@ function IssueListPage() {
 		"relative before:absolute before:inset-y-1 before:-left-1.5 before:w-px before:bg-border before:content-['']";
 
 	return (
-		<div className="px-6 py-8">
-			<header className="mb-5 flex items-center justify-between">
-				<h1 className="font-semibold text-lg">{m.issues_title()}</h1>
-				<div className="flex items-center gap-2">
-					<Link
-						to="/projects/$projectId/performance"
-						params={{ projectId }}
-						className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-muted text-sm hover:text-fg"
-					>
-						<Gauge className="size-4" />
-						{m.issues_view_performance()}
-					</Link>
-					<Link
-						to="/projects/$projectId/releases"
-						params={{ projectId }}
-						className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-muted text-sm hover:text-fg"
-					>
-						<Rocket className="size-4" />
-						{m.issues_view_releases()}
-					</Link>
-					<Link
-						to="/projects/$projectId/settings"
-						params={{ projectId }}
-						className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-muted text-sm hover:text-fg"
-					>
-						<Settings className="size-4" />
-						{m.issues_view_settings()}
-					</Link>
-				</div>
-			</header>
+		<div className="p-3 sm:p-4">
+			<PageHeader
+				docContext={project?.name}
+				crumbs={[
+					{ label: m.nav_projects(), to: "/projects" },
+					{
+						label: project?.name ?? projectId,
+						to: "/projects/$projectId",
+						params: { projectId },
+					},
+					{ label: m.issues_title() },
+				]}
+			/>
 
 			<IssuesToolbar
 				projectId={projectId}
@@ -540,6 +516,7 @@ function IssueRow({
 		[projectSlug, i.short_id],
 	);
 	const unread = isUnread(i.id, i.last_seen);
+	const levelBar = levelBarColor(i.level);
 
 	return (
 		<li
@@ -581,15 +558,15 @@ function IssueRow({
 			<div className="pointer-events-none relative z-10 min-w-0 flex-1">
 				<div className="min-w-0">
 					<div className="flex items-center gap-2">
-						{/* Small level indicator, in front of the description line only. */}
-						<span
-							role="img"
-							aria-label={i.level}
-							className={cn(
-								"h-3.5 w-1 shrink-0 rounded-full bg-current",
-								levelColor(i.level),
-							)}
-						/>
+						{/* Small level indicator, in front of the description line only.
+						    Red = error/fatal, orange = warning; nothing for info/debug. */}
+						{levelBar ? (
+							<span
+								role="img"
+								aria-label={i.level}
+								className={cn("h-3.5 w-1 shrink-0 rounded-full", levelBar)}
+							/>
+						) : null}
 						<span className="truncate font-medium text-sm">{i.title}</span>
 						{i.status !== "unresolved" ? (
 							<StatusBadge status={i.status} />

@@ -1,6 +1,20 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, FolderKanban, LogOut, Settings } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+	Link,
+	type LinkProps,
+	useNavigate,
+	useParams,
+} from "@tanstack/react-router";
+import {
+	Bug,
+	ChevronsUpDown,
+	FolderKanban,
+	Gauge,
+	LogOut,
+	Rocket,
+	Settings,
+	SlidersHorizontal,
+} from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
 import { UserAvatar } from "#/components/UserAvatar";
 import {
 	DropdownMenu,
@@ -10,6 +24,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { useProject } from "#/lib/useProject";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
 
@@ -17,6 +32,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 	const navigate = useNavigate();
 	const user = useAuth((s) => s.user);
 	const logout = useAuth((s) => s.logout);
+	// Available on any /projects/$projectId/* route; undefined elsewhere.
+	const { projectId } = useParams({ strict: false }) as { projectId?: string };
+	const project = useProject(projectId);
 
 	async function onLogout() {
 		await logout();
@@ -53,23 +71,97 @@ export function AppShell({ children }: { children: ReactNode }) {
 					</DropdownMenu>
 				</div>
 				<nav className="flex-1 space-y-1 p-2">
-					<Link
+					<NavLink
 						to="/projects"
-						className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-muted text-sm hover:bg-elevated hover:text-fg [&.active]:bg-elevated [&.active]:text-fg"
-					>
-						<FolderKanban className="size-4" />
-						{m.nav_projects()}
-					</Link>
-					<Link
-						to="/settings"
-						className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-muted text-sm hover:bg-elevated hover:text-fg [&.active]:bg-elevated [&.active]:text-fg"
-					>
-						<Settings className="size-4" />
-						{m.nav_settings()}
-					</Link>
+						icon={FolderKanban}
+						label={m.nav_projects()}
+					/>
+
+					{projectId ? (
+						<div className="mt-1 ml-3 space-y-0.5 border-border border-l pl-2">
+							<div className="truncate px-3 py-1 font-medium text-[10px] text-muted uppercase tracking-wide">
+								{project?.name ?? projectId}
+							</div>
+							<SubLink
+								to="/projects/$projectId"
+								params={{ projectId }}
+								exact
+								icon={Bug}
+								label={m.issues_title()}
+							/>
+							<SubLink
+								to="/projects/$projectId/performance"
+								params={{ projectId }}
+								icon={Gauge}
+								label={m.issues_view_performance()}
+							/>
+							<SubLink
+								to="/projects/$projectId/releases"
+								params={{ projectId }}
+								icon={Rocket}
+								label={m.issues_view_releases()}
+							/>
+							<SubLink
+								to="/projects/$projectId/settings"
+								params={{ projectId }}
+								icon={SlidersHorizontal}
+								label={m.issues_view_settings()}
+							/>
+						</div>
+					) : null}
+
+					<NavLink to="/settings" icon={Settings} label={m.nav_settings()} />
 				</nav>
 			</aside>
 			<main className="min-w-0 overflow-y-auto">{children}</main>
 		</div>
+	);
+}
+
+type Icon = ComponentType<{ className?: string }>;
+
+function NavLink({
+	to,
+	icon: Icon,
+	label,
+}: {
+	to: LinkProps["to"];
+	icon: Icon;
+	label: string;
+}) {
+	return (
+		<Link
+			to={to}
+			className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-muted text-sm hover:bg-elevated hover:text-fg [&.active]:bg-elevated [&.active]:text-fg"
+		>
+			<Icon className="size-4" />
+			{label}
+		</Link>
+	);
+}
+
+function SubLink({
+	to,
+	params,
+	icon: Icon,
+	label,
+	exact,
+}: {
+	to: LinkProps["to"];
+	params: LinkProps["params"];
+	icon: Icon;
+	label: string;
+	exact?: boolean;
+}) {
+	return (
+		<Link
+			to={to}
+			params={params}
+			activeOptions={exact ? { exact: true } : undefined}
+			className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-muted text-sm hover:bg-elevated hover:text-fg [&.active]:bg-elevated [&.active]:text-fg"
+		>
+			<Icon className="size-3.5" />
+			{label}
+		</Link>
 	);
 }

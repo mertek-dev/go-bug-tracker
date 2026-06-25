@@ -1,4 +1,6 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { Breadcrumbs } from "#/components/Breadcrumbs";
+import { useDocumentTitle } from "#/lib/useDocumentTitle";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
 
@@ -26,9 +28,12 @@ function SettingsTab({ to, label }: { to: string; label: string }) {
 
 function SettingsLayout() {
 	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	useDocumentTitle(m.settings_title());
 	return (
-		<div className="px-6 py-8">
-			<h1 className="mb-5 font-semibold text-lg">{m.settings_title()}</h1>
+		<div className="p-3 sm:p-4">
+			<div className="mb-5">
+				<Breadcrumbs items={[{ label: m.settings_title() }]} />
+			</div>
 			<nav className="mb-6 flex gap-1 border-border border-b">
 				<SettingsTab to="/settings/profile" label={m.settings_nav_profile()} />
 				<SettingsTab

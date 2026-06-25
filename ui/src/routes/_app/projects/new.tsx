@@ -137,7 +137,7 @@ function NewProjectPage() {
 	}
 
 	return (
-		<div className="px-6 py-8">
+		<div className="p-3 sm:p-4">
 			<button
 				type="button"
 				onClick={() => navigate({ to: "/projects" })}

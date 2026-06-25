@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Eye, EyeOff, Network } from "lucide-react";
+import { Check, Eye, EyeOff, Network } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { IssueComments } from "#/components/issue/IssueComments";
 import { SeverityDot } from "#/components/issue/SeverityDot";
 import { Sparkline } from "#/components/issue/Sparkline";
@@ -31,6 +32,8 @@ import {
 import { markSeen } from "#/lib/seen";
 import { levelColor } from "#/lib/severity";
 import { relativeTime } from "#/lib/time";
+import { useDocumentTitle } from "#/lib/useDocumentTitle";
+import { useProject } from "#/lib/useProject";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute(
@@ -41,6 +44,7 @@ export const Route = createFileRoute(
 
 function IssueDetailPage() {
 	const { projectId, issueId } = Route.useParams();
+	const project = useProject(projectId);
 	const [issue, setIssue] = useState<Issue | null>(null);
 	const [event, setEvent] = useState<EventDetail | null>(null);
 	const [activity, setActivity] = useState<TurningPoint[]>([]);
@@ -48,6 +52,7 @@ function IssueDetailPage() {
 	const [users, setUsers] = useState<User[]>([]);
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
+	useDocumentTitle(issue?.type, project?.name);
 
 	useEffect(() => {
 		let active = true;
@@ -112,7 +117,7 @@ function IssueDetailPage() {
 	}
 
 	if (error && !issue)
-		return <div className="px-6 py-8 text-error text-sm">{error}</div>;
+		return <div className="p-3 sm:p-4 text-error text-sm">{error}</div>;
 	if (!issue) return <FullscreenSpinner />;
 
 	const exceptions = event?.data?.exception?.values ?? [];
@@ -130,29 +135,31 @@ function IssueDetailPage() {
 	const ignored = issue.status === "ignored";
 
 	return (
-		<div className="px-6 py-8">
-			<Link
-				to="/projects/$projectId"
-				params={{ projectId }}
-				className="mb-4 inline-flex cursor-pointer items-center gap-1 text-muted text-sm hover:text-fg"
-			>
-				<ArrowLeft className="size-4" />
-				{m.issue_back()}
-			</Link>
+		<div className="p-3 sm:p-4">
+			<Breadcrumbs
+				items={[
+					{ label: m.nav_projects(), to: "/projects" },
+					{
+						label: project?.name ?? projectId,
+						to: "/projects/$projectId",
+						params: { projectId },
+					},
+					{ label: issue.type, mono: true },
+				]}
+			/>
 
-			<div className="flex items-start justify-between gap-4">
+			<div className="mt-2 flex items-start justify-between gap-4">
 				<div className="min-w-0">
 					<div className="flex items-center gap-2">
 						<SeverityDot level={issue.level} />
-						<h1 className="truncate font-mono font-semibold text-lg">
-							{issue.type}
-						</h1>
+						{issue.value ? (
+							<span className="truncate font-medium text-fg text-sm">
+								{issue.value}
+							</span>
+						) : null}
 						<StatusBadge status={issue.status} />
 					</div>
-					{issue.value ? (
-						<p className="mt-1 text-muted text-sm">{issue.value}</p>
-					) : null}
-					<p className="mt-0.5 text-muted text-xs">
+					<p className="mt-1 text-muted text-xs">
 						{issue.culprit} · <span className="tabular">#{issue.short_id}</span>
 					</p>
 					{traceId ? (

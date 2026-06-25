@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { PageHeader } from "#/components/PageHeader";
 import { Spinner } from "#/components/ui/spinner";
 import { ApiError, api, type TxStat } from "#/lib/api";
 import { formatDuration } from "#/lib/format";
+import { useProject } from "#/lib/useProject";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/projects/$projectId/performance/")({
@@ -12,6 +13,7 @@ export const Route = createFileRoute("/_app/projects/$projectId/performance/")({
 
 function PerformancePage() {
 	const { projectId } = Route.useParams();
+	const project = useProject(projectId);
 	const [stats, setStats] = useState<TxStat[] | null>(null);
 	const [error, setError] = useState("");
 
@@ -33,17 +35,20 @@ function PerformancePage() {
 	}, [projectId]);
 
 	return (
-		<div className="px-6 py-8">
-			<Link
-				to="/projects/$projectId"
-				params={{ projectId }}
-				className="mb-4 inline-flex cursor-pointer items-center gap-1 text-muted text-sm hover:text-fg"
-			>
-				<ArrowLeft className="size-4" />
-				{m.issues_title()}
-			</Link>
-			<h1 className="mb-1 font-semibold text-lg">{m.perf_title()}</h1>
-			<p className="mb-5 text-muted text-sm">{m.perf_subtitle()}</p>
+		<div className="p-3 sm:p-4">
+			<PageHeader
+				subtitle={m.perf_subtitle()}
+				docContext={project?.name}
+				crumbs={[
+					{ label: m.nav_projects(), to: "/projects" },
+					{
+						label: project?.name ?? projectId,
+						to: "/projects/$projectId",
+						params: { projectId },
+					},
+					{ label: m.perf_title() },
+				]}
+			/>
 
 			{error ? <p className="mb-4 text-error text-sm">{error}</p> : null}
 

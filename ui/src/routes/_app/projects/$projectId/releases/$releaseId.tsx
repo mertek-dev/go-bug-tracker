@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Rocket } from "lucide-react";
+import { Rocket } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { SeverityDot } from "#/components/issue/SeverityDot";
 import { Card } from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
@@ -14,6 +15,8 @@ import {
 } from "#/lib/api";
 import { crashFreeColor, formatPercent } from "#/lib/health";
 import { relativeTime } from "#/lib/time";
+import { useDocumentTitle } from "#/lib/useDocumentTitle";
+import { useProject } from "#/lib/useProject";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute(
@@ -24,11 +27,13 @@ export const Route = createFileRoute(
 
 function ReleaseDetailPage() {
 	const { projectId, releaseId } = Route.useParams();
+	const project = useProject(projectId);
 	const [release, setRelease] = useState<Release | null>(null);
 	const [issues, setIssues] = useState<Issue[]>([]);
 	const [regressions, setRegressions] = useState<Issue[]>([]);
 	const [deploys, setDeploys] = useState<Deploy[]>([]);
 	const [error, setError] = useState("");
+	useDocumentTitle(release?.version, project?.name);
 
 	useEffect(() => {
 		let active = true;
@@ -63,21 +68,28 @@ function ReleaseDetailPage() {
 		};
 	}, [projectId, releaseId]);
 
-	if (error) return <div className="px-6 py-8 text-error text-sm">{error}</div>;
+	if (error)
+		return <div className="p-3 sm:p-4 text-error text-sm">{error}</div>;
 	if (!release) return <FullscreenSpinner />;
 
 	return (
-		<div className="px-6 py-8">
-			<Link
-				to="/projects/$projectId/releases"
-				params={{ projectId }}
-				className="mb-4 inline-flex cursor-pointer items-center gap-1 text-muted text-sm hover:text-fg"
-			>
-				<ArrowLeft className="size-4" />
-				{m.release_back()}
-			</Link>
-
-			<h1 className="font-mono font-semibold text-lg">{release.version}</h1>
+		<div className="p-3 sm:p-4">
+			<Breadcrumbs
+				items={[
+					{ label: m.nav_projects(), to: "/projects" },
+					{
+						label: project?.name ?? projectId,
+						to: "/projects/$projectId",
+						params: { projectId },
+					},
+					{
+						label: m.releases_title(),
+						to: "/projects/$projectId/releases",
+						params: { projectId },
+					},
+					{ label: release.version, mono: true },
+				]}
+			/>
 
 			<h2 className="mt-6 mb-3 font-medium text-sm">
 				{m.release_health_title()}

@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Code2, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { Card } from "#/components/ui/card";
 import { Spinner } from "#/components/ui/spinner";
 import { ApiError, api, type Project } from "#/lib/api";
 import { findPlatform } from "#/lib/platforms";
+import { useDocumentTitle } from "#/lib/useDocumentTitle";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/projects/")({
@@ -17,6 +19,7 @@ const newProjectButton =
 function ProjectsPage() {
 	const [projects, setProjects] = useState<Project[] | null>(null);
 	const [error, setError] = useState("");
+	useDocumentTitle(m.projects_title());
 
 	useEffect(() => {
 		let active = true;
@@ -36,9 +39,9 @@ function ProjectsPage() {
 	}, []);
 
 	return (
-		<div className="px-6 py-8">
+		<div className="p-3 sm:p-4">
 			<header className="mb-6 flex items-center justify-between">
-				<h1 className="font-semibold text-lg">{m.projects_title()}</h1>
+				<Breadcrumbs items={[{ label: m.projects_title() }]} />
 				<Link to="/projects/new" className={newProjectButton}>
 					<Plus className="size-4" />
 					{m.projects_new()}

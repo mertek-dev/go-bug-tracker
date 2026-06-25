@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PageHeader } from "#/components/PageHeader";
 import { Card } from "#/components/ui/card";
 import { Spinner } from "#/components/ui/spinner";
 import { ApiError, api, type Release } from "#/lib/api";
 import { crashFreeColor, formatPercent } from "#/lib/health";
 import { relativeTime } from "#/lib/time";
+import { useProject } from "#/lib/useProject";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/projects/$projectId/releases/")({
@@ -14,6 +15,7 @@ export const Route = createFileRoute("/_app/projects/$projectId/releases/")({
 
 function ReleasesPage() {
 	const { projectId } = Route.useParams();
+	const project = useProject(projectId);
 	const [releases, setReleases] = useState<Release[] | null>(null);
 	const [error, setError] = useState("");
 
@@ -35,16 +37,19 @@ function ReleasesPage() {
 	}, [projectId]);
 
 	return (
-		<div className="px-6 py-8">
-			<Link
-				to="/projects/$projectId"
-				params={{ projectId }}
-				className="mb-4 inline-flex cursor-pointer items-center gap-1 text-muted text-sm hover:text-fg"
-			>
-				<ArrowLeft className="size-4" />
-				{m.issues_title()}
-			</Link>
-			<h1 className="mb-5 font-semibold text-lg">{m.releases_title()}</h1>
+		<div className="p-3 sm:p-4">
+			<PageHeader
+				docContext={project?.name}
+				crumbs={[
+					{ label: m.nav_projects(), to: "/projects" },
+					{
+						label: project?.name ?? projectId,
+						to: "/projects/$projectId",
+						params: { projectId },
+					},
+					{ label: m.releases_title() },
+				]}
+			/>
 
 			{error ? <p className="mb-4 text-error text-sm">{error}</p> : null}
 

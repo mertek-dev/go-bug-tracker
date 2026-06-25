@@ -1,11 +1,13 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Check, Copy } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
 import { ApiError, api, type Project, type Team } from "#/lib/api";
+import { useDocumentTitle } from "#/lib/useDocumentTitle";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
 
@@ -17,6 +19,7 @@ function ProjectSettingsPage() {
 	const { projectId } = Route.useParams();
 	const [project, setProject] = useState<Project | null>(null);
 	const [error, setError] = useState("");
+	useDocumentTitle(m.issues_view_settings(), project?.name);
 
 	useEffect(() => {
 		let active = true;
@@ -35,23 +38,26 @@ function ProjectSettingsPage() {
 		};
 	}, [projectId]);
 
-	if (error) return <div className="px-6 py-8 text-error text-sm">{error}</div>;
+	if (error)
+		return <div className="p-3 sm:p-4 text-error text-sm">{error}</div>;
 	if (!project) return <FullscreenSpinner />;
 
 	const dsn = project.keys?.[0]?.dsn ?? "";
 
 	return (
-		<div className="px-6 py-8">
-			<Link
-				to="/projects/$projectId"
-				params={{ projectId }}
-				className="mb-4 inline-flex cursor-pointer items-center gap-1 text-muted text-sm hover:text-fg"
-			>
-				<ArrowLeft className="size-4" />
-				{m.issue_back()}
-			</Link>
+		<div className="p-3 sm:p-4">
+			<Breadcrumbs
+				items={[
+					{ label: m.nav_projects(), to: "/projects" },
+					{
+						label: project.name,
+						to: "/projects/$projectId",
+						params: { projectId },
+					},
+					{ label: m.issues_view_settings() },
+				]}
+			/>
 
-			<h1 className="font-semibold text-xl">{project.name}</h1>
 			<p className="mt-1 text-muted text-sm">
 				{project.platform || "—"} ·{" "}
 				<span className="tabular">#{project.project_number}</span>

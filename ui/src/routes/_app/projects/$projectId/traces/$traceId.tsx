@@ -1,12 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { SeverityDot } from "#/components/issue/SeverityDot";
 import { Card } from "#/components/ui/card";
 import { FullscreenSpinner } from "#/components/ui/spinner";
 import { ApiError, api, type TraceData, type TraceSpan } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { formatDuration } from "#/lib/format";
+import { useDocumentTitle } from "#/lib/useDocumentTitle";
+import { useProject } from "#/lib/useProject";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute(
@@ -52,6 +54,8 @@ function opColor(span: TraceSpan): string {
 
 function TracePage() {
 	const { projectId, traceId } = Route.useParams();
+	const project = useProject(projectId);
+	useDocumentTitle(m.trace_title(), project?.name);
 	const [trace, setTrace] = useState<TraceData | null>(null);
 	const [error, setError] = useState("");
 
@@ -81,21 +85,29 @@ function TracePage() {
 		return { rows: orderSpans(spans), start: s, total: Math.max(1, e - s) };
 	}, [trace]);
 
-	if (error) return <div className="px-6 py-8 text-error text-sm">{error}</div>;
+	if (error)
+		return <div className="p-3 sm:p-4 text-error text-sm">{error}</div>;
 	if (!trace) return <FullscreenSpinner />;
 
 	return (
-		<div className="px-6 py-8">
-			<Link
-				to="/projects/$projectId/performance"
-				params={{ projectId }}
-				className="mb-4 inline-flex cursor-pointer items-center gap-1 text-muted text-sm hover:text-fg"
-			>
-				<ArrowLeft className="size-4" />
-				{m.perf_title()}
-			</Link>
-			<h1 className="font-semibold text-lg">{m.trace_title()}</h1>
-			<p className="mt-0.5 font-mono text-muted text-xs">{trace.trace_id}</p>
+		<div className="p-3 sm:p-4">
+			<Breadcrumbs
+				items={[
+					{ label: m.nav_projects(), to: "/projects" },
+					{
+						label: project?.name ?? projectId,
+						to: "/projects/$projectId",
+						params: { projectId },
+					},
+					{
+						label: m.perf_title(),
+						to: "/projects/$projectId/performance",
+						params: { projectId },
+					},
+					{ label: m.trace_title() },
+				]}
+			/>
+			<p className="mt-1 font-mono text-muted text-xs">{trace.trace_id}</p>
 			<p className="mt-1 text-muted text-sm">
 				{m.trace_summary({
 					spans: rows.length,

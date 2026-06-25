@@ -146,3 +146,53 @@ func TestHealth(t *testing.T) {
 		t.Fatalf("3.0.0 adoption = %v, want 0", r3.Adoption)
 	}
 }
+
+func TestCrashFreeUsers(t *testing.T) {
+	s, db := newService(t)
+	ctx := context.Background()
+	seedRelease(t, db, "r1", "web@1.0.0", 100, 5)
+	// 4 distinct users, 1 crashed → 75% crash-free users.
+	for _, u := range []struct {
+		did     string
+		crashed int
+	}{{"a", 0}, {"b", 0}, {"c", 0}, {"d", 1}} {
+		if _, err := db.Exec(
+			`INSERT INTO session_users (project_id, release, did, crashed) VALUES ('p1', 'web@1.0.0', ?, ?)`,
+			u.did, u.crashed); err != nil {
+			t.Fatalf("seed user: %v", err)
+		}
+	}
+	r, err := s.Get(ctx, "r1")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if r.TotalUsers != 4 || r.CrashedUsers != 1 {
+		t.Fatalf("users = %d/%d, want 4/1", r.TotalUsers, r.CrashedUsers)
+	}
+	if r.CrashFreeUsers == nil || *r.CrashFreeUsers != 75 {
+		t.Fatalf("crash-free users = %v, want 75", r.CrashFreeUsers)
+	}
+}
+
+func TestDeploys(t *testing.T) {
+	s, db := newService(t)
+	ctx := context.Background()
+	seedRelease(t, db, "r1", "web@1.0.0", 100, 5)
+
+	if got, err := s.ListDeploys(ctx, "p1", "web@1.0.0"); err != nil || len(got) != 0 {
+		t.Fatalf("empty ListDeploys = (%v, %v)", got, err)
+	}
+	d, err := s.CreateDeploy(ctx, "p1", "web@1.0.0", DeployInput{
+		Environment: "production", Name: "deploy-42", URL: "https://ci/42",
+	})
+	if err != nil || d.ID == "" {
+		t.Fatalf("CreateDeploy = (%+v, %v)", d, err)
+	}
+	got, err := s.ListDeploys(ctx, "p1", "web@1.0.0")
+	if err != nil {
+		t.Fatalf("ListDeploys: %v", err)
+	}
+	if len(got) != 1 || got[0].Environment != "production" || got[0].Name != "deploy-42" {
+		t.Fatalf("ListDeploys = %+v", got)
+	}
+}

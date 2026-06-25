@@ -90,7 +90,7 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] tests (`-race`): TOTP RFC vector + skew, 2FA enroll/enable/login-enforce/disable, API token create/auth/revoke + bearer; OpenAPI account 2fa/tokens paths + APIToken schema + login totp_code (redocly valid)
 - [x] 2FA **recovery codes** (migration 0012): 10 one-time codes issued on enable (shown once), accepted in the login 2FA field (single-use), regenerate + remaining-count, cleared on disable — tested (`-race`) + **E2E headless-verified** (enable → codes shown → logged in with a recovery code); OpenAPI updated (redocly valid)
 
-## Phase 6 — Releases & health ◐
+## Phase 6 — Releases & health ☑
 - [x] release registry (migration 0013 `releases`): digest auto-registers/touches a release per event with a `release` (denormalized `event_count` survives eviction); `internal/releases` List/Get with computed `new_issue_count` (issues first seen in the release) — **live-verified**
 - [x] release API + UI: `GET /projects/:id/releases`, `GET /releases/:id`; Releases list page + detail (stats + issues filtered by the synthetic `release:` tag) + nav link — **headless-verified**
 - [x] **concurrency fix**: `_txlock=immediate` in the default DSN — concurrent digest workers were read-lock-upgrade deadlocking into `SQLITE_BUSY` under event bursts (worsened by the release write); now writers queue via busy_timeout. Verified: burst of 10 → 0 lock errors, all persisted.
@@ -98,9 +98,10 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] crash-free + adoption: computed on read in `internal/releases` (crash-free = 1 − crashed/total; adoption = release sessions / project sessions); surfaced on the Release API (`crash_free_sessions`, `adoption`, `total_sessions`, `crashed_sessions`)
 - [x] release health UI: crash-free column on the releases list (green ≥99 / amber ≥95 / red), health card on detail (crash-free %, adoption, sessions, crashed) + empty state when no session data — **build-verified**
 - [x] tests (`-race`): releases List/Get + new-issue-count + health math, digest release-upsert, session rollups (lifecycle counts, errored-on-clean-exit, heartbeat dedup, aggregated item, nil-recorder), envelope→recorder→DB routing; OpenAPI Release health fields (redocly valid)
-- [ ] deploys API/UI (release → environment/deploy records)
-- [ ] per-release regression signal (issues regressed in a release)
-- [ ] crash-free *users* (distinct-user rollups — deferred; sessions only for now)
+- [x] deploys API/UI: `deploys` table (0017); `CreateDeploy`/`ListDeploys`; `GET`/`POST /releases/:id/deploys`; deploys list + record form on release detail — **live-verified**
+- [x] per-release regression signal: `issues.ListFilter.RegressedInRelease` → `?regressed_in=` (EXISTS a `regressed` turning_point with that release); "Regressions in this release" section on release detail — **live-verified** (resolve → re-fire → shows up)
+- [x] crash-free *users*: `session_users` dedup (0018) keyed by (project, release, did) with a sticky crash flag (single `session` items only; aggregated items carry no did); computed on read in `internal/releases`; shown in the health card — **live-verified** (10 users / 1 crashed → 90%)
+- [x] tests (`-race`): crash-free-users recorder (distinct dids, sticky crash), releases crash-free-users math + deploys CRUD, issues regressed_in filter; OpenAPI Deploy schema + deploy endpoints + regressed_in param (redocly valid)
 
 ## Phase 7 — Performance & tracing
 - [ ] transaction/span ingestion (item type=transaction); spans table

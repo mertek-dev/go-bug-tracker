@@ -48,10 +48,11 @@ func toIssueView(i issues.Issue) issueView {
 func (s *Server) handleListIssues(c *fiber.Ctx) error {
 	limit, _ := strconv.Atoi(c.Query("limit"))
 	list, next, err := s.issues.List(c.UserContext(), c.Params("id"), issues.ListFilter{
-		Status: c.Query("status"),
-		Query:  c.Query("query"),
-		Limit:  limit,
-		Cursor: c.Query("cursor"),
+		Status:             c.Query("status"),
+		Query:              c.Query("query"),
+		RegressedInRelease: c.Query("regressed_in"),
+		Limit:              limit,
+		Cursor:             c.Query("cursor"),
 	})
 	if err != nil {
 		return err

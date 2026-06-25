@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"go-bug-tracker/internal/ids"
 )
 
 // ErrNotFound is returned when no release matches a lookup.
@@ -33,6 +35,33 @@ type Release struct {
 	AbnormalSessions  int64
 	CrashFreeSessions *float64 // percent, 0..100; nil when TotalSessions == 0
 	Adoption          *float64 // percent of the project's sessions; nil when project has none
+
+	// Crash-free users (from session_users; only single "session" items carry a did).
+	TotalUsers     int64
+	CrashedUsers   int64
+	CrashFreeUsers *float64 // percent, 0..100; nil when TotalUsers == 0
+}
+
+// Deploy records a release going out to an environment.
+type Deploy struct {
+	ID           string
+	ProjectID    string
+	Release      string
+	Environment  string
+	Name         string
+	URL          string
+	DateStarted  *time.Time
+	DateFinished *time.Time
+	CreatedAt    time.Time
+}
+
+// DeployInput is the payload to record a deploy.
+type DeployInput struct {
+	Environment  string
+	Name         string
+	URL          string
+	DateStarted  *time.Time
+	DateFinished *time.Time
 }
 
 // Service reads releases.
@@ -47,7 +76,9 @@ const selectCols = `r.id, r.project_id, r.version, r.first_event_at, r.last_even
 	(SELECT COALESCE(SUM(sa.sessions),0)          FROM session_aggregates sa WHERE sa.project_id = r.project_id AND sa.release = r.version),
 	(SELECT COALESCE(SUM(sa.sessions_crashed),0)  FROM session_aggregates sa WHERE sa.project_id = r.project_id AND sa.release = r.version),
 	(SELECT COALESCE(SUM(sa.sessions_errored),0)  FROM session_aggregates sa WHERE sa.project_id = r.project_id AND sa.release = r.version),
-	(SELECT COALESCE(SUM(sa.sessions_abnormal),0) FROM session_aggregates sa WHERE sa.project_id = r.project_id AND sa.release = r.version)`
+	(SELECT COALESCE(SUM(sa.sessions_abnormal),0) FROM session_aggregates sa WHERE sa.project_id = r.project_id AND sa.release = r.version),
+	(SELECT COUNT(*) FROM session_users su WHERE su.project_id = r.project_id AND su.release = r.version),
+	(SELECT COUNT(*) FROM session_users su WHERE su.project_id = r.project_id AND su.release = r.version AND su.crashed = 1)`
 
 // List returns a project's releases, most recently active first.
 func (s *Service) List(ctx context.Context, projectID string) ([]Release, error) {
@@ -117,6 +148,69 @@ func (r *Release) computeHealth(projectTotal int64) {
 		v := float64(r.TotalSessions) / float64(projectTotal) * 100
 		r.Adoption = &v
 	}
+	if r.TotalUsers > 0 {
+		v := (1 - float64(r.CrashedUsers)/float64(r.TotalUsers)) * 100
+		r.CrashFreeUsers = &v
+	}
+}
+
+// CreateDeploy records a deploy of a release to an environment.
+func (s *Service) CreateDeploy(ctx context.Context, projectID, version string, in DeployInput) (*Deploy, error) {
+	d := Deploy{
+		ID: ids.New(), ProjectID: projectID, Release: version,
+		Environment: in.Environment, Name: in.Name, URL: in.URL,
+		DateStarted: in.DateStarted, DateFinished: in.DateFinished,
+		CreatedAt: time.Now(),
+	}
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO deploys (id, project_id, release, environment, name, url, date_started, date_finished, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		d.ID, d.ProjectID, d.Release, d.Environment, d.Name, d.URL,
+		msPtr(d.DateStarted), msPtr(d.DateFinished), d.CreatedAt.UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// ListDeploys returns a release's deploys, newest first.
+func (s *Service) ListDeploys(ctx context.Context, projectID, version string) ([]Deploy, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, project_id, release, environment, name, url, date_started, date_finished, created_at
+		 FROM deploys WHERE project_id = ? AND release = ? ORDER BY created_at DESC`,
+		projectID, version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Deploy
+	for rows.Next() {
+		var d Deploy
+		var started, finished sql.NullInt64
+		var createdMS int64
+		if err := rows.Scan(&d.ID, &d.ProjectID, &d.Release, &d.Environment, &d.Name, &d.URL,
+			&started, &finished, &createdMS); err != nil {
+			return nil, err
+		}
+		if started.Valid {
+			t := time.UnixMilli(started.Int64)
+			d.DateStarted = &t
+		}
+		if finished.Valid {
+			t := time.UnixMilli(finished.Int64)
+			d.DateFinished = &t
+		}
+		d.CreatedAt = time.UnixMilli(createdMS)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func msPtr(t *time.Time) any {
+	if t == nil {
+		return nil
+	}
+	return t.UnixMilli()
 }
 
 type scanner interface{ Scan(dest ...any) error }
@@ -127,7 +221,8 @@ func scan(s scanner) (*Release, error) {
 	var createdMS int64
 	if err := s.Scan(&r.ID, &r.ProjectID, &r.Version, &first, &last,
 		&r.EventCount, &createdMS, &r.NewIssueCount,
-		&r.TotalSessions, &r.CrashedSessions, &r.ErroredSessions, &r.AbnormalSessions); err != nil {
+		&r.TotalSessions, &r.CrashedSessions, &r.ErroredSessions, &r.AbnormalSessions,
+		&r.TotalUsers, &r.CrashedUsers); err != nil {
 		return nil, err
 	}
 	if first.Valid {

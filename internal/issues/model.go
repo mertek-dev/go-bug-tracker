@@ -63,8 +63,9 @@ type Bucket struct {
 
 // ListFilter narrows + paginates an issue list.
 type ListFilter struct {
-	Status string // optional: unresolved | resolved | ignored
-	Query  string // optional: free-text + key:value tag tokens (e.g. "undefined browser:chrome")
-	Limit  int    // capped server-side
-	Cursor string // opaque; empty for the first page
+	Status             string // optional: unresolved | resolved | ignored
+	Query              string // optional: free-text + key:value tag tokens (e.g. "undefined browser:chrome")
+	RegressedInRelease string // optional: only issues that regressed in this release version
+	Limit              int    // capped server-side
+	Cursor             string // opaque; empty for the first page
 }

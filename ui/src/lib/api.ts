@@ -43,6 +43,20 @@ export interface Release {
 	crashed_sessions: number;
 	crash_free_sessions?: number;
 	adoption?: number;
+	total_users: number;
+	crashed_users: number;
+	crash_free_users?: number;
+}
+
+export interface Deploy {
+	id: string;
+	release: string;
+	environment: string;
+	name?: string;
+	url?: string;
+	date_started?: string;
+	date_finished?: string;
+	created_at: string;
 }
 
 export interface OrgSettings {
@@ -370,17 +384,35 @@ export const api = {
 
 	listIssues: (
 		projectID: string,
-		params?: { status?: string; query?: string; cursor?: string },
+		params?: {
+			status?: string;
+			query?: string;
+			cursor?: string;
+			regressed_in?: string;
+		},
 	) => {
 		const q = new URLSearchParams();
 		if (params?.status) q.set("status", params.status);
 		if (params?.query) q.set("query", params.query);
 		if (params?.cursor) q.set("cursor", params.cursor);
+		if (params?.regressed_in) q.set("regressed_in", params.regressed_in);
 		const qs = q.toString();
 		return requestPage<Issue>(
 			`/projects/${projectID}/issues${qs ? `?${qs}` : ""}`,
 		);
 	},
+	listDeploys: (releaseID: string) =>
+		request<Deploy[]>("GET", `/releases/${releaseID}/deploys`),
+	createDeploy: (
+		releaseID: string,
+		b: {
+			environment: string;
+			name?: string;
+			url?: string;
+			date_started?: string;
+			date_finished?: string;
+		},
+	) => request<Deploy>("POST", `/releases/${releaseID}/deploys`, b),
 	listReleases: (projectID: string) =>
 		request<Release[]>("GET", `/projects/${projectID}/releases`),
 	getRelease: (id: string) => request<Release>("GET", `/releases/${id}`),

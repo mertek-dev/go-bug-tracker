@@ -80,6 +80,8 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 
 	rel := api.Group("/releases", s.requireAuth)
 	rel.Get("/:id", s.handleGetRelease)
+	rel.Get("/:id/deploys", s.handleListDeploys)
+	rel.Post("/:id/deploys", s.handleCreateDeploy)
 
 	iss := api.Group("/issues", s.requireAuth)
 	iss.Get("/:id", s.handleGetIssue)

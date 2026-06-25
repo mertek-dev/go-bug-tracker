@@ -5,8 +5,10 @@
 //   - "sessions" — pre-aggregated terminal counts (server SDKs in health mode).
 //
 // Aggregation is a single indexed UPSERT per item, so the ingest path calls it
-// inline (like quota/stats) rather than enqueuing a digest job. Distinct-user
-// metrics (crash-free *users*) are intentionally not tracked — sessions only.
+// inline (like quota/stats) rather than enqueuing a digest job. Single "session"
+// items additionally feed a per-release distinct-user set (session_users) for
+// crash-free *users*; pre-aggregated "sessions" items carry no user id, so they
+// contribute session counts only (matching Sentry).
 package sessions
 
 import (
@@ -52,6 +54,7 @@ func (r *Recorder) RecordSession(ctx context.Context, projectID string, payload 
 		Errors    int64  `json:"errors"`
 		Started   string `json:"started"`
 		Timestamp string `json:"timestamp"`
+		Did       string `json:"did"`
 		Attrs     struct {
 			Release     string `json:"release"`
 			Environment string `json:"environment"`
@@ -65,6 +68,9 @@ func (r *Recorder) RecordSession(ctx context.Context, projectID string, payload 
 	}
 	when := firstNonEmpty(s.Started, s.Timestamp)
 	if err := r.registerRelease(ctx, projectID, s.Attrs.Release, when); err != nil {
+		return err
+	}
+	if err := r.recordUser(ctx, projectID, s.Attrs.Release, s.Did, s.Status == "crashed"); err != nil {
 		return err
 	}
 	d := delta{
@@ -155,6 +161,26 @@ func (r *Recorder) registerRelease(ctx context.Context, projectID, version, when
 		 ON CONFLICT(project_id, version) DO NOTHING`,
 		ids.New(), projectID, version, createdMS)
 	return err
+}
+
+// recordUser tracks one distinct user (did) for a release's crash-free-users
+// metric: first sight inserts the user, and a crashed session flips their crash
+// flag (sticky — once crashed, always counted as a crashed user).
+func (r *Recorder) recordUser(ctx context.Context, projectID, release, did string, crashed bool) error {
+	if did == "" {
+		return nil
+	}
+	c := 0
+	if crashed {
+		c = 1
+	}
+	if _, err := r.db.ExecContext(ctx,
+		`INSERT INTO session_users (project_id, release, did, crashed) VALUES (?, ?, ?, ?)
+		 ON CONFLICT(project_id, release, did) DO UPDATE SET crashed = MAX(crashed, excluded.crashed)`,
+		projectID, release, did, c); err != nil {
+		return err
+	}
+	return nil
 }
 
 func (r *Recorder) apply(ctx context.Context, projectID string, d delta) error {

@@ -108,19 +108,19 @@ roles, guards), Teams (CRUD + project reassignment), Organization settings, and 
 **Exit:** an admin can invite a teammate, who sets a password, signs in, edits their profile, and is
 restricted from admin-only settings.
 
-## Phase 6 — Releases & health ◐
+## Phase 6 — Releases & health ☑
 **Goal:** know which release is healthy.
-**Status:** core done + live-verified. Release registry (auto-registered from events in digest and
-from sessions in the recorder; denormalized counts), `GET /projects/:id/releases` + `GET /releases/:id`,
-Releases list + detail UI. **Release health:** `session`/`sessions` envelope ingestion → hourly
-`session_aggregates`, crash-free rate + adoption computed on read and shown in the UI (crash-free
-column + health card). Plus a fix for digest `SQLITE_BUSY` deadlocks under bursts (`_txlock=immediate`).
-Verified live: 100 sessions/10 crashed → 90% crash-free, 25% adoption; 300/3 → 99% / 75%.
-Remaining: deploys, per-release regression signal, crash-free *users* (distinct-user rollups, deferred).
-- Releases + deploys API/UI; associate events/issues to releases.
-- Session ingestion (`session`/`sessions`) → `session_aggregates`; crash-free rate, adoption.
-- Per-release regression signals; release detail + health UI.
-**Exit:** crash-free % and adoption per release; "regressed in 1.4.2" is visible and alertable.
+**Status:** complete + live-verified end-to-end. Release registry (auto-registered from events in the
+digest and from sessions in the recorder; denormalized counts survive eviction). `session`/`sessions`
+envelope ingestion → hourly `session_aggregates`, with `session_users` dedup for distinct users.
+Computed on read: **crash-free sessions, crash-free users, adoption**. **Deploys** (`deploys` table,
+`GET`/`POST /releases/:id/deploys`). **Per-release regression signal** (`?regressed_in=` via the
+`regressed` turning points). UI: releases list (crash-free column) + detail (6-stat health card,
+deploys list + record form, "Regressions in this release", issues). Plus a fix for digest
+`SQLITE_BUSY` deadlocks under bursts (`_txlock=immediate`).
+Verified live: 10 sessions/1 crashed → 90% crash-free sessions; 10 users/1 crashed → 90% crash-free
+users; resolve→re-fire shows up under regressions; deploy recorded.
+**Exit:** crash-free % (sessions + users) and adoption per release; "regressed in X" is visible. ✓
 
 ## Phase 7 — Performance & tracing ☐
 **Goal:** transactions and distributed traces.

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
+
+	"go-bug-tracker/internal/ids"
 )
 
 func firstIssueID(t *testing.T, repo Repository) string {
@@ -48,6 +50,33 @@ func TestSetPriorityServiceValidates(t *testing.T) {
 	got, err := svc.SetPriority(context.Background(), id, PriorityLow)
 	if err != nil || got.Priority != PriorityLow {
 		t.Fatalf("SetPriority low = (%+v, %v)", got, err)
+	}
+}
+
+func TestRegressedInReleaseFilter(t *testing.T) {
+	repo, db := newRepo(t)
+	ctx := context.Background()
+	seedIssue(t, db, 1, StatusUnresolved, 100)
+	id := firstIssueID(t, repo)
+
+	// This issue regressed in web@2.0.0.
+	if _, err := db.Exec(
+		`INSERT INTO turning_points (id, issue_id, kind, release, at) VALUES (?, ?, 'regressed', 'web@2.0.0', 0)`,
+		ids.New(), id); err != nil {
+		t.Fatalf("seed turning point: %v", err)
+	}
+
+	got, _, err := repo.List(ctx, testProject, ListFilter{RegressedInRelease: "web@2.0.0"})
+	if err != nil {
+		t.Fatalf("List regressed: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != id {
+		t.Fatalf("regressed in 2.0.0 = %v, want the seeded issue", got)
+	}
+	// A different release → no matches.
+	other, _, _ := repo.List(ctx, testProject, ListFilter{RegressedInRelease: "web@9.9.9"})
+	if len(other) != 0 {
+		t.Fatalf("regressed in 9.9.9 = %d, want 0", len(other))
 	}
 }
 

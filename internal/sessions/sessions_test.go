@@ -64,6 +64,42 @@ func TestRecordSession_LifecycleCounts(t *testing.T) {
 	}
 }
 
+func TestRecordSession_CrashFreeUsers(t *testing.T) {
+	r, db := newRecorder(t)
+	ctx := context.Background()
+	rel := `{"attrs":{"release":"web@1.0.0","environment":"prod"},`
+
+	// alice: ok session. bob: crashed. alice again: still ok (stays uncrashed).
+	mustRecord(t, r, ctx, rel+`"init":true,"status":"ok","did":"alice"}`)
+	mustRecord(t, r, ctx, rel+`"init":true,"status":"ok","did":"bob"}`)
+	mustRecord(t, r, ctx, rel+`"init":false,"status":"crashed","did":"bob"}`)
+	mustRecord(t, r, ctx, rel+`"init":true,"status":"ok","did":"alice"}`)
+	// A session with no did contributes to session counts but not to users.
+	mustRecord(t, r, ctx, rel+`"init":true,"status":"crashed","did":""}`)
+
+	users := func() (total, crashed int64) {
+		t.Helper()
+		err := db.QueryRow(
+			`SELECT COUNT(*), COALESCE(SUM(crashed),0) FROM session_users WHERE release='web@1.0.0'`).
+			Scan(&total, &crashed)
+		if err != nil {
+			t.Fatalf("query users: %v", err)
+		}
+		return
+	}
+	total, crashed := users()
+	if total != 2 || crashed != 1 {
+		t.Fatalf("users total/crashed = %d/%d, want 2/1 (alice, bob; bob crashed)", total, crashed)
+	}
+
+	// alice now crashes → her crash flag flips (sticky), count stays 2 users.
+	mustRecord(t, r, ctx, rel+`"init":false,"status":"crashed","did":"alice"}`)
+	total, crashed = users()
+	if total != 2 || crashed != 2 {
+		t.Fatalf("after alice crash = %d/%d, want 2/2", total, crashed)
+	}
+}
+
 func TestRecordSession_NoReleaseDropped(t *testing.T) {
 	r, db := newRecorder(t)
 	mustRecord(t, r, context.Background(), `{"init":true,"status":"ok","attrs":{"environment":"prod"}}`)

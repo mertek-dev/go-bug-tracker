@@ -327,28 +327,42 @@ function IssueListPage() {
 								<div className="min-w-0 flex-1 font-medium uppercase tracking-wide">
 									{m.issue_col_issue()}
 								</div>
-								<div className={`hidden w-20 shrink-0 text-center font-medium uppercase tracking-wide sm:block ${colSep}`}>
+								<div
+									className={`hidden w-20 shrink-0 text-center font-medium uppercase tracking-wide sm:block ${colSep}`}
+								>
 									{m.issue_col_last_seen()}
 								</div>
-								<div className={`hidden w-12 shrink-0 text-center font-medium uppercase tracking-wide md:block ${colSep}`}>
+								<div
+									className={`hidden w-12 shrink-0 text-center font-medium uppercase tracking-wide md:block ${colSep}`}
+								>
 									{m.issue_col_age()}
 								</div>
-								<div className={`hidden w-28 shrink-0 items-center justify-center gap-2 lg:flex ${colSep}`}>
+								<div
+									className={`hidden w-28 shrink-0 items-center justify-center gap-2 lg:flex ${colSep}`}
+								>
 									<span className="font-medium uppercase tracking-wide">
 										{m.issue_col_trend()}
 									</span>
 									<TrendToggle hours={trendHours} onChange={setTrendHours} />
 								</div>
-								<div className={`w-14 shrink-0 text-center font-medium uppercase tracking-wide ${colSep}`}>
+								<div
+									className={`w-14 shrink-0 text-center font-medium uppercase tracking-wide ${colSep}`}
+								>
 									{m.issue_col_events()}
 								</div>
-								<div className={`hidden w-14 shrink-0 text-center font-medium uppercase tracking-wide sm:block ${colSep}`}>
+								<div
+									className={`hidden w-14 shrink-0 text-center font-medium uppercase tracking-wide sm:block ${colSep}`}
+								>
 									{m.issue_col_users()}
 								</div>
-								<div className={`w-16 shrink-0 text-center font-medium uppercase tracking-wide ${colSep}`}>
+								<div
+									className={`w-16 shrink-0 text-center font-medium uppercase tracking-wide ${colSep}`}
+								>
 									{m.issue_col_priority()}
 								</div>
-								<div className={`w-16 shrink-0 text-center font-medium uppercase tracking-wide ${colSep}`}>
+								<div
+									className={`w-16 shrink-0 text-center font-medium uppercase tracking-wide ${colSep}`}
+								>
 									{m.issue_col_assignee()}
 								</div>
 							</>

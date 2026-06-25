@@ -736,6 +736,7 @@ paths:
         - { in: query, name: environment, schema: { type: string } }
         - { in: query, name: release, schema: { type: string } }
         - { in: query, name: query, schema: { type: string }, description: "free-text + key:value tags" }
+        - { in: query, name: regressed_in, schema: { type: string }, description: "only issues that regressed in this release version" }
         - { in: query, name: sort, schema: { type: string, enum: [last_seen, first_seen, events, users] } }
         - { in: query, name: cursor, schema: { type: string } }
         - { in: query, name: limit, schema: { type: integer, default: 50, maximum: 100 } }
@@ -781,6 +782,51 @@ paths:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Release" } }
         "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/releases/{id}/deploys:
+    get:
+      tags: [releases]
+      summary: List a release's deploys (newest first)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Deploy" } }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [releases]
+      summary: Record a deploy of a release to an environment
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [environment]
+              properties:
+                environment: { type: string }
+                name: { type: string }
+                url: { type: string }
+                date_started: { type: string, format: date-time }
+                date_finished: { type: string, format: date-time }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Deploy" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
 
   /api/_/projects/{id}/ingest-stats:
     get:
@@ -1276,6 +1322,22 @@ components:
         adoption:
           type: number
           description: "percent of the project's sessions on this release; omitted when the project has no sessions"
+        total_users: { type: integer, description: "distinct users with a session on this release" }
+        crashed_users: { type: integer }
+        crash_free_users:
+          type: number
+          description: "percent of users with no crashed session; omitted when there are no session users"
+    Deploy:
+      type: object
+      properties:
+        id: { type: string }
+        release: { type: string }
+        environment: { type: string }
+        name: { type: string }
+        url: { type: string }
+        date_started: { type: string, format: date-time }
+        date_finished: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
     Issue:
       type: object
       properties:

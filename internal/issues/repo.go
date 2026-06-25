@@ -63,6 +63,10 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 		where = append(where, "(last_seen < ? OR (last_seen = ? AND id < ?))")
 		args = append(args, ms, ms, id)
 	}
+	if f.RegressedInRelease != "" {
+		where = append(where, "EXISTS (SELECT 1 FROM turning_points tp WHERE tp.issue_id = issues.id AND tp.kind = 'regressed' AND tp.release = ?)")
+		args = append(args, f.RegressedInRelease)
+	}
 	if f.Query != "" {
 		fts, tagPairs := parseQuery(f.Query)
 		if fts != "" {

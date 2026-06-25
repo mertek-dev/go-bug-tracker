@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"go-bug-tracker/internal/ids"
@@ -115,7 +116,7 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 				first_release, last_release, created_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unresolved', 0, 0, ?, ?, ?, ?, ?)`,
 			issueID, in.ProjectID, shortID, in.Grouping.Type, in.Grouping.Value, in.Grouping.Transaction,
-			levelOf(e), priorityForLevel(levelOf(e)), nullStr(e.Platform), tsMS, tsMS, nullStr(e.Release), nullStr(e.Release), recvMS); err != nil {
+			levelOf(e), priorityForLevel(levelOf(e)), nullStr(derivePlatform(e)), tsMS, tsMS, nullStr(e.Release), nullStr(e.Release), recvMS); err != nil {
 			return Result{}, err
 		}
 		groupingID = ids.New()
@@ -295,6 +296,41 @@ func priorityForLevel(level string) string {
 	default:
 		return issues.PriorityMedium
 	}
+}
+
+// sdkFrameworkPlatform maps a Sentry SDK name to a more specific framework
+// platform id (mirrors the ids in ui/src/lib/platforms.ts). Sentry's event
+// `platform` field only carries the language/runtime ("javascript", "node",
+// "python"), while the framework is encoded in the SDK name — so an issue from
+// @sentry/nextjs would otherwise show the generic JavaScript logo. Only entries
+// here override the event platform; everything else falls back to it (so the
+// Node SDK, "sentry.javascript.node", correctly keeps the event's "node").
+var sdkFrameworkPlatform = map[string]string{
+	"sentry.javascript.nextjs":    "javascript-nextjs",
+	"sentry.javascript.react":     "javascript-react",
+	"sentry.javascript.vue":       "javascript-vue",
+	"sentry.javascript.angular":   "javascript-angular",
+	"sentry.javascript.svelte":    "javascript-svelte",
+	"sentry.javascript.sveltekit": "javascript-svelte",
+	"sentry.javascript.astro":     "javascript-astro",
+	"sentry.python.django":        "python-django",
+	"sentry.python.flask":         "python-flask",
+	"sentry.python.fastapi":       "python-fastapi",
+	"sentry.ruby.rails":           "ruby-rails",
+	"sentry.php.laravel":          "php-laravel",
+	"sentry.java.spring":          "java-spring",
+}
+
+// derivePlatform picks the most specific known platform id for an issue: the
+// framework derived from the SDK name when recognized, else the event's
+// `platform` field.
+func derivePlatform(e *sentry.Event) string {
+	if e.SDK != nil {
+		if id, ok := sdkFrameworkPlatform[strings.ToLower(e.SDK.Name)]; ok {
+			return id
+		}
+	}
+	return e.Platform
 }
 
 func nullStr(s string) any {

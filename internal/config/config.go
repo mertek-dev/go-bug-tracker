@@ -109,8 +109,11 @@ func Load() (*Config, error) {
 	}
 
 	c.BaseURL = strings.TrimRight(getStr("BASE_URL", "http://localhost:"+c.Port), "/")
+	// _txlock=immediate: transactions take the write lock at BEGIN, so concurrent
+	// digest workers queue (up to busy_timeout) instead of read-lock-upgrade
+	// deadlocking into SQLITE_BUSY. WAL keeps readers non-blocking.
 	c.DatabaseURL = getStr("DATABASE_URL",
-		"file:"+strings.TrimRight(c.DataDir, "/")+"/bugtracker.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)")
+		"file:"+strings.TrimRight(c.DataDir, "/")+"/bugtracker.db?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate")
 
 	if err := c.validate(); err != nil {
 		return nil, err

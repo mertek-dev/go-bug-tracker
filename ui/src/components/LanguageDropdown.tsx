@@ -62,7 +62,7 @@ export function LanguageDropdown() {
 
 			{open ? (
 				<ul
-					// biome-ignore lint/a11y/useSemanticElements: lightweight listbox built on a ul
+					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul
 					role="listbox"
 					className="absolute z-20 mt-1 w-56 overflow-hidden rounded-md border border-border bg-surface p-1 shadow-lg"
 				>
@@ -77,7 +77,6 @@ export function LanguageDropdown() {
 							<li key={l}>
 								<button
 									type="button"
-									// biome-ignore lint/a11y/useSemanticElements: option inside the ul listbox
 									role="option"
 									aria-selected={selected}
 									onClick={() => (selected ? setOpen(false) : setLocale(l))}

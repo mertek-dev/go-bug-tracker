@@ -31,6 +31,20 @@ export interface Team {
 	project_count?: number;
 }
 
+export interface Release {
+	id: string;
+	version: string;
+	first_event_at?: string;
+	last_event_at?: string;
+	event_count: number;
+	new_issue_count: number;
+	created_at: string;
+	total_sessions: number;
+	crashed_sessions: number;
+	crash_free_sessions?: number;
+	adoption?: number;
+}
+
 export interface OrgSettings {
 	name: string;
 	default_retention_max_events: number;
@@ -58,10 +72,13 @@ export interface Issue {
 	value: string;
 	culprit: string;
 	level: string;
+	priority: "high" | "medium" | "low";
+	platform?: string;
 	status: "unresolved" | "resolved" | "ignored";
 	is_muted: boolean;
 	assignee_id?: string;
 	times_seen: number;
+	users_seen: number;
 	first_seen: string;
 	last_seen: string;
 	first_release?: string;
@@ -364,6 +381,10 @@ export const api = {
 			`/projects/${projectID}/issues${qs ? `?${qs}` : ""}`,
 		);
 	},
+	listReleases: (projectID: string) =>
+		request<Release[]>("GET", `/projects/${projectID}/releases`),
+	getRelease: (id: string) => request<Release>("GET", `/releases/${id}`),
+
 	getIssue: (id: string) => request<Issue>("GET", `/issues/${id}`),
 	latestEvent: (issueID: string) =>
 		request<EventDetail>("GET", `/issues/${issueID}/events/latest`),
@@ -377,6 +398,13 @@ export const api = {
 		request<Comment>("POST", `/issues/${id}/comments`, { body }),
 	assignIssue: (id: string, userID: string | null) =>
 		request<Issue>("POST", `/issues/${id}/assign`, { user_id: userID }),
+	setPriority: (id: string, priority: "high" | "medium" | "low") =>
+		request<Issue>("POST", `/issues/${id}/priority`, { priority }),
+	batchIssueStats: (projectID: string, ids: string[], hours = 24) =>
+		request<Record<string, Bucket[]>>(
+			"GET",
+			`/projects/${projectID}/issue-stats?ids=${ids.join(",")}&hours=${hours}`,
+		),
 	resolveIssue: (id: string) =>
 		request<Issue>("POST", `/issues/${id}/resolve`, {}),
 	muteIssue: (id: string, until?: string) =>

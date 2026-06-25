@@ -30,7 +30,9 @@ import (
 	"go-bug-tracker/internal/org"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/quota"
+	"go-bug-tracker/internal/releases"
 	"go-bug-tracker/internal/retention"
+	"go-bug-tracker/internal/sessions"
 	"go-bug-tracker/internal/sourcemaps"
 	"go-bug-tracker/internal/storage/blob"
 	"go-bug-tracker/internal/storage/sqlite"
@@ -90,6 +92,7 @@ func run(args []string) error {
 	eventsSvc := events.NewService(events.NewRepository(db))
 	commentsSvc := comments.NewService(comments.NewRepository(db))
 	orgSvc := org.NewService(db)
+	releasesSvc := releases.NewService(db)
 
 	// Optionally create the first admin from env (otherwise the web setup wizard handles it),
 	// and make sure there is always a team to assign projects to.
@@ -138,6 +141,7 @@ func run(args []string) error {
 		quota.Limits{Per5Min: cfg.MaxEventsGlobalPer5Min, PerHour: cfg.MaxEventsGlobalPerHour, PerMonth: cfg.MaxEventsGlobalPerMonth},
 	)
 	statsRec := ingeststats.NewRecorder(db)
+	sessionRec := sessions.NewRecorder(db)
 
 	// Ingest → queue → digest pipeline.
 	queue := jobs.NewQueue(db)
@@ -148,6 +152,7 @@ func run(args []string) error {
 		Queue:            queue,
 		Quota:            quotaSvc,
 		Stats:            statsRec,
+		Sessions:         sessionRec,
 		MaxEventBytes:    cfg.MaxEventBytes,
 		MaxEnvelopeBytes: cfg.MaxEnvelopeBytes,
 	})
@@ -186,6 +191,7 @@ func run(args []string) error {
 		Stats:      statsRec,
 		Sourcemaps: sourcemapsSvc,
 		Org:        orgSvc,
+		Releases:   releasesSvc,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

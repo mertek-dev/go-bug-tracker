@@ -67,6 +67,92 @@ func scanInt(t *testing.T, db *sql.DB, q string, args ...any) int64 {
 	return n
 }
 
+func TestUsersSeenCountsDistinctUsers(t *testing.T) {
+	s, db, pid := setup(t)
+
+	// Same grouping (same type/value/txn), three events from two distinct users.
+	withUser := func(id, user string) *sentry.Event {
+		e := evt(id, "ValueError", "boom")
+		e.User = &sentry.User{ID: user}
+		return e
+	}
+	r := persist(t, s, pid, withUser("e1", "alice"))
+	persist(t, s, pid, withUser("e2", "bob"))
+	persist(t, s, pid, withUser("e3", "alice")) // repeat user → no new distinct user
+
+	if got := scanInt(t, db, `SELECT times_seen FROM issues WHERE id = ?`, r.IssueID); got != 3 {
+		t.Errorf("times_seen = %d, want 3", got)
+	}
+	if got := scanInt(t, db, `SELECT users_seen FROM issues WHERE id = ?`, r.IssueID); got != 2 {
+		t.Errorf("users_seen = %d, want 2 (alice, bob)", got)
+	}
+	if got := scanInt(t, db, `SELECT COUNT(*) FROM issue_users WHERE issue_id = ?`, r.IssueID); got != 2 {
+		t.Errorf("issue_users rows = %d, want 2", got)
+	}
+	// An event with no user identity leaves the count untouched.
+	persist(t, s, pid, evt("e4", "ValueError", "boom"))
+	if got := scanInt(t, db, `SELECT users_seen FROM issues WHERE id = ?`, r.IssueID); got != 2 {
+		t.Errorf("users_seen after anonymous event = %d, want 2", got)
+	}
+}
+
+func TestUserKeyPrecedenceEmailFallback(t *testing.T) {
+	s, db, pid := setup(t)
+	e := evt("e1", "ValueError", "boom")
+	e.User = &sentry.User{Email: "a@b.com"} // no id → email is the key
+	r := persist(t, s, pid, e)
+	if got := scanInt(t, db, `SELECT users_seen FROM issues WHERE id = ?`, r.IssueID); got != 1 {
+		t.Errorf("users_seen = %d, want 1", got)
+	}
+	var uk string
+	if err := db.QueryRow(`SELECT user_key FROM issue_users WHERE issue_id = ?`, r.IssueID).Scan(&uk); err != nil {
+		t.Fatalf("query user_key: %v", err)
+	}
+	if uk != "a@b.com" {
+		t.Errorf("user_key = %q, want a@b.com", uk)
+	}
+}
+
+func TestPriorityDefaultFromLevel(t *testing.T) {
+	s, db, pid := setup(t)
+	cases := []struct {
+		level sentry.Level
+		want  string
+	}{
+		{sentry.LevelFatal, issues.PriorityHigh},
+		{sentry.LevelError, issues.PriorityHigh},
+		{sentry.LevelWarning, issues.PriorityMedium},
+		{sentry.LevelInfo, issues.PriorityLow},
+		{sentry.LevelDebug, issues.PriorityLow},
+	}
+	for i, c := range cases {
+		e := evt("p"+string(rune('a'+i)), "T"+string(rune('a'+i)), "v")
+		e.Level = c.level
+		r := persist(t, s, pid, e)
+		var got string
+		if err := db.QueryRow(`SELECT priority FROM issues WHERE id = ?`, r.IssueID).Scan(&got); err != nil {
+			t.Fatalf("query priority: %v", err)
+		}
+		if got != c.want {
+			t.Errorf("level %s → priority %q, want %q", c.level, got, c.want)
+		}
+	}
+}
+
+func TestPlatformDenormalizedOntoIssue(t *testing.T) {
+	s, db, pid := setup(t)
+	e := evt("e1", "ValueError", "boom")
+	e.Platform = "node"
+	r := persist(t, s, pid, e)
+	var got string
+	if err := db.QueryRow(`SELECT COALESCE(platform,'') FROM issues WHERE id = ?`, r.IssueID).Scan(&got); err != nil {
+		t.Fatalf("query platform: %v", err)
+	}
+	if got != "node" {
+		t.Errorf("platform = %q, want node", got)
+	}
+}
+
 func TestPersistCreatesIssue(t *testing.T) {
 	s, db, pid := setup(t)
 	r := persist(t, s, pid, evt("e1", "ValueError", "boom"))

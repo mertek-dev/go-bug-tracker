@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -20,10 +21,13 @@ type issueView struct {
 	Value        string `json:"value"`
 	Culprit      string `json:"culprit"`
 	Level        string `json:"level"`
+	Priority     string `json:"priority"`
+	Platform     string `json:"platform,omitempty"`
 	Status       string `json:"status"`
 	IsMuted      bool   `json:"is_muted"`
 	AssigneeID   string `json:"assignee_id,omitempty"`
 	TimesSeen    int64  `json:"times_seen"`
+	UsersSeen    int64  `json:"users_seen"`
 	FirstSeen    string `json:"first_seen"`
 	LastSeen     string `json:"last_seen"`
 	FirstRelease string `json:"first_release,omitempty"`
@@ -33,8 +37,9 @@ type issueView struct {
 func toIssueView(i issues.Issue) issueView {
 	return issueView{
 		ID: i.ID, ShortID: i.ShortID, Title: i.Title(), Type: i.Type, Value: i.Value,
-		Culprit: i.Culprit, Level: i.Level, Status: i.Status, IsMuted: i.IsMuted,
-		AssigneeID: i.AssigneeID, TimesSeen: i.TimesSeen,
+		Culprit: i.Culprit, Level: i.Level, Priority: i.Priority, Platform: i.Platform,
+		Status: i.Status, IsMuted: i.IsMuted,
+		AssigneeID: i.AssigneeID, TimesSeen: i.TimesSeen, UsersSeen: i.UsersSeen,
 		FirstSeen: i.FirstSeen.UTC().Format(time.RFC3339), LastSeen: i.LastSeen.UTC().Format(time.RFC3339),
 		FirstRelease: i.FirstRelease, LastRelease: i.LastRelease,
 	}
@@ -164,6 +169,47 @@ func (s *Server) handleAssignIssue(c *fiber.Ctx) error {
 	return ok(c, toIssueView(*i))
 }
 
+func (s *Server) handleSetPriority(c *fiber.Ctx) error {
+	var body struct {
+		Priority string `json:"priority"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	i, err := s.issues.SetPriority(c.UserContext(), c.Params("id"), body.Priority)
+	if err != nil {
+		return mapIssueError(err)
+	}
+	return ok(c, toIssueView(*i))
+}
+
+// handleBatchIssueStats returns sparkline buckets for the issues named in `ids`
+// (comma-separated), keyed by issue id — one round trip for a whole list page.
+func (s *Server) handleBatchIssueStats(c *fiber.Ctx) error {
+	idsParam := strings.TrimSpace(c.Query("ids"))
+	if idsParam == "" {
+		return ok(c, fiber.Map{})
+	}
+	ids := strings.Split(idsParam, ",")
+	if len(ids) > 100 {
+		ids = ids[:100]
+	}
+	hours, _ := strconv.Atoi(c.Query("hours"))
+	stats, err := s.issues.BatchStats(c.UserContext(), ids, hours)
+	if err != nil {
+		return err
+	}
+	out := make(map[string][]bucketView, len(stats))
+	for id, buckets := range stats {
+		views := make([]bucketView, 0, len(buckets))
+		for _, b := range buckets {
+			views = append(views, bucketView{TS: b.TS.UTC().Format(time.RFC3339), Count: b.Count})
+		}
+		out[id] = views
+	}
+	return ok(c, out)
+}
+
 type turningPointView struct {
 	Kind    string `json:"kind"`
 	Release string `json:"release,omitempty"`
@@ -203,8 +249,11 @@ func (s *Server) handleIssueStats(c *fiber.Ctx) error {
 }
 
 func mapIssueError(err error) error {
-	if errors.Is(err, issues.ErrIssueNotFound) {
+	switch {
+	case errors.Is(err, issues.ErrIssueNotFound):
 		return apiErr(fiber.StatusNotFound, "issue_not_found", "issue not found")
+	case errors.Is(err, issues.ErrInvalidPriority):
+		return apiErr(fiber.StatusUnprocessableEntity, "invalid_priority", "priority must be high, medium, or low")
 	}
 	return err
 }

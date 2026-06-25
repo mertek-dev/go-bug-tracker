@@ -750,6 +750,38 @@ paths:
                   data: { type: array, items: { $ref: "#/components/schemas/Issue" } }
                   meta: { $ref: "#/components/schemas/PageMeta" }
 
+  /api/_/projects/{id}/releases:
+    get:
+      tags: [releases]
+      summary: List a project's releases (most recently active first)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Release" } }
+
+  /api/_/releases/{id}:
+    get:
+      tags: [releases]
+      summary: Get a release by id
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Release" } }
+        "404": { $ref: "#/components/responses/Error" }
+
   /api/_/projects/{id}/ingest-stats:
     get:
       tags: [projects]
@@ -918,6 +950,59 @@ paths:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Issue" } }
         "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/issues/{id}/priority:
+    post:
+      tags: [issues]
+      summary: Set an issue's priority
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [priority]
+              properties:
+                priority: { type: string, enum: [high, medium, low] }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Issue" } }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/projects/{id}/issue-stats:
+    get:
+      tags: [issues]
+      summary: Batch hourly sparkline buckets for several issues
+      description: "Returns hourly event-count buckets keyed by issue id, for the issues named in `ids`."
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: ids, in: query, required: true, schema: { type: string }, description: "comma-separated issue ids (max 100)" }
+        - { name: hours, in: query, schema: { type: integer, default: 24 }, description: "look-back window" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          ts: { type: string, format: date-time }
+                          count: { type: integer }
 
   /api/_/issues/{id}/activity:
     get:
@@ -1173,6 +1258,24 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ProjectKey" }
         created_at: { type: string, format: date-time }
+    Release:
+      type: object
+      properties:
+        id: { type: string }
+        version: { type: string }
+        first_event_at: { type: string, format: date-time }
+        last_event_at: { type: string, format: date-time }
+        event_count: { type: integer }
+        new_issue_count: { type: integer, description: "issues first seen in this release" }
+        created_at: { type: string, format: date-time }
+        total_sessions: { type: integer, description: "sessions recorded for this release" }
+        crashed_sessions: { type: integer }
+        crash_free_sessions:
+          type: number
+          description: "percent of sessions that did not crash; omitted when there are no sessions"
+        adoption:
+          type: number
+          description: "percent of the project's sessions on this release; omitted when the project has no sessions"
     Issue:
       type: object
       properties:
@@ -1181,10 +1284,13 @@ components:
         title: { type: string, description: "calculated_type: calculated_value" }
         culprit: { type: string }
         level: { type: string, enum: [fatal, error, warning, info, debug] }
+        priority: { type: string, enum: [high, medium, low], description: "settable; defaulted from level at creation" }
+        platform: { type: string, description: "platform of the events in this issue (e.g. node, python)" }
         status: { type: string, enum: [unresolved, resolved, ignored] }
         is_muted: { type: boolean }
         assignee_id: { type: string, nullable: true }
         times_seen: { type: integer }
+        users_seen: { type: integer, description: "distinct affected users" }
         first_seen: { type: string, format: date-time }
         last_seen: { type: string, format: date-time }
         first_release: { type: string, nullable: true }

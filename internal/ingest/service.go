@@ -49,12 +49,20 @@ type StatsRecorder interface {
 	Record(ctx context.Context, projectID, outcome string, n int) error
 }
 
+// SessionRecorder rolls up release-health sessions (satisfied by
+// sessions.Recorder). Aggregation is a light UPSERT, so it runs inline.
+type SessionRecorder interface {
+	RecordSession(ctx context.Context, projectID string, payload []byte) error
+	RecordSessions(ctx context.Context, projectID string, payload []byte) error
+}
+
 // Config configures the ingest Service.
 type Config struct {
 	Projects         ProjectResolver
 	Queue            Enqueuer
-	Quota            QuotaChecker  // optional; nil disables quota enforcement
-	Stats            StatsRecorder // optional; nil disables outcome accounting
+	Quota            QuotaChecker    // optional; nil disables quota enforcement
+	Stats            StatsRecorder   // optional; nil disables outcome accounting
+	Sessions         SessionRecorder // optional; nil disables release-health rollups
 	MaxEventBytes    int64
 	MaxEnvelopeBytes int64
 }
@@ -67,6 +75,7 @@ type Service struct {
 	queue            Enqueuer
 	quota            QuotaChecker
 	stats            StatsRecorder
+	sessions         SessionRecorder
 	maxEventBytes    int64
 	maxEnvelopeBytes int64
 }
@@ -77,6 +86,7 @@ func NewService(cfg Config) *Service {
 		queue:            cfg.Queue,
 		quota:            cfg.Quota,
 		stats:            cfg.Stats,
+		sessions:         cfg.Sessions,
 		maxEventBytes:    cfg.MaxEventBytes,
 		maxEnvelopeBytes: cfg.MaxEnvelopeBytes,
 	}
@@ -102,11 +112,16 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 	limited := LimitReader(decoded, s.maxEnvelopeBytes)
 
 	var events [][]byte
+	var sessionItems, sessionAggItems [][]byte
 	clientDiscarded := 0
 	header, err := ParseEnvelope(limited, s.maxEventBytes, func(h ItemHeader, p []byte) error {
 		switch h.Type {
 		case "event":
 			events = append(events, append([]byte(nil), p...))
+		case "session":
+			sessionItems = append(sessionItems, append([]byte(nil), p...))
+		case "sessions":
+			sessionAggItems = append(sessionAggItems, append([]byte(nil), p...))
 		case "client_report":
 			clientDiscarded += countDiscarded(p)
 		}
@@ -133,6 +148,7 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 	}
 
 	s.record(ctx, projectID, ingeststats.OutcomeClientDiscarded, clientDiscarded)
+	s.recordSessions(ctx, projectID, sessionItems, sessionAggItems)
 
 	if len(events) > 0 {
 		if err := s.checkQuota(ctx, projectID, len(events)); err != nil {
@@ -201,6 +217,21 @@ func (s *Service) checkQuota(ctx context.Context, projectID string, n int) error
 		return &QuotaError{RetryAfter: d.RetryAfter, Header: d.RateLimitHeader()}
 	}
 	return nil
+}
+
+// recordSessions rolls up release-health sessions. Sessions are a separate
+// data category from events — they bypass the event quota and never fail the
+// envelope (best-effort).
+func (s *Service) recordSessions(ctx context.Context, projectID string, single, aggregated [][]byte) {
+	if s.sessions == nil {
+		return
+	}
+	for _, p := range single {
+		_ = s.sessions.RecordSession(ctx, projectID, p)
+	}
+	for _, p := range aggregated {
+		_ = s.sessions.RecordSessions(ctx, projectID, p)
+	}
 }
 
 func (s *Service) record(ctx context.Context, projectID, outcome string, n int) {

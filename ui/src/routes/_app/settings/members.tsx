@@ -40,6 +40,7 @@ function MembersPage() {
 		setInvites(invs ?? []);
 	}
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reload is stable; load once on mount
 	useEffect(() => {
 		reload().catch((e) =>
 			setError(e instanceof ApiError ? e.message : m.common_error_network()),

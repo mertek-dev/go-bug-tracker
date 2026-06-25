@@ -111,11 +111,11 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 		issueID = ids.New()
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO issues (id, project_id, short_id, calculated_type, calculated_value, culprit,
-				level, status, times_seen, stored_event_count, first_seen, last_seen,
+				level, priority, platform, status, times_seen, stored_event_count, first_seen, last_seen,
 				first_release, last_release, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, 'unresolved', 0, 0, ?, ?, ?, ?, ?)`,
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unresolved', 0, 0, ?, ?, ?, ?, ?)`,
 			issueID, in.ProjectID, shortID, in.Grouping.Type, in.Grouping.Value, in.Grouping.Transaction,
-			levelOf(e), tsMS, tsMS, nullStr(e.Release), nullStr(e.Release), recvMS); err != nil {
+			levelOf(e), priorityForLevel(levelOf(e)), nullStr(e.Platform), tsMS, tsMS, nullStr(e.Release), nullStr(e.Release), recvMS); err != nil {
 			return Result{}, err
 		}
 		groupingID = ids.New()
@@ -146,17 +146,35 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 	if e.SDK != nil {
 		sdkName, sdkVersion = e.SDK.Name, e.SDK.Version
 	}
+	userKey := e.User.Key()
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO events (id, event_id, project_id, issue_id, grouping_id, received_at, timestamp,
-			level, platform, environment, release, dist, txn, server_name, logger, sdk_name, sdk_version,
+			level, platform, environment, release, dist, txn, server_name, logger, user_id, sdk_name, sdk_version,
 			calculated_type, calculated_value, last_frame_filename, last_frame_module, last_frame_function,
 			data, irrelevance, never_evict)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
 		eventULID, e.EventID, in.ProjectID, issueID, groupingID, recvMS, tsMS,
 		levelOf(e), e.Platform, e.Environment, e.Release, e.Dist, e.Transaction, e.ServerName, e.Logger,
-		sdkName, sdkVersion, in.Grouping.Type, in.Grouping.Value, lastFile, lastModule, lastFunc,
+		nullStr(userKey), sdkName, sdkVersion, in.Grouping.Type, in.Grouping.Value, lastFile, lastModule, lastFunc,
 		in.Raw, b2i(issueCreated)); err != nil {
 		return Result{}, err
+	}
+
+	// Distinct-user rollup: bump users_seen only the first time this issue sees
+	// this user_key (the dedup row survives event eviction, so the count stays
+	// accurate even after old events are pruned).
+	if userKey != "" {
+		res, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO issue_users (issue_id, user_key) VALUES (?, ?)`, issueID, userKey)
+		if err != nil {
+			return Result{}, err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE issues SET users_seen = users_seen + 1 WHERE id = ?`, issueID); err != nil {
+				return Result{}, err
+			}
+		}
 	}
 
 	// Bump counters.
@@ -170,6 +188,19 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 		`UPDATE projects SET digested_event_count = digested_event_count + 1,
 			stored_event_count = stored_event_count + 1 WHERE id = ?`, in.ProjectID); err != nil {
 		return Result{}, err
+	}
+
+	// Register / touch the release (denormalized counts survive event eviction).
+	if e.Release != "" {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO releases (id, project_id, version, first_event_at, last_event_at, event_count, created_at)
+			 VALUES (?, ?, ?, ?, ?, 1, ?)
+			 ON CONFLICT(project_id, version) DO UPDATE SET
+				last_event_at = MAX(last_event_at, excluded.last_event_at),
+				event_count = event_count + 1`,
+			ids.New(), in.ProjectID, e.Release, tsMS, tsMS, recvMS); err != nil {
+			return Result{}, err
+		}
 	}
 
 	// Tags: per-event rows + per-issue rollup. Environment/release/level are added
@@ -248,6 +279,22 @@ func levelOf(e *sentry.Event) string {
 		return string(sentry.LevelError)
 	}
 	return string(e.Level)
+}
+
+// priorityForLevel is the default priority assigned to a new issue, derived
+// from its log level (Sentry's rule): error/fatal -> high, warning -> medium,
+// info/debug -> low. Users can change it afterward.
+func priorityForLevel(level string) string {
+	switch level {
+	case string(sentry.LevelFatal), string(sentry.LevelError):
+		return issues.PriorityHigh
+	case string(sentry.LevelWarning):
+		return issues.PriorityMedium
+	case string(sentry.LevelInfo), string(sentry.LevelDebug):
+		return issues.PriorityLow
+	default:
+		return issues.PriorityMedium
+	}
 }
 
 func nullStr(s string) any {

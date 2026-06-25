@@ -26,7 +26,9 @@ type Repository interface {
 	AddTurningPoint(ctx context.Context, issueID, kind, userID string, atMS int64) error
 	Activity(ctx context.Context, issueID string) ([]TurningPoint, error)
 	Stats(ctx context.Context, issueID string, sinceMS int64) ([]Bucket, error)
+	BatchStats(ctx context.Context, issueIDs []string, sinceMS int64) (map[string][]Bucket, error)
 	Assign(ctx context.Context, id, assigneeID string) error
+	SetPriority(ctx context.Context, id, priority string) error
 }
 
 type repo struct{ db *sql.DB }
@@ -35,8 +37,8 @@ type repo struct{ db *sql.DB }
 func NewRepository(db *sql.DB) Repository { return &repo{db: db} }
 
 const issueColumns = `id, project_id, short_id, calculated_type, calculated_value, culprit, level,
-	status, is_muted, COALESCE(assignee_id, ''), times_seen, stored_event_count, first_seen, last_seen,
-	COALESCE(first_release, ''), COALESCE(last_release, '')`
+	priority, COALESCE(platform, ''), status, is_muted, COALESCE(assignee_id, ''), times_seen, users_seen,
+	stored_event_count, first_seen, last_seen, COALESCE(first_release, ''), COALESCE(last_release, '')`
 
 // List returns a page of issues for a project, newest activity first, plus the
 // cursor for the next page ("" when exhausted).
@@ -145,6 +147,18 @@ func (r *repo) Assign(ctx context.Context, id, assigneeID string) error {
 	return nil
 }
 
+// SetPriority changes an issue's priority. Callers validate the value.
+func (r *repo) SetPriority(ctx context.Context, id, priority string) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE issues SET priority = ? WHERE id = ?`, priority, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrIssueNotFound
+	}
+	return nil
+}
+
 func (r *repo) AddTurningPoint(ctx context.Context, issueID, kind, userID string, atMS int64) error {
 	var uid any
 	if userID != "" {
@@ -202,6 +216,42 @@ func (r *repo) Stats(ctx context.Context, issueID string, sinceMS int64) ([]Buck
 	return out, rows.Err()
 }
 
+// BatchStats returns hourly buckets for many issues at once (the list-view
+// sparklines), keyed by issue id. Issues with no events in the window are
+// absent from the map.
+func (r *repo) BatchStats(ctx context.Context, issueIDs []string, sinceMS int64) (map[string][]Bucket, error) {
+	out := map[string][]Bucket{}
+	if len(issueIDs) == 0 {
+		return out, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(issueIDs)), ",")
+	args := make([]any, 0, len(issueIDs)+1)
+	for _, id := range issueIDs {
+		args = append(args, id)
+	}
+	args = append(args, sinceMS)
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT scope_id, bucket_ts, count FROM event_buckets
+		 WHERE scope = 'issue' AND scope_id IN (`+placeholders+`) AND bucket_ts >= ?
+		 ORDER BY bucket_ts ASC`,
+		args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var b Bucket
+		var tsMS int64
+		if err := rows.Scan(&id, &tsMS, &b.Count); err != nil {
+			return nil, err
+		}
+		b.TS = time.UnixMilli(tsMS)
+		out[id] = append(out[id], b)
+	}
+	return out, rows.Err()
+}
+
 type scanner interface{ Scan(dest ...any) error }
 
 func scanIssue(s scanner) (*Issue, error) {
@@ -209,8 +259,8 @@ func scanIssue(s scanner) (*Issue, error) {
 	var muted int
 	var firstMS, lastMS int64
 	if err := s.Scan(&i.ID, &i.ProjectID, &i.ShortID, &i.Type, &i.Value, &i.Culprit, &i.Level,
-		&i.Status, &muted, &i.AssigneeID, &i.TimesSeen, &i.StoredEventCount, &firstMS, &lastMS,
-		&i.FirstRelease, &i.LastRelease); err != nil {
+		&i.Priority, &i.Platform, &i.Status, &muted, &i.AssigneeID, &i.TimesSeen, &i.UsersSeen,
+		&i.StoredEventCount, &firstMS, &lastMS, &i.FirstRelease, &i.LastRelease); err != nil {
 		return nil, err
 	}
 	i.IsMuted = muted != 0

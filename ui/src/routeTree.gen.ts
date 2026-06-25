@@ -25,6 +25,8 @@ import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/m
 import { Route as AppProjectsNewRouteImport } from './routes/_app/projects/new'
 import { Route as AppProjectsProjectIdIndexRouteImport } from './routes/_app/projects/$projectId/index'
 import { Route as AppProjectsProjectIdSettingsRouteImport } from './routes/_app/projects/$projectId/settings'
+import { Route as AppProjectsProjectIdReleasesIndexRouteImport } from './routes/_app/projects/$projectId/releases/index'
+import { Route as AppProjectsProjectIdReleasesReleaseIdRouteImport } from './routes/_app/projects/$projectId/releases/$releaseId'
 import { Route as AppProjectsProjectIdIssuesIssueIdRouteImport } from './routes/_app/projects/$projectId/issues/$issueId'
 
 const SetupRoute = SetupRouteImport.update({
@@ -108,6 +110,18 @@ const AppProjectsProjectIdSettingsRoute =
     path: '/projects/$projectId/settings',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdReleasesIndexRoute =
+  AppProjectsProjectIdReleasesIndexRouteImport.update({
+    id: '/projects/$projectId/releases/',
+    path: '/projects/$projectId/releases/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdReleasesReleaseIdRoute =
+  AppProjectsProjectIdReleasesReleaseIdRouteImport.update({
+    id: '/projects/$projectId/releases/$releaseId',
+    path: '/projects/$projectId/releases/$releaseId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdIssuesIssueIdRoute =
   AppProjectsProjectIdIssuesIssueIdRouteImport.update({
     id: '/projects/$projectId/issues/$issueId',
@@ -132,6 +146,8 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/settings': typeof AppProjectsProjectIdSettingsRoute
   '/projects/$projectId/': typeof AppProjectsProjectIdIndexRoute
   '/projects/$projectId/issues/$issueId': typeof AppProjectsProjectIdIssuesIssueIdRoute
+  '/projects/$projectId/releases/$releaseId': typeof AppProjectsProjectIdReleasesReleaseIdRoute
+  '/projects/$projectId/releases/': typeof AppProjectsProjectIdReleasesIndexRoute
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
@@ -149,6 +165,8 @@ export interface FileRoutesByTo {
   '/projects/$projectId/settings': typeof AppProjectsProjectIdSettingsRoute
   '/projects/$projectId': typeof AppProjectsProjectIdIndexRoute
   '/projects/$projectId/issues/$issueId': typeof AppProjectsProjectIdIssuesIssueIdRoute
+  '/projects/$projectId/releases/$releaseId': typeof AppProjectsProjectIdReleasesReleaseIdRoute
+  '/projects/$projectId/releases': typeof AppProjectsProjectIdReleasesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -169,6 +187,8 @@ export interface FileRoutesById {
   '/_app/projects/$projectId/settings': typeof AppProjectsProjectIdSettingsRoute
   '/_app/projects/$projectId/': typeof AppProjectsProjectIdIndexRoute
   '/_app/projects/$projectId/issues/$issueId': typeof AppProjectsProjectIdIssuesIssueIdRoute
+  '/_app/projects/$projectId/releases/$releaseId': typeof AppProjectsProjectIdReleasesReleaseIdRoute
+  '/_app/projects/$projectId/releases/': typeof AppProjectsProjectIdReleasesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -189,6 +209,8 @@ export interface FileRouteTypes {
     | '/projects/$projectId/settings'
     | '/projects/$projectId/'
     | '/projects/$projectId/issues/$issueId'
+    | '/projects/$projectId/releases/$releaseId'
+    | '/projects/$projectId/releases/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invite'
@@ -206,6 +228,8 @@ export interface FileRouteTypes {
     | '/projects/$projectId/settings'
     | '/projects/$projectId'
     | '/projects/$projectId/issues/$issueId'
+    | '/projects/$projectId/releases/$releaseId'
+    | '/projects/$projectId/releases'
   id:
     | '__root__'
     | '/_app'
@@ -225,6 +249,8 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId/settings'
     | '/_app/projects/$projectId/'
     | '/_app/projects/$projectId/issues/$issueId'
+    | '/_app/projects/$projectId/releases/$releaseId'
+    | '/_app/projects/$projectId/releases/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -348,6 +374,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId/releases/': {
+      id: '/_app/projects/$projectId/releases/'
+      path: '/projects/$projectId/releases'
+      fullPath: '/projects/$projectId/releases/'
+      preLoaderRoute: typeof AppProjectsProjectIdReleasesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId/releases/$releaseId': {
+      id: '/_app/projects/$projectId/releases/$releaseId'
+      path: '/projects/$projectId/releases/$releaseId'
+      fullPath: '/projects/$projectId/releases/$releaseId'
+      preLoaderRoute: typeof AppProjectsProjectIdReleasesReleaseIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId/issues/$issueId': {
       id: '/_app/projects/$projectId/issues/$issueId'
       path: '/projects/$projectId/issues/$issueId'
@@ -388,6 +428,8 @@ interface AppRouteChildren {
   AppProjectsProjectIdSettingsRoute: typeof AppProjectsProjectIdSettingsRoute
   AppProjectsProjectIdIndexRoute: typeof AppProjectsProjectIdIndexRoute
   AppProjectsProjectIdIssuesIssueIdRoute: typeof AppProjectsProjectIdIssuesIssueIdRoute
+  AppProjectsProjectIdReleasesReleaseIdRoute: typeof AppProjectsProjectIdReleasesReleaseIdRoute
+  AppProjectsProjectIdReleasesIndexRoute: typeof AppProjectsProjectIdReleasesIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -399,6 +441,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdIndexRoute: AppProjectsProjectIdIndexRoute,
   AppProjectsProjectIdIssuesIssueIdRoute:
     AppProjectsProjectIdIssuesIssueIdRoute,
+  AppProjectsProjectIdReleasesReleaseIdRoute:
+    AppProjectsProjectIdReleasesReleaseIdRoute,
+  AppProjectsProjectIdReleasesIndexRoute:
+    AppProjectsProjectIdReleasesIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

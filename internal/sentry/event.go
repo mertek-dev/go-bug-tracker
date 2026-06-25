@@ -39,8 +39,33 @@ type Event struct {
 	Exception   *ExceptionInterface `json:"exception"`
 	Fingerprint []string            `json:"fingerprint"`
 	Tags        Tags                `json:"tags"`
+	User        *User               `json:"user"`
 
 	SDK *SDK `json:"sdk"`
+}
+
+// User is the event's affected-user context. Distinct users drive the "users
+// seen" count on an issue.
+type User struct {
+	ID        string `json:"id"`
+	Email     string `json:"email"`
+	Username  string `json:"username"`
+	IPAddress string `json:"ip_address"`
+}
+
+// Key returns the stable identifier used to count distinct users, preferring
+// id > email > username > ip_address (Sentry's precedence). Empty when the
+// event carries no user identity.
+func (u *User) Key() string {
+	if u == nil {
+		return ""
+	}
+	for _, s := range []string{u.ID, u.Email, u.Username, u.IPAddress} {
+		if s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 // Tags is a map of event tags. Sentry sends tags either as an object

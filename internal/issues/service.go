@@ -2,8 +2,12 @@ package issues
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+// ErrInvalidPriority is returned when SetPriority gets an unrecognized value.
+var ErrInvalidPriority = errors.New("invalid priority")
 
 // Service is the issues application service: reads + state transitions.
 type Service struct {
@@ -37,6 +41,28 @@ func (s *Service) Stats(ctx context.Context, id string, hours int) ([]Bucket, er
 	since := s.now().Add(-time.Duration(hours) * time.Hour)
 	sinceMS := (since.UnixMilli() / 3_600_000) * 3_600_000
 	return s.repo.Stats(ctx, id, sinceMS)
+}
+
+// BatchStats returns hourly buckets for several issues at once (list-view
+// sparklines), keyed by issue id.
+func (s *Service) BatchStats(ctx context.Context, ids []string, hours int) (map[string][]Bucket, error) {
+	if hours <= 0 || hours > 24*30 {
+		hours = 24
+	}
+	since := s.now().Add(-time.Duration(hours) * time.Hour)
+	sinceMS := (since.UnixMilli() / 3_600_000) * 3_600_000
+	return s.repo.BatchStats(ctx, ids, sinceMS)
+}
+
+// SetPriority changes an issue's priority (high|medium|low).
+func (s *Service) SetPriority(ctx context.Context, id, priority string) (*Issue, error) {
+	if !ValidPriority(priority) {
+		return nil, ErrInvalidPriority
+	}
+	if err := s.repo.SetPriority(ctx, id, priority); err != nil {
+		return nil, err
+	}
+	return s.repo.Get(ctx, id)
 }
 
 // Resolve marks an issue resolved.

@@ -1,3 +1,4 @@
+import { m } from "#/translate/messages.js";
 import { getLocale } from "#/translate/runtime.js";
 
 const formatters = new Map<string, Intl.RelativeTimeFormat>();
@@ -27,4 +28,25 @@ export function relativeTime(iso: string): string {
 	const mon = Math.round(day / 30);
 	if (Math.abs(mon) < 12) return rtf.format(mon, "month");
 	return rtf.format(Math.round(mon / 12), "year");
+}
+
+/**
+ * Ultra-compact age since a past time, for the dense issue-list "Age" column:
+ * "now", "49min", "3hr", "5d", "3mo", "1yr" (localized via message bundle).
+ */
+export function shortAge(iso: string): string {
+	const sec = Math.max(
+		0,
+		Math.round((Date.now() - new Date(iso).getTime()) / 1000),
+	);
+	if (sec < 60) return m.age_now();
+	const min = Math.floor(sec / 60);
+	if (min < 60) return m.age_minutes({ n: min });
+	const hr = Math.floor(min / 60);
+	if (hr < 24) return m.age_hours({ n: hr });
+	const day = Math.floor(hr / 24);
+	if (day < 30) return m.age_days({ n: day });
+	const mon = Math.floor(day / 30);
+	if (mon < 12) return m.age_months({ n: mon });
+	return m.age_years({ n: Math.floor(mon / 12) });
 }

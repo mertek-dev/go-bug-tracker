@@ -9,6 +9,18 @@ const (
 	StatusIgnored    = "ignored"
 )
 
+// Issue priorities (settable; defaulted from log level at creation).
+const (
+	PriorityHigh   = "high"
+	PriorityMedium = "medium"
+	PriorityLow    = "low"
+)
+
+// ValidPriority reports whether p is a recognized priority.
+func ValidPriority(p string) bool {
+	return p == PriorityHigh || p == PriorityMedium || p == PriorityLow
+}
+
 // Issue is a group of similar events.
 type Issue struct {
 	ID               string
@@ -18,10 +30,13 @@ type Issue struct {
 	Value            string // calculated_value
 	Culprit          string
 	Level            string
+	Priority         string
+	Platform         string
 	Status           string
 	IsMuted          bool
 	AssigneeID       string // "" when unassigned
 	TimesSeen        int64
+	UsersSeen        int64 // distinct affected users
 	StoredEventCount int64
 	FirstSeen        time.Time
 	LastSeen         time.Time

@@ -15,6 +15,7 @@ import (
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/jobs"
 	"go-bug-tracker/internal/projects"
+	"go-bug-tracker/internal/sessions"
 	"go-bug-tracker/internal/storage/sqlite"
 	"go-bug-tracker/migrations"
 )
@@ -92,6 +93,41 @@ func TestEnvelopePipeline(t *testing.T) {
 	}
 	if typ != "ValueError" || seen != 1 {
 		t.Fatalf("issue = (%q, %d), want (ValueError, 1)", typ, seen)
+	}
+}
+
+// TestEnvelopeSessionsRouted verifies that "sessions" envelope items reach the
+// SessionRecorder and land in session_aggregates (end-to-end wiring).
+func TestEnvelopeSessionsRouted(t *testing.T) {
+	_, _, _, db, num := setupPipeline(t)
+	ctx := context.Background()
+
+	// A service wired with the real recorder (setupPipeline's has none).
+	projectsSvc := projects.NewService(projects.NewRepository(db), projects.Config{BaseURL: "http://localhost:8080"})
+	svc := ingest.NewService(ingest.Config{
+		Projects:         projectsSvc,
+		Queue:            jobs.NewQueue(db),
+		Sessions:         sessions.NewRecorder(db),
+		MaxEventBytes:    1 << 20,
+		MaxEnvelopeBytes: 100 << 20,
+	})
+
+	payload := `{"attrs":{"release":"web@1.2.3","environment":"prod"},` +
+		`"aggregates":[{"started":"2026-06-25T10:00:00Z","exited":8,"crashed":2}]}`
+	env := "{}\n" + fmt.Sprintf("{\"type\":\"sessions\",\"length\":%d}\n%s\n", len(payload), payload)
+
+	if _, err := svc.Envelope(ctx, num, "Sentry sentry_key=goodkey", "", "", strings.NewReader(env)); err != nil {
+		t.Fatalf("Envelope: %v", err)
+	}
+
+	var total, crashed int64
+	if err := db.QueryRow(
+		`SELECT COALESCE(SUM(sessions),0), COALESCE(SUM(sessions_crashed),0)
+		 FROM session_aggregates WHERE release='web@1.2.3'`).Scan(&total, &crashed); err != nil {
+		t.Fatalf("query aggregates: %v", err)
+	}
+	if total != 10 || crashed != 2 {
+		t.Fatalf("aggregates = %d/%d, want 10/2", total, crashed)
 	}
 }
 

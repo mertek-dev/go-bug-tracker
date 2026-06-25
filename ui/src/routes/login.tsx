@@ -85,7 +85,6 @@ function LoginPage() {
 							required
 							value={totpCode}
 							onChange={(e) => setTotpCode(e.target.value)}
-							// biome-ignore lint/a11y/noAutofocus: focus the 2FA field as soon as it appears
 							autoFocus
 						/>
 					</Field>

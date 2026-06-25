@@ -131,6 +131,7 @@ function TwoFactorCard() {
 		}
 	}
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: refreshRemaining reruns only when `enabled` flips
 	useEffect(() => {
 		if (enabled) refreshRemaining();
 	}, [enabled]);
@@ -343,6 +344,7 @@ function TokensCard() {
 		setTokens((await api.listTokens()) ?? []);
 	}
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reload is stable; load once on mount
 	useEffect(() => {
 		reload().catch(() => setTokens([]));
 	}, []);

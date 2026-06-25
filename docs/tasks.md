@@ -53,7 +53,7 @@ backend tasks within a phase can interleave.
 - [x] basic email-on-new-issue / regression hook (`internal/notify`: SMTP or log-only sender, best-effort from the digest worker; fires on create + regression); tested (`-race`) + **live-verified** (logged email on a new issue)
 - [x] `event_tags` + per-issue `issue_tags` rollup (digest writes; env/release/level added as synthetic tags); `event_buckets` hourly volume rollup; **FTS5** `issues_fts` for free-text — tested (`-race`)
 - [x] `query=` parser: free-text → FTS5 MATCH (prefix), `key:value` → `issue_tags` EXISTS — tested + live (`undefined`, `browser:chrome`)
-- [x] UI: issue list — status tabs, **search box** (debounced, free-text + `key:value`), severity dots, event counts, relative time, empty/loading, "load more" (per-issue sparkline + nuqs URL-sync pending)
+- [x] UI: issue list — status tabs, **search box** (debounced, free-text + `key:value`), severity dots, event counts, relative time, empty/loading, "load more". **Per-issue sparkline now done** (Trend column, see Phase 13 redesign). nuqs URL-sync still pending.
 - [x] UI: per-issue **volume sparkline** (`Sparkline` gap-fills sparse hourly buckets into a 24-bar chart) in the detail stats card — live-verified (24 bars rendered)
 - [x] UI: **assignee** picker (header `<select>` over `/users`, persists via `/assign`) + **comments** thread (`IssueComments`: list + add form) — live-verified
 - [x] UI: issue detail — stacktrace (in-app vs system + highlighted context line), tags, **breadcrumbs**, **context cards**, **request/user panels**, **activity timeline**, stats, Resolve/Ignore; project page restructured (issues primary, settings sub-page). Event-to-event nav pending.
@@ -90,11 +90,17 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] tests (`-race`): TOTP RFC vector + skew, 2FA enroll/enable/login-enforce/disable, API token create/auth/revoke + bearer; OpenAPI account 2fa/tokens paths + APIToken schema + login totp_code (redocly valid)
 - [x] 2FA **recovery codes** (migration 0012): 10 one-time codes issued on enable (shown once), accepted in the login 2FA field (single-use), regenerate + remaining-count, cleared on disable — tested (`-race`) + **E2E headless-verified** (enable → codes shown → logged in with a recovery code); OpenAPI updated (redocly valid)
 
-## Phase 6 — Releases & health
-- [ ] releases + deploys API/UI; event→release association
-- [ ] session/sessions ingestion → session_aggregates; crash-free + adoption calc
-- [ ] per-release regression; release detail + health UI
-- [ ] tests: session rollups, crash-free math
+## Phase 6 — Releases & health ◐
+- [x] release registry (migration 0013 `releases`): digest auto-registers/touches a release per event with a `release` (denormalized `event_count` survives eviction); `internal/releases` List/Get with computed `new_issue_count` (issues first seen in the release) — **live-verified**
+- [x] release API + UI: `GET /projects/:id/releases`, `GET /releases/:id`; Releases list page + detail (stats + issues filtered by the synthetic `release:` tag) + nav link — **headless-verified**
+- [x] **concurrency fix**: `_txlock=immediate` in the default DSN — concurrent digest workers were read-lock-upgrade deadlocking into `SQLITE_BUSY` under event bursts (worsened by the release write); now writers queue via busy_timeout. Verified: burst of 10 → 0 lock errors, all persisted.
+- [x] session ingestion: `session` + `sessions` envelope items → `internal/sessions` Recorder → hourly `session_aggregates` (migration 0014). Runs inline (light UPSERT, like quota/stats); bypasses the event quota; best-effort (never fails the envelope). Single sessions count once on init + a terminal bad-status; aggregated items add pre-classified counts. A release seen only via sessions is auto-registered in the registry. **live-verified** end-to-end.
+- [x] crash-free + adoption: computed on read in `internal/releases` (crash-free = 1 − crashed/total; adoption = release sessions / project sessions); surfaced on the Release API (`crash_free_sessions`, `adoption`, `total_sessions`, `crashed_sessions`)
+- [x] release health UI: crash-free column on the releases list (green ≥99 / amber ≥95 / red), health card on detail (crash-free %, adoption, sessions, crashed) + empty state when no session data — **build-verified**
+- [x] tests (`-race`): releases List/Get + new-issue-count + health math, digest release-upsert, session rollups (lifecycle counts, errored-on-clean-exit, heartbeat dedup, aggregated item, nil-recorder), envelope→recorder→DB routing; OpenAPI Release health fields (redocly valid)
+- [ ] deploys API/UI (release → environment/deploy records)
+- [ ] per-release regression signal (issues regressed in a release)
+- [ ] crash-free *users* (distinct-user rollups — deferred; sessions only for now)
 
 ## Phase 7 — Performance & tracing
 - [ ] transaction/span ingestion (item type=transaction); spans table
@@ -134,9 +140,12 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
   (2FA + API-token management moved to Phase 5 — Settings.)
 
 ## Phase 13 — Issue triage & workflow depth (Sentry gap)
-- [ ] issue `priority` (high/medium/low): auto-derive (level+volume+users+trend) + manual override; filter + sort
+- [◐] issue `priority` (high/medium/low): **done** — settable field, level-derived default at creation (error/fatal→high, warning→medium, info/debug→low), per-issue dropdown + bulk-set in the list, `POST /issues/:id/priority`. **Pending:** auto-derive from volume/users/trend, and priority filter + sort. — **live-verified**
 - [ ] substatus `new|ongoing|escalating|regressed`; generalize mute → **archive** with archive-until (escalating / N events / time); escalation detection
-- [ ] per-issue **user impact**: persist event user identity → distinct users-affected count + stat + sort/filter
+- [◐] per-issue **user impact**: **done** — event user identity captured (`user` → `events.user_id`, key precedence id>email>username>ip), distinct count via `issue_users` dedup + denormalized `users_seen` (survives eviction), Users column in the list. **Pending:** sort/filter by users.
+- [x] **Sentry-style issue list redesign**: columnar table (Issue · Last Seen · Age · Trend · Events · Users · Priority · Assignee) with centered columns + header separators, platform monogram badge, `SLUG-shortid` label, per-issue sparkline Trend with 24h/14d toggle + New/Ongoing, icon-only priority control, inline assignee picker, compact/short-age formatters, batch sparkline endpoint (`GET /projects/:id/issue-stats`). — **headless-verified**
+- [x] **hoverable trend tooltips**: shared `Bars` component (per-bucket hover → localized time + event count, hovered bar highlighted) used by both the list Trend column and the issue-detail volume sparkline. — **headless-verified**
+- [x] migration **0016** (`issues.platform`, `events.user_id`): split out of 0015 because 0015 had already shipped to dev DBs before those columns were added — keeps fresh + already-migrated DBs converging.
 - [ ] **event-to-event navigation** on detail (older/newer/first/latest/recommended)
 - [ ] **tag value distribution** (percent breakdown per tag) + dedicated Tags view (All/Custom/Application/Client/Other) + top-tags sidebar
 - [ ] per-issue events+users **time-series chart** w/ environment + date-range filters (upgrade 24h sparkline)

@@ -108,8 +108,15 @@ roles, guards), Teams (CRUD + project reassignment), Organization settings, and 
 **Exit:** an admin can invite a teammate, who sets a password, signs in, edits their profile, and is
 restricted from admin-only settings.
 
-## Phase 6 — Releases & health ☐
+## Phase 6 — Releases & health ◐
 **Goal:** know which release is healthy.
+**Status:** core done + live-verified. Release registry (auto-registered from events in digest and
+from sessions in the recorder; denormalized counts), `GET /projects/:id/releases` + `GET /releases/:id`,
+Releases list + detail UI. **Release health:** `session`/`sessions` envelope ingestion → hourly
+`session_aggregates`, crash-free rate + adoption computed on read and shown in the UI (crash-free
+column + health card). Plus a fix for digest `SQLITE_BUSY` deadlocks under bursts (`_txlock=immediate`).
+Verified live: 100 sessions/10 crashed → 90% crash-free, 25% adoption; 300/3 → 99% / 75%.
+Remaining: deploys, per-release regression signal, crash-free *users* (distinct-user rollups, deferred).
 - Releases + deploys API/UI; associate events/issues to releases.
 - Session ingestion (`session`/`sessions`) → `session_aggregates`; crash-free rate, adoption.
 - Per-release regression signals; release detail + health UI.

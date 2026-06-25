@@ -18,7 +18,7 @@ export function levelColor(level: string): string {
 const LEVEL_BAR: Record<string, string> = {
 	fatal: "bg-error",
 	error: "bg-error",
-	warning: "bg-warning",
+	warning: "bg-yellow-500",
 };
 
 export function levelBarColor(level: string): string | null {

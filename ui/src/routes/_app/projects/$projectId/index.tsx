@@ -558,8 +558,6 @@ function IssueRow({
 			<div className="pointer-events-none relative z-10 min-w-0 flex-1">
 				<div className="min-w-0">
 					<div className="flex items-center gap-2">
-						{/* Small level indicator, in front of the description line only.
-						    Red = error/fatal, orange = warning; nothing for info/debug. */}
 						{levelBar ? (
 							<span
 								role="img"

@@ -56,10 +56,10 @@ func TestChangePassword(t *testing.T) {
 	if err := s.ChangePassword(ctx, u.ID, "supersecret", "newsecret1"); err != nil {
 		t.Fatalf("ChangePassword: %v", err)
 	}
-	if _, _, err := s.Login(ctx, "admin@example.com", "newsecret1", "", ""); err != nil {
+	if _, _, err := s.Login(ctx, "admin@example.com", "newsecret1", "", "", ""); err != nil {
 		t.Fatalf("login with new password: %v", err)
 	}
-	if _, _, err := s.Login(ctx, "admin@example.com", "supersecret", "", ""); !errors.Is(err, ErrInvalidCredentials) {
+	if _, _, err := s.Login(ctx, "admin@example.com", "supersecret", "", "", ""); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("old password should fail, got %v", err)
 	}
 }
@@ -68,8 +68,8 @@ func TestListAndRevokeSessions(t *testing.T) {
 	ctx := context.Background()
 	s := newService(t)
 	u, _ := s.Setup(ctx, "admin@example.com", "supersecret", "")
-	s1, _, _ := s.Login(ctx, "admin@example.com", "supersecret", "browser-a", "1.1.1.1")
-	s2, _, _ := s.Login(ctx, "admin@example.com", "supersecret", "browser-b", "2.2.2.2")
+	s1, _, _ := s.Login(ctx, "admin@example.com", "supersecret", "", "browser-a", "1.1.1.1")
+	s2, _, _ := s.Login(ctx, "admin@example.com", "supersecret", "", "browser-b", "2.2.2.2")
 
 	sessions, err := s.ListSessions(ctx, u.ID)
 	if err != nil {

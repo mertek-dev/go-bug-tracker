@@ -3,8 +3,10 @@ import { ArrowLeft, Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
-import { ApiError, api, type Project } from "#/lib/api";
+import { ApiError, api, type Project, type Team } from "#/lib/api";
+import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/projects/$projectId/settings")({
@@ -80,7 +82,78 @@ function ProjectSettingsPage() {
 					</span>
 				</Card>
 			</section>
+
+			<TeamSection project={project} onMoved={setProject} />
 		</div>
+	);
+}
+
+function TeamSection({
+	project,
+	onMoved,
+}: {
+	project: Project;
+	onMoved: (p: Project) => void;
+}) {
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	const [teams, setTeams] = useState<Team[]>([]);
+	const [teamId, setTeamId] = useState(project.team_id);
+	const [busy, setBusy] = useState(false);
+	const [msg, setMsg] = useState("");
+
+	useEffect(() => {
+		api
+			.listTeams()
+			.then((t) => setTeams(t ?? []))
+			.catch(() => {});
+	}, []);
+
+	async function move() {
+		setBusy(true);
+		setMsg("");
+		try {
+			const updated = await api.updateProjectTeam(project.id, teamId);
+			onMoved(updated);
+			setMsg(m.project_team_moved());
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	const currentName =
+		teams.find((t) => t.id === project.team_id)?.name ?? project.team_id;
+
+	return (
+		<section className="mt-8">
+			<h2 className="font-medium text-sm">{m.project_team()}</h2>
+			<p className="mt-1 text-muted text-sm">{m.project_team_desc()}</p>
+			{isAdmin ? (
+				<div className="mt-2 flex items-center gap-2">
+					<Select
+						aria-label={m.project_team()}
+						className="max-w-xs"
+						value={teamId}
+						onChange={(e) => setTeamId(e.target.value)}
+					>
+						{teams.map((t) => (
+							<option key={t.id} value={t.id}>
+								{t.name}
+							</option>
+						))}
+					</Select>
+					<Button
+						size="sm"
+						disabled={busy || teamId === project.team_id}
+						onClick={move}
+					>
+						{m.project_team_save()}
+					</Button>
+					{msg ? <span className="text-success text-sm">{msg}</span> : null}
+				</div>
+			) : (
+				<Card className="mt-2 px-4 py-3 text-sm">{currentName}</Card>
+			)}
+		</section>
 	);
 }
 

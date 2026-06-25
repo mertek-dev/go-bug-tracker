@@ -6,6 +6,14 @@ export interface User {
 	email: string;
 	display_name: string;
 	role: "admin" | "member";
+	totp_enabled?: boolean;
+}
+
+export interface ApiToken {
+	id: string;
+	name: string;
+	created_at: string;
+	last_used_at?: string;
 }
 
 export interface ProjectKey {
@@ -20,6 +28,13 @@ export interface Team {
 	id: string;
 	name: string;
 	slug: string;
+	project_count?: number;
+}
+
+export interface OrgSettings {
+	name: string;
+	default_retention_max_events: number;
+	updated_at: string;
 }
 
 export interface Project {
@@ -251,7 +266,7 @@ export const api = {
 	setupStatus: () => request<{ needs_setup: boolean }>("GET", "/setup/status"),
 	setup: (b: { email: string; password: string; display_name?: string }) =>
 		request<User>("POST", "/setup", b),
-	login: (b: { email: string; password: string }) =>
+	login: (b: { email: string; password: string; totp_code?: string }) =>
 		request<User>("POST", "/auth/login", b),
 	logout: () => request<void>("POST", "/auth/logout"),
 	me: () => request<User>("GET", "/auth/me"),
@@ -263,6 +278,29 @@ export const api = {
 	listSessions: () => request<Session[]>("GET", "/account/sessions"),
 	revokeSession: (id: string) =>
 		request<void>("DELETE", `/account/sessions/${id}`),
+
+	begin2FA: () =>
+		request<{ secret: string; otpauth_url: string; qr_png?: string }>(
+			"POST",
+			"/account/2fa/begin",
+		),
+	enable2FA: (code: string) =>
+		request<{ recovery_codes: string[] }>("POST", "/account/2fa/enable", {
+			code,
+		}),
+	disable2FA: (code: string) =>
+		request<void>("POST", "/account/2fa/disable", { code }),
+	recoveryStatus: () =>
+		request<{ remaining: number }>("GET", "/account/2fa/recovery-codes"),
+	regenerateRecoveryCodes: () =>
+		request<{ recovery_codes: string[] }>(
+			"POST",
+			"/account/2fa/recovery-codes",
+		),
+	listTokens: () => request<ApiToken[]>("GET", "/account/tokens"),
+	createToken: (name: string) =>
+		request<ApiToken & { token: string }>("POST", "/account/tokens", { name }),
+	revokeToken: (id: string) => request<void>("DELETE", `/account/tokens/${id}`),
 
 	listMembers: () => request<Member[]>("GET", "/members/"),
 	inviteMember: (b: { email: string; role: string }) =>
@@ -283,6 +321,13 @@ export const api = {
 	listTeams: () => request<Team[]>("GET", "/teams/"),
 	createTeam: (b: { name: string; slug?: string }) =>
 		request<Team>("POST", "/teams/", b),
+	updateTeam: (id: string, b: { name: string; slug?: string }) =>
+		request<Team>("PATCH", `/teams/${id}`, b),
+	deleteTeam: (id: string) => request<void>("DELETE", `/teams/${id}`),
+
+	getOrg: () => request<OrgSettings>("GET", "/org/"),
+	updateOrg: (b: { name: string; default_retention_max_events: number }) =>
+		request<OrgSettings>("PUT", "/org/", b),
 
 	listUsers: () => request<User[]>("GET", "/users"),
 
@@ -294,6 +339,8 @@ export const api = {
 		team_id?: string;
 	}) => request<Project>("POST", "/projects/", b),
 	getProject: (id: string) => request<Project>("GET", `/projects/${id}`),
+	updateProjectTeam: (id: string, teamID: string) =>
+		request<Project>("PATCH", `/projects/${id}`, { team_id: teamID }),
 	listArtifacts: (projectID: string, release: string) =>
 		request<Artifact[]>(
 			"GET",

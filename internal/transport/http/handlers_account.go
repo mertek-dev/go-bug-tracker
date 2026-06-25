@@ -1,10 +1,12 @@
 package http
 
 import (
+	"encoding/base64"
 	"errors"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	qrcode "github.com/skip2/go-qrcode"
 
 	"go-bug-tracker/internal/auth"
 )
@@ -82,6 +84,120 @@ func (s *Server) handleRevokeSession(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
+// --- 2FA (TOTP) ---
+
+func (s *Server) handleBeginTOTP(c *fiber.Ctx) error {
+	secret, url, err := s.auth.BeginTOTP(c.UserContext(), currentUser(c).ID)
+	if err != nil {
+		return err
+	}
+	resp := fiber.Map{"secret": secret, "otpauth_url": url}
+	if png, qerr := qrcode.Encode(url, qrcode.Medium, 256); qerr == nil {
+		resp["qr_png"] = "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
+	}
+	return ok(c, resp)
+}
+
+func (s *Server) handleEnableTOTP(c *fiber.Ctx) error {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	codes, err := s.auth.EnableTOTP(c.UserContext(), currentUser(c).ID, body.Code)
+	if err != nil {
+		return mapAccountError(err)
+	}
+	return ok(c, fiber.Map{"recovery_codes": codes})
+}
+
+func (s *Server) handleRecoveryCodesStatus(c *fiber.Ctx) error {
+	n, err := s.auth.RecoveryCodesRemaining(c.UserContext(), currentUser(c).ID)
+	if err != nil {
+		return err
+	}
+	return ok(c, fiber.Map{"remaining": n})
+}
+
+func (s *Server) handleRegenerateRecoveryCodes(c *fiber.Ctx) error {
+	codes, err := s.auth.RegenerateRecoveryCodes(c.UserContext(), currentUser(c).ID)
+	if err != nil {
+		return mapAccountError(err)
+	}
+	return ok(c, fiber.Map{"recovery_codes": codes})
+}
+
+func (s *Server) handleDisableTOTP(c *fiber.Ctx) error {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	if err := s.auth.DisableTOTP(c.UserContext(), currentUser(c).ID, body.Code); err != nil {
+		return mapAccountError(err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// --- API tokens ---
+
+type tokenView struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	CreatedAt  string `json:"created_at"`
+	LastUsedAt string `json:"last_used_at,omitempty"`
+}
+
+func toTokenView(t auth.APIToken) tokenView {
+	v := tokenView{ID: t.ID, Name: t.Name, CreatedAt: t.CreatedAt.UTC().Format(time.RFC3339)}
+	if t.LastUsedAt != nil {
+		v.LastUsedAt = t.LastUsedAt.UTC().Format(time.RFC3339)
+	}
+	return v
+}
+
+func (s *Server) handleListTokens(c *fiber.Ctx) error {
+	tokens, err := s.auth.ListAPITokens(c.UserContext(), currentUser(c).ID)
+	if err != nil {
+		return err
+	}
+	views := make([]tokenView, 0, len(tokens))
+	for _, t := range tokens {
+		views = append(views, toTokenView(t))
+	}
+	return ok(c, views)
+}
+
+func (s *Server) handleCreateToken(c *fiber.Ctx) error {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	raw, t, err := s.auth.CreateAPIToken(c.UserContext(), currentUser(c).ID, body.Name)
+	if err != nil {
+		return err
+	}
+	// The raw token is returned exactly once.
+	v := toTokenView(*t)
+	return created(c, fiber.Map{
+		"id": v.ID, "name": v.Name, "created_at": v.CreatedAt, "token": raw,
+	})
+}
+
+func (s *Server) handleRevokeToken(c *fiber.Ctx) error {
+	if err := s.auth.RevokeAPIToken(c.UserContext(), currentUser(c).ID, c.Params("id")); err != nil {
+		if errors.Is(err, auth.ErrTokenNotFound) {
+			return apiErr(fiber.StatusNotFound, "token_not_found", "token not found")
+		}
+		return err
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
 func mapAccountError(err error) error {
 	switch {
 	case errors.Is(err, auth.ErrInvalidCredentials):
@@ -92,6 +208,10 @@ func mapAccountError(err error) error {
 		return apiErr(fiber.StatusUnprocessableEntity, "invalid_email", "invalid email address")
 	case errors.Is(err, auth.ErrEmailTaken):
 		return apiErr(fiber.StatusConflict, "email_taken", "that email address is already in use")
+	case errors.Is(err, auth.ErrInvalidTOTP):
+		return apiErr(fiber.StatusUnprocessableEntity, "invalid_totp", "invalid two-factor code")
+	case errors.Is(err, auth.ErrTOTPNotPending):
+		return apiErr(fiber.StatusConflict, "totp_not_pending", "start 2FA setup first")
 	default:
 		return err
 	}

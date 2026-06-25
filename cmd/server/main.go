@@ -27,6 +27,7 @@ import (
 	"go-bug-tracker/internal/jobs"
 	applog "go-bug-tracker/internal/log"
 	"go-bug-tracker/internal/notify"
+	"go-bug-tracker/internal/org"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/quota"
 	"go-bug-tracker/internal/retention"
@@ -88,6 +89,7 @@ func run(args []string) error {
 	issuesSvc := issues.NewService(issues.NewRepository(db))
 	eventsSvc := events.NewService(events.NewRepository(db))
 	commentsSvc := comments.NewService(comments.NewRepository(db))
+	orgSvc := org.NewService(db)
 
 	// Optionally create the first admin from env (otherwise the web setup wizard handles it),
 	// and make sure there is always a team to assign projects to.
@@ -183,6 +185,7 @@ func run(args []string) error {
 		Quota:      quotaSvc,
 		Stats:      statsRec,
 		Sourcemaps: sourcemapsSvc,
+		Org:        orgSvc,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

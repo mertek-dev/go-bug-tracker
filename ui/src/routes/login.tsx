@@ -23,6 +23,8 @@ function LoginPage() {
 
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
+	const [totpCode, setTotpCode] = useState("");
+	const [needsTotp, setNeedsTotp] = useState(false);
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
 
@@ -31,12 +33,20 @@ function LoginPage() {
 		setBusy(true);
 		setError("");
 		try {
-			await login(email, password);
+			await login(email, password, totpCode || undefined);
 			navigate({ to: "/projects" });
 		} catch (err) {
-			setError(
-				err instanceof ApiError ? err.message : m.common_error_generic(),
-			);
+			if (err instanceof ApiError && err.code === "totp_required") {
+				setNeedsTotp(true);
+				setError("");
+			} else if (err instanceof ApiError && err.code === "invalid_totp") {
+				setNeedsTotp(true);
+				setError(err.message);
+			} else {
+				setError(
+					err instanceof ApiError ? err.message : m.common_error_generic(),
+				);
+			}
 		} finally {
 			setBusy(false);
 		}
@@ -66,6 +76,20 @@ function LoginPage() {
 						autoComplete="current-password"
 					/>
 				</Field>
+				{needsTotp ? (
+					<Field id="totp_code" label={m.login_totp_label()}>
+						<Input
+							id="totp_code"
+							inputMode="numeric"
+							autoComplete="one-time-code"
+							required
+							value={totpCode}
+							onChange={(e) => setTotpCode(e.target.value)}
+							// biome-ignore lint/a11y/noAutofocus: focus the 2FA field as soon as it appears
+							autoFocus
+						/>
+					</Field>
+				) : null}
 				{error ? <p className="text-error text-sm">{error}</p> : null}
 				<Button type="submit" className="w-full" disabled={busy}>
 					{m.login_submit()}

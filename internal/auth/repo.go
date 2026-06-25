@@ -12,6 +12,8 @@ var (
 	ErrUserNotFound = errors.New("user not found")
 	// ErrSessionNotFound is returned when a session is missing or expired.
 	ErrSessionNotFound = errors.New("session not found")
+	// ErrTokenNotFound is returned when no API token matches.
+	ErrTokenNotFound = errors.New("token not found")
 )
 
 // Repository persists users and sessions.
@@ -24,6 +26,11 @@ type Repository interface {
 
 	UpdateProfile(ctx context.Context, id, displayName, email string) error
 	UpdatePassword(ctx context.Context, id, passwordHash string) error
+	SetTOTP(ctx context.Context, id, secret string, enabled bool) error
+	ReplaceRecoveryCodes(ctx context.Context, userID string, hashes []string) error
+	ConsumeRecoveryCode(ctx context.Context, userID, hash string) (bool, error)
+	CountRecoveryCodes(ctx context.Context, userID string) (int, error)
+	DeleteRecoveryCodes(ctx context.Context, userID string) error
 	UpdateRole(ctx context.Context, id, role string) error
 	SetActive(ctx context.Context, id string, active bool) error
 	DeleteUser(ctx context.Context, id string) error
@@ -35,6 +42,11 @@ type Repository interface {
 	DeleteInvitation(ctx context.Context, id string) error
 	DeletePendingInvitationsForEmail(ctx context.Context, email string) error
 	MarkInvitationAccepted(ctx context.Context, id string, at time.Time) error
+
+	CreateToken(ctx context.Context, t APIToken, hash string) error
+	ListTokens(ctx context.Context, userID string) ([]APIToken, error)
+	DeleteToken(ctx context.Context, id, userID string) error
+	UserByTokenHash(ctx context.Context, hash string) (*User, error)
 
 	CreateSession(ctx context.Context, s Session) error
 	GetSession(ctx context.Context, id string) (*Session, error)
@@ -56,7 +68,7 @@ func (r *repo) CountUsers(ctx context.Context) (int, error) {
 
 func (r *repo) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, email, password_hash, display_name, role, is_active, created_at
+		`SELECT id, email, password_hash, display_name, role, is_active, COALESCE(totp_secret, ''), totp_enabled, created_at
 		 FROM users WHERE is_active = 1 ORDER BY display_name, email`)
 	if err != nil {
 		return nil, err
@@ -65,12 +77,13 @@ func (r *repo) ListUsers(ctx context.Context) ([]User, error) {
 	var out []User
 	for rows.Next() {
 		var u User
-		var active int
+		var active, totpEnabled int
 		var createdMS int64
-		if err := rows.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.Role, &active, &createdMS); err != nil {
+		if err := rows.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.Role, &active, &u.TOTPSecret, &totpEnabled, &createdMS); err != nil {
 			return nil, err
 		}
 		u.IsActive = active != 0
+		u.TOTPEnabled = totpEnabled != 0
 		u.CreatedAt = time.UnixMilli(createdMS)
 		out = append(out, u)
 	}
@@ -87,21 +100,21 @@ func (r *repo) CreateUser(ctx context.Context, u User) error {
 
 func (r *repo) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	return r.scanUser(r.db.QueryRowContext(ctx,
-		`SELECT id, email, password_hash, display_name, role, is_active, created_at
+		`SELECT id, email, password_hash, display_name, role, is_active, COALESCE(totp_secret, ''), totp_enabled, created_at
 		 FROM users WHERE email = ?`, email))
 }
 
 func (r *repo) GetUserByID(ctx context.Context, id string) (*User, error) {
 	return r.scanUser(r.db.QueryRowContext(ctx,
-		`SELECT id, email, password_hash, display_name, role, is_active, created_at
+		`SELECT id, email, password_hash, display_name, role, is_active, COALESCE(totp_secret, ''), totp_enabled, created_at
 		 FROM users WHERE id = ?`, id))
 }
 
 func (r *repo) scanUser(row *sql.Row) (*User, error) {
 	var u User
-	var active int
+	var active, totpEnabled int
 	var createdMS int64
-	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.Role, &active, &createdMS)
+	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.Role, &active, &u.TOTPSecret, &totpEnabled, &createdMS)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserNotFound
 	}
@@ -109,8 +122,64 @@ func (r *repo) scanUser(row *sql.Row) (*User, error) {
 		return nil, err
 	}
 	u.IsActive = active != 0
+	u.TOTPEnabled = totpEnabled != 0
 	u.CreatedAt = time.UnixMilli(createdMS)
 	return &u, nil
+}
+
+func (r *repo) SetTOTP(ctx context.Context, id, secret string, enabled bool) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE users SET totp_secret = ?, totp_enabled = ? WHERE id = ?`,
+		nullIfEmpty(secret), boolToInt(enabled), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+func (r *repo) ReplaceRecoveryCodes(ctx context.Context, userID string, hashes []string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM recovery_codes WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	now := time.Now().UnixMilli()
+	for _, h := range hashes {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO recovery_codes (user_id, code_hash, created_at) VALUES (?, ?, ?)`,
+			userID, h, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// ConsumeRecoveryCode deletes a matching unused code, reporting whether one was found.
+func (r *repo) ConsumeRecoveryCode(ctx context.Context, userID, hash string) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM recovery_codes WHERE user_id = ? AND code_hash = ?`, userID, hash)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+func (r *repo) CountRecoveryCodes(ctx context.Context, userID string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?`, userID).Scan(&n)
+	return n, err
+}
+
+func (r *repo) DeleteRecoveryCodes(ctx context.Context, userID string) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM recovery_codes WHERE user_id = ?`, userID)
+	return err
 }
 
 func (r *repo) UpdateProfile(ctx context.Context, id, displayName, email string) error {
@@ -278,6 +347,74 @@ func (r *repo) ListSessions(ctx context.Context, userID string) ([]Session, erro
 		out = append(out, s)
 	}
 	return out, rows.Err()
+}
+
+func (r *repo) CreateToken(ctx context.Context, t APIToken, hash string) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO api_tokens (id, user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?, ?)`,
+		t.ID, t.UserID, t.Name, hash, t.CreatedAt.UnixMilli())
+	return err
+}
+
+func (r *repo) ListTokens(ctx context.Context, userID string) ([]APIToken, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, user_id, name, created_at, last_used_at FROM api_tokens
+		 WHERE user_id = ? ORDER BY created_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []APIToken
+	for rows.Next() {
+		var t APIToken
+		var createdMS int64
+		var lastMS sql.NullInt64
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &createdMS, &lastMS); err != nil {
+			return nil, err
+		}
+		t.CreatedAt = time.UnixMilli(createdMS)
+		if lastMS.Valid {
+			ts := time.UnixMilli(lastMS.Int64)
+			t.LastUsedAt = &ts
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (r *repo) DeleteToken(ctx context.Context, id, userID string) error {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM api_tokens WHERE id = ? AND user_id = ?`, id, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrTokenNotFound
+	}
+	return nil
+}
+
+// UserByTokenHash resolves an active user from a token hash and stamps last_used_at.
+func (r *repo) UserByTokenHash(ctx context.Context, hash string) (*User, error) {
+	var tokenID string
+	var userID string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, user_id FROM api_tokens WHERE token_hash = ?`, hash).Scan(&tokenID, &userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrTokenNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	u, err := r.GetUserByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !u.IsActive {
+		return nil, ErrUserInactive
+	}
+	_, _ = r.db.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = ? WHERE id = ?`, time.Now().UnixMilli(), tokenID)
+	return u, nil
 }
 
 func (r *repo) CreateSession(ctx context.Context, s Session) error {

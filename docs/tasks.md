@@ -76,17 +76,19 @@ backend tasks within a phase can interleave.
 - [x] grouping uses resolved frames (resolver runs before `ComputeGrouping`); UI indicator — `source-mapped` badge + per-frame dot + original source context in `Stacktrace` — **headless-verified**
 - [x] tests (`-race`): VLQ round-trip, sourcemap parse/resolve-by-column/context-window, blob put/get/idempotent, service upload+resolve end-to-end (fixture), digest resolver-wiring (grouping + storage use resolved JSON); OpenAPI artifacts paths + Artifact schema (redocly valid)
 
-## Phase 5 — Settings & account management ◐
+## Phase 5 — Settings & account management ☑
 Scope (locked): single org · global roles (admin/member) · no per-team isolation.
-- [~] `/settings` shell + sub-nav (Profile · Security · Members live; Teams · Organization added as built); admin-only Members tab gated — **headless-verified**
+- [x] `/settings` shell + sub-nav (Profile · Security · Members · Teams · Organization); admin-only tabs (Members/Teams/Org) gated client + server — **headless-verified**
 - [x] Profile: update display_name/email/password (`PATCH /account/profile`, `POST /account/password`) — **live-verified**
-- [~] Security: active **sessions** list + revoke (`GET/DELETE /account/sessions`) done + verified; 2FA (TOTP) + API token management pending
+- [x] Security: active **sessions** list + revoke; **2FA (TOTP)** stdlib enroll/enable/disable (QR via `skip2/go-qrcode`) + login enforcement (`totp_required`/`invalid_totp`); **API tokens** create/list/revoke (sha256-hashed, shown once) + **Bearer auth** in `requireAuth` — all **live + headless-verified**
 - [x] Members: **invite** (signed link, migration 0009 `invitations`) + accept (`/accept-invite` → creates user + signs in) + list + role (admin/member) + deactivate/remove; last-admin + self guards — **live-verified** (invite→accept→login, 403 for members, 409 last-admin)
-- [ ] Teams: create/rename/delete + assign projects (management UI)
-- [ ] Organization: single-org settings (name + defaults)
-- [x] enforce global role server-side: `requireAdmin` on all `/members` mutations (first authz beyond authenticated) — **live-verified** (member → 403)
-- [x] tests (`-race`): UpdateProfile, ChangePassword, sessions; Invite/Accept (replace-pending, expired, single-use), last-admin/self guards, RemoveMember; OpenAPI account+members+invites paths + Member/Invitation/Session schemas (redocly valid)
-- [~] i18n: en+vi keys for shipped settings UI (profile/security/members + accept page); teams/org pending
+- [x] Teams: create/rename/delete (guards: last-team, has-projects) + project counts + assign projects (team selector on project settings, `PATCH /projects/:id`) — **live + headless-verified**
+- [x] Organization: single-org settings (`org_settings` migration 0010, `GET/PUT /org`, name + default retention) — **headless-verified**
+- [x] enforce global role server-side: `requireAdmin` on `/members`, `/teams` (mutations), `/org` (PUT), `/projects/:id` (PATCH) — **live-verified** (member → 403)
+- [x] tests (`-race`): UpdateProfile, ChangePassword, sessions; Invite/Accept (replace-pending, expired, single-use), last-admin/self guards, RemoveMember; teams Update/Delete-guards/ListWithCounts; org get-default/update; OpenAPI account+members+invites+teams+org+project-patch paths + Member/Invitation/Session/OrgSettings schemas (redocly valid)
+- [x] i18n: en+vi keys for all shipped settings UI (profile/security/members/teams/organization + accept page + login 2FA)
+- [x] tests (`-race`): TOTP RFC vector + skew, 2FA enroll/enable/login-enforce/disable, API token create/auth/revoke + bearer; OpenAPI account 2fa/tokens paths + APIToken schema + login totp_code (redocly valid)
+- [x] 2FA **recovery codes** (migration 0012): 10 one-time codes issued on enable (shown once), accepted in the login 2FA field (single-use), regenerate + remaining-count, cleared on disable — tested (`-race`) + **E2E headless-verified** (enable → codes shown → logged in with a recovery code); OpenAPI updated (redocly valid)
 
 ## Phase 6 — Releases & health
 - [ ] releases + deploys API/UI; event→release association

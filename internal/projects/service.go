@@ -120,6 +120,14 @@ func (s *Service) Get(ctx context.Context, id string) (*Project, error) {
 	return p, nil
 }
 
+// SetTeam reassigns a project to a team and returns the updated project.
+func (s *Service) SetTeam(ctx context.Context, id, teamID string) (*Project, error) {
+	if err := s.repo.SetTeam(ctx, id, teamID); err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, id)
+}
+
 // DSN renders the Sentry DSN for a project key:
 // {scheme}://{sentry_key}@{host}/{project_number}
 func (s *Service) DSN(p Project, key ProjectKey) string {

@@ -71,7 +71,7 @@ func TestLoginAndAuthenticate(t *testing.T) {
 		t.Fatalf("setup: %v", err)
 	}
 
-	sess, u, err := s.Login(ctx, "admin@example.com", "supersecret", "agent", "1.2.3.4")
+	sess, u, err := s.Login(ctx, "admin@example.com", "supersecret", "", "agent", "1.2.3.4")
 	if err != nil {
 		t.Fatalf("Login: %v", err)
 	}
@@ -88,10 +88,10 @@ func TestLoginAndAuthenticate(t *testing.T) {
 	}
 
 	// Wrong password and unknown email both yield ErrInvalidCredentials.
-	if _, _, err := s.Login(ctx, "admin@example.com", "nope", "", ""); !errors.Is(err, ErrInvalidCredentials) {
+	if _, _, err := s.Login(ctx, "admin@example.com", "nope", "", "", ""); !errors.Is(err, ErrInvalidCredentials) {
 		t.Errorf("bad password err = %v, want ErrInvalidCredentials", err)
 	}
-	if _, _, err := s.Login(ctx, "ghost@example.com", "whatever", "", ""); !errors.Is(err, ErrInvalidCredentials) {
+	if _, _, err := s.Login(ctx, "ghost@example.com", "whatever", "", "", ""); !errors.Is(err, ErrInvalidCredentials) {
 		t.Errorf("unknown email err = %v, want ErrInvalidCredentials", err)
 	}
 }
@@ -100,7 +100,7 @@ func TestLogoutInvalidatesSession(t *testing.T) {
 	ctx := context.Background()
 	s := newService(t)
 	_, _ = s.Setup(ctx, "admin@example.com", "supersecret", "")
-	sess, _, _ := s.Login(ctx, "admin@example.com", "supersecret", "", "")
+	sess, _, _ := s.Login(ctx, "admin@example.com", "supersecret", "", "", "")
 
 	if err := s.Logout(ctx, sess.ID); err != nil {
 		t.Fatalf("Logout: %v", err)

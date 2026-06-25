@@ -112,6 +112,34 @@ func (s *Server) handleGetProject(c *fiber.Ctx) error {
 	return ok(c, s.projectView(p))
 }
 
+// handleUpdateProject currently supports reassigning a project to a team (admin).
+func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
+	var body struct {
+		TeamID *string `json:"team_id"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	ctx := c.UserContext()
+	if body.TeamID == nil {
+		return apiErr(fiber.StatusUnprocessableEntity, "no_op", "nothing to update")
+	}
+	teamID := strings.TrimSpace(*body.TeamID)
+	if teamID != "" {
+		if _, err := s.teams.GetByID(ctx, teamID); err != nil {
+			if errors.Is(err, teams.ErrTeamNotFound) {
+				return apiErr(fiber.StatusUnprocessableEntity, "invalid_team", "team not found")
+			}
+			return err
+		}
+	}
+	p, err := s.projects.SetTeam(ctx, c.Params("id"), teamID)
+	if err != nil {
+		return mapProjectError(err)
+	}
+	return ok(c, s.projectView(p))
+}
+
 func mapProjectError(err error) error {
 	switch {
 	case errors.Is(err, projects.ErrProjectNotFound):

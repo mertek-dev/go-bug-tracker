@@ -16,7 +16,19 @@ type User struct {
 	DisplayName  string
 	Role         string
 	IsActive     bool
+	TOTPSecret   string
+	TOTPEnabled  bool
 	CreatedAt    time.Time
+}
+
+// APIToken is a personal access token. Only its SHA-256 hash is stored; the raw
+// value is shown to the user once at creation.
+type APIToken struct {
+	ID         string
+	UserID     string
+	Name       string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
 }
 
 // Invitation is a pending request for someone to join (single org). It is

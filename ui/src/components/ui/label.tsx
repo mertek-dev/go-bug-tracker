@@ -7,7 +7,7 @@ export function Label({
 }: LabelHTMLAttributes<HTMLLabelElement>) {
 	return (
 		<label
-			className={cn("text-sm font-medium text-fg", className)}
+			className={cn("block font-medium text-fg text-sm", className)}
 			{...props}
 		/>
 	);

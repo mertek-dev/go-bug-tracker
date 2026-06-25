@@ -13,10 +13,14 @@ var ErrTeamNotFound = errors.New("team not found")
 // Repository persists teams.
 type Repository interface {
 	Create(ctx context.Context, t Team) error
+	Update(ctx context.Context, id, name, slug string) error
+	Delete(ctx context.Context, id string) error
 	List(ctx context.Context) ([]Team, error)
 	GetByID(ctx context.Context, id string) (*Team, error)
 	Count(ctx context.Context) (int, error)
 	SlugExists(ctx context.Context, slug string) (bool, error)
+	// ProjectCounts returns the number of projects per team id.
+	ProjectCounts(ctx context.Context) (map[string]int, error)
 }
 
 type repo struct{ db *sql.DB }
@@ -29,6 +33,48 @@ func (r *repo) Create(ctx context.Context, t Team) error {
 		`INSERT INTO teams (id, name, slug, created_at) VALUES (?, ?, ?, ?)`,
 		t.ID, t.Name, t.Slug, t.CreatedAt.UnixMilli())
 	return err
+}
+
+func (r *repo) Update(ctx context.Context, id, name, slug string) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE teams SET name = ?, slug = ? WHERE id = ?`, name, slug, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrTeamNotFound
+	}
+	return nil
+}
+
+func (r *repo) Delete(ctx context.Context, id string) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM teams WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrTeamNotFound
+	}
+	return nil
+}
+
+func (r *repo) ProjectCounts(ctx context.Context) (map[string]int, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT COALESCE(team_id, ''), COUNT(*) FROM projects GROUP BY team_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }
 
 func (r *repo) List(ctx context.Context) ([]Team, error) {

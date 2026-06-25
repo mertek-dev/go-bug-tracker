@@ -33,7 +33,7 @@ func TestInviteAndAccept(t *testing.T) {
 	if !u.IsActive || u.Role != RoleMember || u.Email != "dev@example.com" || sess.ID == "" {
 		t.Fatalf("accepted user = %+v sess=%+v", u, sess)
 	}
-	if _, _, err := s.Login(ctx, "dev@example.com", "devsecret1", "", ""); err != nil {
+	if _, _, err := s.Login(ctx, "dev@example.com", "devsecret1", "", "", ""); err != nil {
 		t.Fatalf("login after accept: %v", err)
 	}
 	// Token is single-use.

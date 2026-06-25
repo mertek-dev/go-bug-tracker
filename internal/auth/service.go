@@ -22,7 +22,13 @@ var (
 	ErrInvalidRole        = errors.New("role must be admin or member")
 	ErrLastAdmin          = errors.New("cannot remove or demote the last active admin")
 	ErrSelfTarget         = errors.New("you cannot perform this action on your own account")
+	ErrTOTPRequired       = errors.New("two-factor code required")
+	ErrInvalidTOTP        = errors.New("invalid two-factor code")
+	ErrTOTPNotPending     = errors.New("no pending two-factor enrollment")
 )
+
+// TOTPIssuer labels the account in authenticator apps.
+const TOTPIssuer = "Go Bug Tracker"
 
 // DefaultSessionTTL is how long a login session lasts.
 const DefaultSessionTTL = 30 * 24 * time.Hour
@@ -310,6 +316,126 @@ func (s *Service) RemoveMember(ctx context.Context, actorID, id string) error {
 	return s.repo.DeleteUser(ctx, id)
 }
 
+// BeginTOTP starts 2FA enrollment: it generates and stores a secret (not yet
+// enabled) and returns the secret + otpauth URL for a QR code.
+func (s *Service) BeginTOTP(ctx context.Context, userID string) (secret, otpauthURL string, err error) {
+	u, err := s.repo.GetUserByID(ctx, userID)
+	if err != nil {
+		return "", "", err
+	}
+	secret, err = newTOTPSecret()
+	if err != nil {
+		return "", "", err
+	}
+	if err := s.repo.SetTOTP(ctx, userID, secret, false); err != nil {
+		return "", "", err
+	}
+	return secret, totpURL(TOTPIssuer, u.Email, secret), nil
+}
+
+// EnableTOTP confirms enrollment: it validates a code against the pending secret,
+// marks 2FA enabled, and issues a fresh set of one-time recovery codes (returned
+// in plaintext exactly once).
+func (s *Service) EnableTOTP(ctx context.Context, userID, code string) ([]string, error) {
+	u, err := s.repo.GetUserByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if u.TOTPSecret == "" {
+		return nil, ErrTOTPNotPending
+	}
+	if !validateTOTP(u.TOTPSecret, code, s.now()) {
+		return nil, ErrInvalidTOTP
+	}
+	if err := s.repo.SetTOTP(ctx, userID, u.TOTPSecret, true); err != nil {
+		return nil, err
+	}
+	return s.issueRecoveryCodes(ctx, userID)
+}
+
+// RegenerateRecoveryCodes replaces a user's recovery codes (2FA must be on).
+func (s *Service) RegenerateRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
+	u, err := s.repo.GetUserByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !u.TOTPEnabled {
+		return nil, ErrTOTPNotPending
+	}
+	return s.issueRecoveryCodes(ctx, userID)
+}
+
+// RecoveryCodesRemaining reports how many unused backup codes a user has.
+func (s *Service) RecoveryCodesRemaining(ctx context.Context, userID string) (int, error) {
+	return s.repo.CountRecoveryCodes(ctx, userID)
+}
+
+func (s *Service) issueRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
+	codes, err := newRecoveryCodes()
+	if err != nil {
+		return nil, err
+	}
+	hashes := make([]string, len(codes))
+	for i, c := range codes {
+		hashes[i] = hashToken(normalizeRecoveryCode(c))
+	}
+	if err := s.repo.ReplaceRecoveryCodes(ctx, userID, hashes); err != nil {
+		return nil, err
+	}
+	return codes, nil
+}
+
+// DisableTOTP turns 2FA off after validating a current code, and clears recovery codes.
+func (s *Service) DisableTOTP(ctx context.Context, userID, code string) error {
+	u, err := s.repo.GetUserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !u.TOTPEnabled {
+		return nil
+	}
+	if !validateTOTP(u.TOTPSecret, code, s.now()) {
+		return ErrInvalidTOTP
+	}
+	if err := s.repo.SetTOTP(ctx, userID, "", false); err != nil {
+		return err
+	}
+	return s.repo.DeleteRecoveryCodes(ctx, userID)
+}
+
+// CreateAPIToken mints a personal access token, returning the raw value (shown once).
+func (s *Service) CreateAPIToken(ctx context.Context, userID, name string) (string, *APIToken, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "token"
+	}
+	raw := "gbt_" + newToken()
+	t := APIToken{ID: ids.New(), UserID: userID, Name: name, CreatedAt: s.now()}
+	if err := s.repo.CreateToken(ctx, t, hashToken(raw)); err != nil {
+		return "", nil, err
+	}
+	return raw, &t, nil
+}
+
+// ListAPITokens returns a user's tokens (no secrets).
+func (s *Service) ListAPITokens(ctx context.Context, userID string) ([]APIToken, error) {
+	return s.repo.ListTokens(ctx, userID)
+}
+
+// RevokeAPIToken deletes one of the user's tokens.
+func (s *Service) RevokeAPIToken(ctx context.Context, userID, id string) error {
+	return s.repo.DeleteToken(ctx, id, userID)
+}
+
+// AuthenticateToken resolves a raw bearer token to its active user.
+func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*User, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, ErrTokenNotFound
+	}
+	return s.repo.UserByTokenHash(ctx, hashToken(raw))
+}
+
 // guardLastAdmin returns ErrLastAdmin when only one active admin remains.
 func (s *Service) guardLastAdmin(ctx context.Context) error {
 	n, err := s.repo.CountActiveAdmins(ctx)
@@ -323,8 +449,10 @@ func (s *Service) guardLastAdmin(ctx context.Context) error {
 }
 
 // Login verifies credentials and starts a session. It returns ErrInvalidCredentials
-// for both unknown emails and bad passwords (no account enumeration).
-func (s *Service) Login(ctx context.Context, email, password, userAgent, ip string) (*Session, *User, error) {
+// for both unknown emails and bad passwords (no account enumeration). When the
+// account has 2FA enabled, a valid totpCode is required: an empty code yields
+// ErrTOTPRequired (so the client can prompt) and a wrong code ErrInvalidTOTP.
+func (s *Service) Login(ctx context.Context, email, password, totpCode, userAgent, ip string) (*Session, *User, error) {
 	email = strings.TrimSpace(strings.ToLower(email))
 	u, err := s.repo.GetUserByEmail(ctx, email)
 	if errors.Is(err, ErrUserNotFound) {
@@ -338,6 +466,21 @@ func (s *Service) Login(ctx context.Context, email, password, userAgent, ip stri
 	}
 	if !u.IsActive {
 		return nil, nil, ErrUserInactive
+	}
+	if u.TOTPEnabled {
+		if strings.TrimSpace(totpCode) == "" {
+			return nil, nil, ErrTOTPRequired
+		}
+		// Accept either a live TOTP code or a one-time recovery code.
+		if !validateTOTP(u.TOTPSecret, totpCode, s.now()) {
+			used, err := s.repo.ConsumeRecoveryCode(ctx, u.ID, hashToken(normalizeRecoveryCode(totpCode)))
+			if err != nil {
+				return nil, nil, err
+			}
+			if !used {
+				return nil, nil, ErrInvalidTOTP
+			}
+		}
 	}
 	sess, err := s.startSession(ctx, u, userAgent, ip)
 	if err != nil {

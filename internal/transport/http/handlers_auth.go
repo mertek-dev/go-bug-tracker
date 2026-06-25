@@ -13,10 +13,14 @@ type userView struct {
 	Email       string `json:"email"`
 	DisplayName string `json:"display_name"`
 	Role        string `json:"role"`
+	TOTPEnabled bool   `json:"totp_enabled"`
 }
 
 func toUserView(u *auth.User) userView {
-	return userView{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Role: u.Role}
+	return userView{
+		ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Role: u.Role,
+		TOTPEnabled: u.TOTPEnabled,
+	}
 }
 
 func (s *Server) handleListUsers(c *fiber.Ctx) error {
@@ -52,8 +56,8 @@ func (s *Server) handleSetup(c *fiber.Ctx) error {
 	if err != nil {
 		return mapAuthError(err)
 	}
-	// Log the new admin in immediately.
-	sess, _, err := s.auth.Login(c.UserContext(), body.Email, body.Password, c.Get("User-Agent"), c.IP())
+	// Log the new admin in immediately (no 2FA on a brand-new account).
+	sess, _, err := s.auth.Login(c.UserContext(), body.Email, body.Password, "", c.Get("User-Agent"), c.IP())
 	if err != nil {
 		return err
 	}
@@ -65,11 +69,12 @@ func (s *Server) handleLogin(c *fiber.Ctx) error {
 	var body struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
+		TOTPCode string `json:"totp_code"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
 	}
-	sess, user, err := s.auth.Login(c.UserContext(), body.Email, body.Password, c.Get("User-Agent"), c.IP())
+	sess, user, err := s.auth.Login(c.UserContext(), body.Email, body.Password, body.TOTPCode, c.Get("User-Agent"), c.IP())
 	if err != nil {
 		return mapAuthError(err)
 	}
@@ -91,6 +96,10 @@ func (s *Server) handleMe(c *fiber.Ctx) error {
 
 func mapAuthError(err error) error {
 	switch {
+	case errors.Is(err, auth.ErrTOTPRequired):
+		return apiErr(fiber.StatusUnauthorized, "totp_required", "two-factor code required")
+	case errors.Is(err, auth.ErrInvalidTOTP):
+		return apiErr(fiber.StatusUnauthorized, "invalid_totp", "invalid two-factor code")
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		return apiErr(fiber.StatusUnauthorized, "invalid_credentials", "email or password incorrect")
 	case errors.Is(err, auth.ErrAlreadyInitialized):

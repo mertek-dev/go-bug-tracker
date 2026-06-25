@@ -99,6 +99,7 @@ paths:
               properties:
                 email: { type: string, format: email }
                 password: { type: string }
+                totp_code: { type: string, description: "required when the account has 2FA enabled" }
       responses:
         "200":
           description: Logged in
@@ -106,7 +107,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserEnvelope"
-        "401": { $ref: "#/components/responses/Error" }
+        "401":
+          description: >
+            Invalid credentials, or 2FA needed — error code `totp_required`
+            (resubmit with `totp_code`) / `invalid_totp`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /api/_/auth/logout:
     post:
@@ -190,6 +197,143 @@ paths:
     delete:
       tags: [account]
       summary: Revoke one of the current user's sessions
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Revoked }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/account/2fa/begin:
+    post:
+      tags: [account]
+      summary: Begin TOTP enrollment (returns secret + otpauth URL + QR PNG)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      secret: { type: string }
+                      otpauth_url: { type: string }
+                      qr_png: { type: string, description: "data:image/png;base64 QR" }
+
+  /api/_/account/2fa/enable:
+    post:
+      tags: [account]
+      summary: Confirm + enable TOTP; returns one-time recovery codes
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [code], properties: { code: { type: string } } }
+      responses:
+        "200":
+          description: Enabled (recovery codes returned once)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      recovery_codes: { type: array, items: { type: string } }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/account/2fa/disable:
+    post:
+      tags: [account]
+      summary: Disable TOTP (requires a current code)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [code], properties: { code: { type: string } } }
+      responses:
+        "204": { description: Disabled }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/account/2fa/recovery-codes:
+    get:
+      tags: [account]
+      summary: How many unused 2FA recovery codes remain
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: object, properties: { remaining: { type: integer } } }
+    post:
+      tags: [account]
+      summary: Regenerate recovery codes (replaces the prior set), returned once
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      recovery_codes: { type: array, items: { type: string } }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /api/_/account/tokens:
+    get:
+      tags: [account]
+      summary: List the current user's API tokens
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/APIToken" } }
+    post:
+      tags: [account]
+      summary: Create an API token — returns the raw value once
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { name: { type: string } } }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/APIToken"
+                      - type: object
+                        properties:
+                          token: { type: string, description: "raw token, shown only once" }
+
+  /api/_/account/tokens/{id}:
+    delete:
+      tags: [account]
+      summary: Revoke an API token
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
@@ -424,6 +568,79 @@ paths:
                 properties: { data: { $ref: "#/components/schemas/Team" } }
         "409": { $ref: "#/components/responses/Error" }
 
+  /api/_/teams/{id}:
+    patch:
+      tags: [teams]
+      summary: Rename a team / change its slug (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                slug: { type: string, description: "optional; keeps current slug when omitted" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Team" } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [teams]
+      summary: Delete a team (admin) — blocked if it owns projects or is the last team
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Deleted }
+        "409": { $ref: "#/components/responses/Error" }
+
+  # ---------------- App API: organization ----------------
+  /api/_/org:
+    get:
+      tags: [org]
+      summary: Get organization settings
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/OrgSettings" } }
+    put:
+      tags: [org]
+      summary: Update organization settings (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                default_retention_max_events: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/OrgSettings" } }
+        "422": { $ref: "#/components/responses/Error" }
+
   # ---------------- App API: projects ----------------
   /api/_/projects:
     get:
@@ -482,6 +699,29 @@ paths:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Project" } }
         "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [projects]
+      summary: Reassign a project to a team (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                team_id: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Project" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
 
   # ---------------- App API: issues ----------------
   /api/_/projects/{id}/issues:
@@ -857,6 +1097,13 @@ components:
         id: { type: string }
         name: { type: string }
         slug: { type: string }
+        project_count: { type: integer }
+    OrgSettings:
+      type: object
+      properties:
+        name: { type: string }
+        default_retention_max_events: { type: integer }
+        updated_at: { type: string, format: date-time }
     User:
       type: object
       properties:
@@ -864,6 +1111,14 @@ components:
         email: { type: string, format: email }
         display_name: { type: string }
         role: { type: string, enum: [admin, member] }
+        totp_enabled: { type: boolean }
+    APIToken:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time }
     UserEnvelope:
       type: object
       properties:

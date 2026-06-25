@@ -36,10 +36,17 @@ function SettingsLayout() {
 					label={m.settings_nav_security()}
 				/>
 				{isAdmin ? (
-					<SettingsTab
-						to="/settings/members"
-						label={m.settings_nav_members()}
-					/>
+					<>
+						<SettingsTab
+							to="/settings/members"
+							label={m.settings_nav_members()}
+						/>
+						<SettingsTab to="/settings/teams" label={m.settings_nav_teams()} />
+						<SettingsTab
+							to="/settings/organization"
+							label={m.settings_nav_org()}
+						/>
+					</>
 				) : null}
 			</nav>
 			<Outlet />

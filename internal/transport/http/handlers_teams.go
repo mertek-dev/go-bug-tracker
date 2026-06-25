@@ -9,9 +9,10 @@ import (
 )
 
 type teamView struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Slug string `json:"slug"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Slug         string `json:"slug"`
+	ProjectCount int    `json:"project_count"`
 }
 
 func toTeamView(t teams.Team) teamView {
@@ -19,13 +20,15 @@ func toTeamView(t teams.Team) teamView {
 }
 
 func (s *Server) handleListTeams(c *fiber.Ctx) error {
-	ts, err := s.teams.List(c.UserContext())
+	ts, err := s.teams.ListWithCounts(c.UserContext())
 	if err != nil {
 		return err
 	}
 	views := make([]teamView, 0, len(ts))
 	for _, t := range ts {
-		views = append(views, toTeamView(t))
+		views = append(views, teamView{
+			ID: t.ID, Name: t.Name, Slug: t.Slug, ProjectCount: t.ProjectCount,
+		})
 	}
 	return ok(c, views)
 }
@@ -45,12 +48,40 @@ func (s *Server) handleCreateTeam(c *fiber.Ctx) error {
 	return created(c, toTeamView(*t))
 }
 
+func (s *Server) handleUpdateTeam(c *fiber.Ctx) error {
+	var body struct {
+		Name string `json:"name"`
+		Slug string `json:"slug"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	t, err := s.teams.Update(c.UserContext(), c.Params("id"), body.Name, body.Slug)
+	if err != nil {
+		return mapTeamError(err)
+	}
+	return ok(c, toTeamView(*t))
+}
+
+func (s *Server) handleDeleteTeam(c *fiber.Ctx) error {
+	if err := s.teams.Delete(c.UserContext(), c.Params("id")); err != nil {
+		return mapTeamError(err)
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
 func mapTeamError(err error) error {
 	switch {
+	case errors.Is(err, teams.ErrTeamNotFound):
+		return apiErr(fiber.StatusNotFound, "team_not_found", "team not found")
 	case errors.Is(err, teams.ErrInvalidName):
 		return apiErr(fiber.StatusUnprocessableEntity, "invalid_name", "team name must not be empty")
 	case errors.Is(err, teams.ErrSlugTaken):
 		return apiErr(fiber.StatusConflict, "slug_taken", "that slug is already in use")
+	case errors.Is(err, teams.ErrLastTeam):
+		return apiErr(fiber.StatusConflict, "last_team", "cannot delete the last team")
+	case errors.Is(err, teams.ErrTeamHasProjects):
+		return apiErr(fiber.StatusConflict, "team_has_projects", "reassign this team's projects before deleting it")
 	default:
 		return err
 	}

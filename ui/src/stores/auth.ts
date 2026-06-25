@@ -9,7 +9,7 @@ interface AuthState {
 	needsSetup: boolean;
 	/** Load setup-status + current user once on app start. */
 	bootstrap: () => Promise<void>;
-	login: (email: string, password: string) => Promise<void>;
+	login: (email: string, password: string, totpCode?: string) => Promise<void>;
 	setup: (input: {
 		email: string;
 		password: string;
@@ -43,8 +43,8 @@ export const useAuth = create<AuthState>((set) => ({
 		}
 	},
 
-	login: async (email, password) => {
-		const user = await api.login({ email, password });
+	login: async (email, password, totpCode) => {
+		const user = await api.login({ email, password, totp_code: totpCode });
 		set({ user, needsSetup: false });
 	},
 

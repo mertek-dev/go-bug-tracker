@@ -1,6 +1,7 @@
 package http
 
 import (
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -13,9 +14,20 @@ const (
 	localsUserKey     = "user"
 )
 
-// requireAuth rejects requests without a valid session cookie and stashes the
-// authenticated user in c.Locals.
+// requireAuth accepts either a session cookie or an `Authorization: Bearer
+// <token>` personal access token, and stashes the authenticated user in c.Locals.
 func (s *Server) requireAuth(c *fiber.Ctx) error {
+	// Bearer token (API clients) takes precedence when present.
+	if h := c.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
+		raw := strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))
+		user, err := s.auth.AuthenticateToken(c.UserContext(), raw)
+		if err != nil {
+			return apiErr(fiber.StatusUnauthorized, "unauthenticated", "invalid API token")
+		}
+		c.Locals(localsUserKey, user)
+		return c.Next()
+	}
+
 	sid := c.Cookies(sessionCookieName)
 	if sid == "" {
 		return apiErr(fiber.StatusUnauthorized, "unauthenticated", "authentication required")

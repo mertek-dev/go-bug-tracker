@@ -15,6 +15,7 @@ type Repository interface {
 	// Create allocates the next project_number and inserts the project together
 	// with its initial key in one transaction, setting p.ProjectNumber.
 	Create(ctx context.Context, p *Project, key *ProjectKey) error
+	SetTeam(ctx context.Context, id, teamID string) error
 	List(ctx context.Context) ([]Project, error)
 	GetByID(ctx context.Context, id string) (*Project, error)
 	GetByNumber(ctx context.Context, number int64) (*Project, error)
@@ -89,6 +90,17 @@ func (r *repo) GetByID(ctx context.Context, id string) (*Project, error) {
 
 func (r *repo) GetByNumber(ctx context.Context, number int64) (*Project, error) {
 	return scanProjectRow(r.db.QueryRowContext(ctx, `SELECT `+projectColumns+` FROM projects WHERE project_number = ?`, number))
+}
+
+func (r *repo) SetTeam(ctx context.Context, id, teamID string) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE projects SET team_id = ? WHERE id = ?`, nullStr(teamID), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrProjectNotFound
+	}
+	return nil
 }
 
 func (r *repo) SlugExists(ctx context.Context, slug string) (bool, error) {

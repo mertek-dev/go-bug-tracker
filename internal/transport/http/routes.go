@@ -34,6 +34,14 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	acct.Post("/password", s.handleChangePassword)
 	acct.Get("/sessions", s.handleListSessions)
 	acct.Delete("/sessions/:id", s.handleRevokeSession)
+	acct.Post("/2fa/begin", s.handleBeginTOTP)
+	acct.Post("/2fa/enable", s.handleEnableTOTP)
+	acct.Post("/2fa/disable", s.handleDisableTOTP)
+	acct.Get("/2fa/recovery-codes", s.handleRecoveryCodesStatus)
+	acct.Post("/2fa/recovery-codes", s.handleRegenerateRecoveryCodes)
+	acct.Get("/tokens", s.handleListTokens)
+	acct.Post("/tokens", s.handleCreateToken)
+	acct.Delete("/tokens/:id", s.handleRevokeToken)
 
 	// Member + invite management is admin-only.
 	mem := api.Group("/members", s.requireAuth, s.requireAdmin)
@@ -50,12 +58,19 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 
 	team := api.Group("/teams", s.requireAuth)
 	team.Get("/", s.handleListTeams)
-	team.Post("/", s.handleCreateTeam)
+	team.Post("/", s.requireAdmin, s.handleCreateTeam)
+	team.Patch("/:id", s.requireAdmin, s.handleUpdateTeam)
+	team.Delete("/:id", s.requireAdmin, s.handleDeleteTeam)
+
+	org := api.Group("/org", s.requireAuth)
+	org.Get("/", s.handleGetOrg)
+	org.Put("/", s.requireAdmin, s.handleUpdateOrg)
 
 	proj := api.Group("/projects", s.requireAuth)
 	proj.Get("/", s.handleListProjects)
 	proj.Post("/", s.handleCreateProject)
 	proj.Get("/:id", s.handleGetProject)
+	proj.Patch("/:id", s.requireAdmin, s.handleUpdateProject)
 	proj.Get("/:id/issues", s.handleListIssues)
 	proj.Get("/:id/ingest-stats", s.handleIngestStats)
 	proj.Get("/:id/artifacts", s.handleListArtifacts)

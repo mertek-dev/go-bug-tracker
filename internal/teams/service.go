@@ -17,7 +17,17 @@ var (
 	ErrInvalidName = errors.New("team name must not be empty")
 	// ErrSlugTaken is returned when a requested slug is already in use.
 	ErrSlugTaken = errors.New("slug already in use")
+	// ErrLastTeam is returned when deleting would leave no teams.
+	ErrLastTeam = errors.New("cannot delete the last team")
+	// ErrTeamHasProjects is returned when deleting a team that still owns projects.
+	ErrTeamHasProjects = errors.New("team still has projects; reassign them first")
 )
+
+// TeamWithCount is a team plus its project count, for the management UI.
+type TeamWithCount struct {
+	Team
+	ProjectCount int
+}
 
 // Service is the teams application service.
 type Service struct {
@@ -61,6 +71,74 @@ func (s *Service) Create(ctx context.Context, name, slug string) (*Team, error) 
 
 // List returns all teams.
 func (s *Service) List(ctx context.Context) ([]Team, error) { return s.repo.List(ctx) }
+
+// ListWithCounts returns all teams with their project counts.
+func (s *Service) ListWithCounts(ctx context.Context) ([]TeamWithCount, error) {
+	ts, err := s.repo.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	counts, err := s.repo.ProjectCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TeamWithCount, 0, len(ts))
+	for _, t := range ts {
+		out = append(out, TeamWithCount{Team: t, ProjectCount: counts[t.ID]})
+	}
+	return out, nil
+}
+
+// Update renames a team and optionally changes its slug (slug "" keeps the current one).
+func (s *Service) Update(ctx context.Context, id, name, slug string) (*Team, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, ErrInvalidName
+	}
+	t, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	finalSlug := t.Slug
+	if sp := strings.TrimSpace(slug); sp != "" {
+		finalSlug = slugify(sp)
+		if finalSlug != t.Slug {
+			taken, err := s.repo.SlugExists(ctx, finalSlug)
+			if err != nil {
+				return nil, err
+			}
+			if taken {
+				return nil, ErrSlugTaken
+			}
+		}
+	}
+	if err := s.repo.Update(ctx, id, name, finalSlug); err != nil {
+		return nil, err
+	}
+	return s.repo.GetByID(ctx, id)
+}
+
+// Delete removes a team, refusing to delete the last team or one that still owns projects.
+func (s *Service) Delete(ctx context.Context, id string) error {
+	if _, err := s.repo.GetByID(ctx, id); err != nil {
+		return err
+	}
+	n, err := s.repo.Count(ctx)
+	if err != nil {
+		return err
+	}
+	if n <= 1 {
+		return ErrLastTeam
+	}
+	counts, err := s.repo.ProjectCounts(ctx)
+	if err != nil {
+		return err
+	}
+	if counts[id] > 0 {
+		return ErrTeamHasProjects
+	}
+	return s.repo.Delete(ctx, id)
+}
 
 // GetByID returns one team.
 func (s *Service) GetByID(ctx context.Context, id string) (*Team, error) {

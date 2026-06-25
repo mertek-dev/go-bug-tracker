@@ -1,8 +1,15 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bug, FolderKanban, LogOut, Settings } from "lucide-react";
+import { ChevronsUpDown, FolderKanban, LogOut, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { UserAvatar } from "#/components/UserAvatar";
-import { Button } from "#/components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
 
@@ -16,14 +23,34 @@ export function AppShell({ children }: { children: ReactNode }) {
 		navigate({ to: "/login" });
 	}
 
+	const name = user?.display_name || user?.email || "?";
+
 	return (
 		<div className="grid h-screen grid-cols-[220px_1fr] overflow-hidden">
 			<aside className="flex flex-col overflow-y-auto border-border border-r bg-surface">
-				<div className="flex h-14 items-center gap-2 border-border border-b px-4">
-					<div className="grid size-7 place-items-center rounded-md bg-accent-soft text-accent">
-						<Bug className="size-4" />
-					</div>
-					<span className="font-semibold">{m.app_name()}</span>
+				<div className="border-border border-b p-2">
+					<DropdownMenu>
+						<DropdownMenuTrigger className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60">
+							<UserAvatar name={name} size={30} />
+							<div className="min-w-0 flex-1">
+								{user?.display_name ? (
+									<div className="truncate font-medium text-sm">
+										{user.display_name}
+									</div>
+								) : null}
+								<div className="truncate text-muted text-xs">{user?.email}</div>
+							</div>
+							<ChevronsUpDown className="size-4 shrink-0 text-muted" />
+						</DropdownMenuTrigger>
+						<DropdownMenuContent className="w-[204px]">
+							<DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem variant="danger" onSelect={onLogout}>
+								<LogOut className="size-4" />
+								{m.nav_logout()}
+							</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
 				</div>
 				<nav className="flex-1 space-y-1 p-2">
 					<Link
@@ -41,29 +68,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 						{m.nav_settings()}
 					</Link>
 				</nav>
-				<div className="border-border border-t p-3">
-					<div className="mb-2 flex items-center gap-2">
-						<UserAvatar
-							name={user?.display_name || user?.email || "?"}
-							size={26}
-						/>
-						<div className="min-w-0">
-							{user?.display_name ? (
-								<div className="truncate text-sm">{user.display_name}</div>
-							) : null}
-							<div className="truncate text-muted text-xs">{user?.email}</div>
-						</div>
-					</div>
-					<Button
-						variant="ghost"
-						size="sm"
-						className="w-full justify-start"
-						onClick={onLogout}
-					>
-						<LogOut className="size-4" />
-						{m.nav_logout()}
-					</Button>
-				</div>
 			</aside>
 			<main className="min-w-0 overflow-y-auto">{children}</main>
 		</div>

@@ -2,11 +2,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
+import { CodeBlock } from "#/components/CodeBlock";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { Field } from "#/components/ui/field";
+import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
 import { ApiError, api, type Project, type Team } from "#/lib/api";
+import { sdkSamples } from "#/lib/sdkSamples";
+import { slugify, slugifyInput } from "#/lib/slug";
 import { useDocumentTitle } from "#/lib/useDocumentTitle";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
@@ -39,13 +44,14 @@ function ProjectSettingsPage() {
 	}, [projectId]);
 
 	if (error)
-		return <div className="p-3 sm:p-4 text-error text-sm">{error}</div>;
+		return <div className="p-3 text-error text-sm sm:p-4">{error}</div>;
 	if (!project) return <FullscreenSpinner />;
 
 	const dsn = project.keys?.[0]?.dsn ?? "";
+	const publicKey = project.keys?.[0]?.sentry_key ?? "";
 
 	return (
-		<div className="p-3 sm:p-4">
+		<div className="max-w-3xl p-3 sm:p-4">
 			<Breadcrumbs
 				items={[
 					{ label: m.nav_projects(), to: "/projects" },
@@ -63,18 +69,26 @@ function ProjectSettingsPage() {
 				<span className="tabular">#{project.project_number}</span>
 			</p>
 
+			<GeneralSection project={project} onSaved={setProject} />
+
 			<section className="mt-8">
 				<h2 className="font-medium text-sm">{m.project_dsn_title()}</h2>
 				<p className="mt-1 text-muted text-sm">{m.project_dsn_desc()}</p>
-				<CopyRow value={dsn} />
+				<DsnRow value={dsn} />
+				{publicKey ? (
+					<div className="mt-2 flex items-center gap-2 text-xs">
+						<span className="text-muted">{m.project_dsn_key_label()}:</span>
+						<code className="rounded border border-border bg-surface px-2 py-0.5 font-mono text-code-string">
+							{publicKey}
+						</code>
+					</div>
+				) : null}
 			</section>
 
 			<section className="mt-8">
 				<h2 className="font-medium text-sm">{m.project_snippet_title()}</h2>
 				<p className="mt-1 text-muted text-sm">{m.project_snippet_desc()}</p>
-				<pre className="mt-2 overflow-x-auto rounded-md border border-border bg-surface p-4 font-mono text-fg text-xs">
-					{`Sentry.init({\n  dsn: "${dsn}",\n});`}
-				</pre>
+				<SdkSetup platform={project.platform} dsn={dsn} />
 			</section>
 
 			<section className="mt-8">
@@ -91,6 +105,167 @@ function ProjectSettingsPage() {
 
 			<TeamSection project={project} onMoved={setProject} />
 		</div>
+	);
+}
+
+function GeneralSection({
+	project,
+	onSaved,
+}: {
+	project: Project;
+	onSaved: (p: Project) => void;
+}) {
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	const [name, setName] = useState(project.name);
+	const [slug, setSlug] = useState(project.slug);
+	const [busy, setBusy] = useState(false);
+	const [msg, setMsg] = useState("");
+	const [err, setErr] = useState("");
+
+	const dirty = name.trim() !== project.name || slugify(slug) !== project.slug;
+
+	async function save() {
+		setBusy(true);
+		setMsg("");
+		setErr("");
+		try {
+			const updated = await api.updateProject(project.id, {
+				name: name.trim(),
+				slug: slugify(slug),
+			});
+			onSaved(updated);
+			setName(updated.name);
+			setSlug(updated.slug);
+			setMsg(m.project_saved());
+		} catch (e) {
+			setErr(e instanceof ApiError ? e.message : m.common_error_network());
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<section className="mt-8">
+			<h2 className="font-medium text-sm">{m.project_general_title()}</h2>
+			<p className="mt-1 text-muted text-sm">{m.project_general_desc()}</p>
+			{isAdmin ? (
+				<div className="mt-3 space-y-4">
+					<Field id="project-name" label={m.project_name_label()} required>
+						<Input
+							id="project-name"
+							className="max-w-md"
+							value={name}
+							onChange={(e) => setName(e.target.value)}
+						/>
+					</Field>
+					<Field
+						id="project-slug"
+						label={m.project_slug_label()}
+						hint={m.project_slug_hint()}
+						required
+					>
+						<Input
+							id="project-slug"
+							className="max-w-md font-mono"
+							value={slug}
+							onChange={(e) => setSlug(slugifyInput(e.target.value))}
+							onBlur={() => setSlug(slugify(slug))}
+						/>
+					</Field>
+					<div className="flex items-center gap-3">
+						<Button size="sm" disabled={busy || !dirty} onClick={save}>
+							{m.common_save()}
+						</Button>
+						{msg ? <span className="text-success text-sm">{msg}</span> : null}
+						{err ? <span className="text-error text-sm">{err}</span> : null}
+					</div>
+				</div>
+			) : (
+				<Card className="mt-2 px-4 py-3 text-sm">
+					<div className="font-medium">{project.name}</div>
+					<div className="mt-0.5 font-mono text-muted text-xs">
+						{project.slug}
+					</div>
+					<p className="mt-2 text-muted text-xs">{m.project_admin_only()}</p>
+				</Card>
+			)}
+		</section>
+	);
+}
+
+function SdkSetup({ platform, dsn }: { platform: string; dsn: string }) {
+	const samples = sdkSamples(platform, dsn);
+	const [active, setActive] = useState(samples[0]?.key ?? "");
+	const current = samples.find((s) => s.key === active) ?? samples[0];
+
+	return (
+		<div className="mt-3">
+			<div className="flex flex-wrap gap-1 border-border border-b">
+				{samples.map((s) => (
+					<button
+						key={s.key}
+						type="button"
+						onClick={() => setActive(s.key)}
+						className={`-mb-px cursor-pointer border-b-2 px-3 py-1.5 text-sm transition-colors ${
+							s.key === current?.key
+								? "border-accent text-fg"
+								: "border-transparent text-muted hover:text-fg"
+						}`}
+					>
+						{s.label}
+					</button>
+				))}
+			</div>
+			{current ? <CodeBlock className="mt-3" code={current.code} /> : null}
+		</div>
+	);
+}
+
+// DsnRow shows the DSN with each part colorized (scheme · key · host · project)
+// plus a copy button.
+function DsnRow({ value }: { value: string }) {
+	const [copied, setCopied] = useState(false);
+	async function copy() {
+		await navigator.clipboard.writeText(value);
+		setCopied(true);
+		setTimeout(() => setCopied(false), 1500);
+	}
+	return (
+		<div className="mt-2 flex items-center gap-2">
+			<code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-surface px-3 py-2 font-mono text-xs">
+				<DsnParts value={value} />
+			</code>
+			<Button variant="secondary" size="sm" onClick={copy}>
+				{copied ? (
+					<>
+						<Check className="size-4" />
+						{m.common_copied()}
+					</>
+				) : (
+					<>
+						<Copy className="size-4" />
+						{m.common_copy()}
+					</>
+				)}
+			</Button>
+		</div>
+	);
+}
+
+function DsnParts({ value }: { value: string }) {
+	// scheme://key@host/project_number
+	const match = value.match(/^(\w+:\/\/)([^@]+)(@)([^/]+)(\/)(.+)$/);
+	if (!match) return <span className="text-fg">{value || "—"}</span>;
+	const [, scheme, key, at, host, slash, project] = match;
+	return (
+		<>
+			<span className="text-code-punct">{scheme}</span>
+			<span className="text-code-string">{key}</span>
+			<span className="text-muted">{at}</span>
+			<span className="text-fg">{host}</span>
+			<span className="text-muted">{slash}</span>
+			<span className="text-code-number">{project}</span>
+		</>
 	);
 }
 
@@ -160,34 +335,5 @@ function TeamSection({
 				<Card className="mt-2 px-4 py-3 text-sm">{currentName}</Card>
 			)}
 		</section>
-	);
-}
-
-function CopyRow({ value }: { value: string }) {
-	const [copied, setCopied] = useState(false);
-	async function copy() {
-		await navigator.clipboard.writeText(value);
-		setCopied(true);
-		setTimeout(() => setCopied(false), 1500);
-	}
-	return (
-		<div className="mt-2 flex items-center gap-2">
-			<code className="min-w-0 flex-1 truncate rounded-md border border-border bg-surface px-3 py-2 font-mono text-fg text-xs">
-				{value}
-			</code>
-			<Button variant="secondary" size="sm" onClick={copy}>
-				{copied ? (
-					<>
-						<Check className="size-4" />
-						{m.common_copied()}
-					</>
-				) : (
-					<>
-						<Copy className="size-4" />
-						{m.common_copy()}
-					</>
-				)}
-			</Button>
-		</div>
 	);
 }

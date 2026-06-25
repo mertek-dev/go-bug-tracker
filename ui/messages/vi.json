@@ -342,5 +342,6 @@
   "search_group_geo": "Vị trí",
   "search_group_stack": "Stack trace",
   "search_group_sdk": "SDK",
-  "search_group_trace": "Trace"
+  "search_group_trace": "Trace",
+  "trace_view_full": "Xem toàn bộ trace →"
 }

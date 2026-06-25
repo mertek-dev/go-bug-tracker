@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, Eye, EyeOff, Network } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { IssueComments } from "#/components/issue/IssueComments";
@@ -7,6 +7,7 @@ import { SeverityDot } from "#/components/issue/SeverityDot";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
 import { StatusBadge } from "#/components/issue/StatusBadge";
+import { TraceWaterfall } from "#/components/issue/TraceWaterfall";
 import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
@@ -162,16 +163,6 @@ function IssueDetailPage() {
 					<p className="mt-1 text-muted text-xs">
 						{issue.culprit} · <span className="tabular">#{issue.short_id}</span>
 					</p>
-					{traceId ? (
-						<Link
-							to="/projects/$projectId/traces/$traceId"
-							params={{ projectId, traceId }}
-							className="mt-1 inline-flex cursor-pointer items-center gap-1 text-accent text-xs hover:underline"
-						>
-							<Network className="size-3.5" />
-							{m.issue_view_trace()}
-						</Link>
-					) : null}
 				</div>
 				<div className="flex shrink-0 gap-2">
 					<Button
@@ -347,6 +338,10 @@ function IssueDetailPage() {
 						))}
 					</div>
 				</section>
+			) : null}
+
+			{traceId ? (
+				<TraceWaterfall projectId={projectId} traceId={traceId} />
 			) : null}
 
 			{modules && Object.keys(modules).length > 0 ? (

@@ -105,3 +105,51 @@ func TestGetUnknownProject(t *testing.T) {
 		t.Errorf("err = %v, want ErrProjectNotFound", err)
 	}
 }
+
+func strptr(s string) *string { return &s }
+
+func TestUpdateNameAndSlug(t *testing.T) {
+	ctx := context.Background()
+	s := newService(t)
+	p, err := s.Create(ctx, CreateInput{Name: "Web App", Platform: "javascript"})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// Rename + re-slug.
+	up, err := s.Update(ctx, p.ID, strptr("Checkout Service"), strptr("Checkout API"))
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if up.Name != "Checkout Service" || up.Slug != "checkout-api" {
+		t.Fatalf("got name=%q slug=%q, want 'Checkout Service'/'checkout-api'", up.Name, up.Slug)
+	}
+
+	// Name-only update keeps the slug.
+	up, err = s.Update(ctx, p.ID, strptr("Checkout"), nil)
+	if err != nil || up.Slug != "checkout-api" {
+		t.Fatalf("name-only update: slug=%q err=%v", up.Slug, err)
+	}
+
+	// Re-saving the same slug is allowed (not a self-conflict).
+	if _, err := s.Update(ctx, p.ID, nil, strptr("checkout-api")); err != nil {
+		t.Fatalf("same-slug update should be ok, got %v", err)
+	}
+
+	// Empty name / empty slug rejected.
+	if _, err := s.Update(ctx, p.ID, strptr("   "), nil); !errors.Is(err, ErrInvalidName) {
+		t.Fatalf("empty name err = %v, want ErrInvalidName", err)
+	}
+	if _, err := s.Update(ctx, p.ID, nil, strptr("!!!")); !errors.Is(err, ErrInvalidSlug) {
+		t.Fatalf("empty slug err = %v, want ErrInvalidSlug", err)
+	}
+
+	// Slug collision with another project.
+	other, err := s.Create(ctx, CreateInput{Name: "Other", Platform: "go"})
+	if err != nil {
+		t.Fatalf("create other: %v", err)
+	}
+	if _, err := s.Update(ctx, other.ID, nil, strptr("checkout-api")); !errors.Is(err, ErrSlugTaken) {
+		t.Fatalf("collision err = %v, want ErrSlugTaken", err)
+	}
+}

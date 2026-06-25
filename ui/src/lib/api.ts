@@ -470,6 +470,8 @@ export const api = {
 	getProject: (id: string) => request<Project>("GET", `/projects/${id}`),
 	updateProjectTeam: (id: string, teamID: string) =>
 		request<Project>("PATCH", `/projects/${id}`, { team_id: teamID }),
+	updateProject: (id: string, b: { name?: string; slug?: string }) =>
+		request<Project>("PATCH", `/projects/${id}`, b),
 	listArtifacts: (projectID: string, release: string) =>
 		request<Artifact[]>(
 			"GET",

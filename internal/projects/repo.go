@@ -16,10 +16,14 @@ type Repository interface {
 	// with its initial key in one transaction, setting p.ProjectNumber.
 	Create(ctx context.Context, p *Project, key *ProjectKey) error
 	SetTeam(ctx context.Context, id, teamID string) error
+	// UpdateNameSlug sets a project's display name + slug.
+	UpdateNameSlug(ctx context.Context, id, name, slug string) error
 	List(ctx context.Context) ([]Project, error)
 	GetByID(ctx context.Context, id string) (*Project, error)
 	GetByNumber(ctx context.Context, number int64) (*Project, error)
 	SlugExists(ctx context.Context, slug string) (bool, error)
+	// SlugExistsExcept reports whether another project (id != exceptID) uses slug.
+	SlugExistsExcept(ctx context.Context, slug, exceptID string) (bool, error)
 	ListKeys(ctx context.Context, projectID string) ([]ProjectKey, error)
 	// ResolveForIngest finds an active key by project_number + sentry_key.
 	ResolveForIngest(ctx context.Context, number int64, sentryKey string) (*Project, *ProjectKey, error)
@@ -103,9 +107,28 @@ func (r *repo) SetTeam(ctx context.Context, id, teamID string) error {
 	return nil
 }
 
+func (r *repo) UpdateNameSlug(ctx context.Context, id, name, slug string) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE projects SET name = ?, slug = ? WHERE id = ?`, name, slug, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrProjectNotFound
+	}
+	return nil
+}
+
 func (r *repo) SlugExists(ctx context.Context, slug string) (bool, error) {
 	var n int
 	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM projects WHERE slug = ?`, slug).Scan(&n)
+	return n > 0, err
+}
+
+func (r *repo) SlugExistsExcept(ctx context.Context, slug, exceptID string) (bool, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM projects WHERE slug = ? AND id <> ?`, slug, exceptID).Scan(&n)
 	return n > 0, err
 }
 

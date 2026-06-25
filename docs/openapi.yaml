@@ -701,7 +701,10 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
     patch:
       tags: [projects]
-      summary: Reassign a project to a team (admin)
+      summary: Update a project — name, slug, and/or team (admin)
+      description: >
+        All fields are optional; omitted fields are left unchanged. The slug is
+        normalized and must be unique across projects.
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       parameters: [{ $ref: "#/components/parameters/Id" }]
       requestBody:
@@ -711,7 +714,9 @@ paths:
             schema:
               type: object
               properties:
-                team_id: { type: string }
+                name: { type: string, description: "display name" }
+                slug: { type: string, description: "URL slug (lowercased, dashed); must be unique" }
+                team_id: { type: string, description: "owning team id" }
       responses:
         "200":
           description: OK
@@ -721,6 +726,7 @@ paths:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Project" } }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
 
   # ---------------- App API: issues ----------------

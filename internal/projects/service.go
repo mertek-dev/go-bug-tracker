@@ -16,6 +16,8 @@ import (
 var (
 	// ErrInvalidName is returned when a project name is empty.
 	ErrInvalidName = errors.New("project name must not be empty")
+	// ErrInvalidSlug is returned when a slug is empty after normalization.
+	ErrInvalidSlug = errors.New("slug must contain a letter or number")
 	// ErrSlugTaken is returned when a requested slug is already in use.
 	ErrSlugTaken = errors.New("slug already in use")
 )
@@ -118,6 +120,45 @@ func (s *Service) Get(ctx context.Context, id string) (*Project, error) {
 	}
 	p.Keys = keys
 	return p, nil
+}
+
+// Update changes a project's display name and/or slug. A nil field is left
+// unchanged. A supplied slug is normalized (slugify) and must be unique among
+// other projects (ErrSlugTaken); an empty result is rejected (ErrInvalidSlug).
+func (s *Service) Update(ctx context.Context, id string, name, slug *string) (*Project, error) {
+	cur, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	newName := cur.Name
+	if name != nil {
+		n := strings.TrimSpace(*name)
+		if n == "" {
+			return nil, ErrInvalidName
+		}
+		newName = n
+	}
+	newSlug := cur.Slug
+	if slug != nil {
+		sl := slugify(*slug)
+		if sl == "" {
+			return nil, ErrInvalidSlug
+		}
+		if sl != cur.Slug {
+			taken, err := s.repo.SlugExistsExcept(ctx, sl, id)
+			if err != nil {
+				return nil, err
+			}
+			if taken {
+				return nil, ErrSlugTaken
+			}
+		}
+		newSlug = sl
+	}
+	if err := s.repo.UpdateNameSlug(ctx, id, newName, newSlug); err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, id)
 }
 
 // SetTeam reassigns a project to a team and returns the updated project.

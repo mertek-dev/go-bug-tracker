@@ -31,6 +31,11 @@ export function Stacktrace({ exceptions }: { exceptions: SentryException[] }) {
 								{frames.map((f) => {
 									const inApp = f.in_app ?? false;
 									const loc = f.filename || f.module || "<unknown>";
+									const pre = f.pre_context ?? [];
+									const post = f.post_context ?? [];
+									// context_line sits at f.lineno; pre/post are the surrounding lines.
+									const preStart =
+										f.lineno != null ? f.lineno - pre.length : undefined;
 									return (
 										<li
 											key={`${loc}:${f.lineno ?? 0}:${f.function ?? ""}`}
@@ -44,7 +49,10 @@ export function Stacktrace({ exceptions }: { exceptions: SentryException[] }) {
 													{loc}
 												</span>
 												{f.lineno ? (
-													<span className="text-muted">:{f.lineno}</span>
+													<span className="text-muted">
+														:{f.lineno}
+														{f.colno ? `:${f.colno}` : ""}
+													</span>
 												) : null}
 												{f.function ? (
 													<span className="text-accent">in {f.function}</span>
@@ -58,27 +66,36 @@ export function Stacktrace({ exceptions }: { exceptions: SentryException[] }) {
 													</span>
 												) : null}
 											</div>
-											{f.context_line || (f.pre_context?.length ?? 0) > 0 ? (
+											{f.context_line || pre.length > 0 ? (
 												<div className="mt-1.5 overflow-x-auto rounded bg-bg/60 py-1 text-xs leading-relaxed">
-													{(f.pre_context ?? []).map((l, i) => (
+													{pre.map((l, i) => (
 														<CodeLine
 															// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
 															key={`pre-${i}`}
 															line={l}
+															lineNumber={
+																preStart !== undefined
+																	? preStart + i
+																	: undefined
+															}
 															className="px-3 opacity-65"
 														/>
 													))}
 													{f.context_line ? (
 														<CodeLine
 															line={f.context_line}
+															lineNumber={f.lineno ?? undefined}
 															className="border-error border-l-2 bg-error/10 px-[calc(0.75rem-2px)]"
 														/>
 													) : null}
-													{(f.post_context ?? []).map((l, i) => (
+													{post.map((l, i) => (
 														<CodeLine
 															// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
 															key={`post-${i}`}
 															line={l}
+															lineNumber={
+																f.lineno != null ? f.lineno + 1 + i : undefined
+															}
 															className="px-3 opacity-65"
 														/>
 													))}

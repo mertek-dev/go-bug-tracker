@@ -150,23 +150,35 @@ function tokenize(line: string): Token[] {
 	return out;
 }
 
-/** CodeLine renders one line of source with lightweight syntax highlighting. */
+/**
+ * CodeLine renders one line of source with lightweight syntax highlighting.
+ * When `lineNumber` is given, a right-aligned line-number gutter is drawn.
+ */
 export function CodeLine({
 	line,
 	className,
+	lineNumber,
 }: {
 	line: string;
 	className?: string;
+	lineNumber?: number;
 }) {
 	const text = line.replace(/\t/g, "  ");
 	return (
-		<div className={cn("whitespace-pre", className)}>
-			{tokenize(text).map((tok, i) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional within a fixed line
-				<span key={i} className={CLASS[tok.type]}>
-					{tok.value}
+		<div className={cn("flex", className)}>
+			{lineNumber !== undefined ? (
+				<span className="mr-3 min-w-[2.5em] shrink-0 select-none text-right text-muted/60 tabular">
+					{lineNumber}
 				</span>
-			))}
+			) : null}
+			<span className="whitespace-pre">
+				{tokenize(text).map((tok, i) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional within a fixed line
+					<span key={i} className={CLASS[tok.type]}>
+						{tok.value}
+					</span>
+				))}
+			</span>
 		</div>
 	);
 }

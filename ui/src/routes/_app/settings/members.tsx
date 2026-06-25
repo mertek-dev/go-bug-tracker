@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
+import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Field } from "#/components/ui/field";
@@ -102,6 +103,7 @@ function MembersPage() {
 						const isSelf = u.id === meId;
 						return (
 							<li key={u.id} className="flex items-center gap-3 py-3">
+								<UserAvatar name={u.display_name || u.email} size={32} />
 								<div className="min-w-0 flex-1">
 									<div className="flex items-center gap-2">
 										<span className="truncate font-medium text-sm">

@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
+import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { ApiError, api, type Comment } from "#/lib/api";
 import { cn } from "#/lib/cn";
@@ -48,16 +49,19 @@ export function IssueComments({ issueId }: { issueId: string }) {
 			{comments.length > 0 ? (
 				<ul className="mb-4 space-y-3">
 					{comments.map((c) => (
-						<li key={c.id} className="text-sm">
-							<div className="flex items-baseline gap-2">
-								<span className="font-medium text-fg">{c.author_name}</span>
-								<span className="text-muted text-xs">
-									{relativeTime(c.created_at)}
-								</span>
+						<li key={c.id} className="flex gap-2.5 text-sm">
+							<UserAvatar name={c.author_name} size={28} className="mt-0.5" />
+							<div className="min-w-0 flex-1">
+								<div className="flex items-baseline gap-2">
+									<span className="font-medium text-fg">{c.author_name}</span>
+									<span className="text-muted text-xs">
+										{relativeTime(c.created_at)}
+									</span>
+								</div>
+								<p className="mt-0.5 whitespace-pre-wrap break-words text-fg/90">
+									{c.body}
+								</p>
 							</div>
-							<p className="mt-0.5 whitespace-pre-wrap break-words text-fg/90">
-								{c.body}
-							</p>
 						</li>
 					))}
 				</ul>

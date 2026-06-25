@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Bug, FolderKanban, LogOut, Settings } from "lucide-react";
 import type { ReactNode } from "react";
+import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
@@ -41,7 +42,18 @@ export function AppShell({ children }: { children: ReactNode }) {
 					</Link>
 				</nav>
 				<div className="border-border border-t p-3">
-					<div className="mb-2 truncate text-muted text-xs">{user?.email}</div>
+					<div className="mb-2 flex items-center gap-2">
+						<UserAvatar
+							name={user?.display_name || user?.email || "?"}
+							size={26}
+						/>
+						<div className="min-w-0">
+							{user?.display_name ? (
+								<div className="truncate text-sm">{user.display_name}</div>
+							) : null}
+							<div className="truncate text-muted text-xs">{user?.email}</div>
+						</div>
+					</div>
 					<Button
 						variant="ghost"
 						size="sm"

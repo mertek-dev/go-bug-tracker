@@ -6,6 +6,7 @@ import { SeverityDot } from "#/components/issue/SeverityDot";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
 import { StatusBadge } from "#/components/issue/StatusBadge";
+import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Select } from "#/components/ui/select";
@@ -169,6 +170,16 @@ function IssueDetailPage() {
 						)}
 						{ignored ? m.issue_unmute() : m.issue_mute()}
 					</Button>
+					{(() => {
+						const assignee = users.find((u) => u.id === issue.assignee_id);
+						return assignee ? (
+							<UserAvatar
+								name={assignee.display_name || assignee.email}
+								size={28}
+								className="self-center"
+							/>
+						) : null;
+					})()}
 					<Select
 						aria-label={m.issue_assignee()}
 						className="w-40 cursor-pointer"

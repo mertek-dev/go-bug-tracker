@@ -19,6 +19,7 @@ import (
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/ingeststats"
 	"go-bug-tracker/internal/issues"
+	"go-bug-tracker/internal/monitors"
 	"go-bug-tracker/internal/org"
 	"go-bug-tracker/internal/perf"
 	"go-bug-tracker/internal/profiles"
@@ -32,24 +33,27 @@ import (
 
 // Params carries the dependencies the HTTP layer needs.
 type Params struct {
-	Config     *config.Config
-	DB         *sql.DB
-	Logger     *slog.Logger
-	Auth       *auth.Service
-	Teams      *teams.Service
-	Projects   *projects.Service
-	Issues     *issues.Service
-	Events     *events.Service
-	Comments   *comments.Service
-	Ingest     *ingest.Service
-	Quota      *quota.Service
-	Stats      *ingeststats.Recorder
-	Sourcemaps *sourcemaps.Service
-	Org        *org.Service
-	Releases   *releases.Service
-	Perf       *perf.Store
-	Profiles   *profiles.Store
-	Saved      *savedsearch.Service
+	Config        *config.Config
+	DB            *sql.DB
+	Logger        *slog.Logger
+	Auth          *auth.Service
+	Teams         *teams.Service
+	Projects      *projects.Service
+	Issues        *issues.Service
+	Events        *events.Service
+	Comments      *comments.Service
+	Ingest        *ingest.Service
+	Quota         *quota.Service
+	Stats         *ingeststats.Recorder
+	Sourcemaps    *sourcemaps.Service
+	Org           *org.Service
+	Releases      *releases.Service
+	Perf          *perf.Store
+	Profiles      *profiles.Store
+	Monitors      *monitors.Store
+	MonitorPoller *monitors.Poller
+	MonitorHub    *monitors.Hub
+	Saved         *savedsearch.Service
 }
 
 // Server wraps the Fiber app. This package is the only one that imports Fiber.
@@ -71,6 +75,9 @@ type Server struct {
 	releases      *releases.Service
 	perf          *perf.Store
 	profiles      *profiles.Store
+	monitors      *monitors.Store
+	monitorPoller *monitors.Poller
+	monitorHub    *monitors.Hub
 	saved         *savedsearch.Service
 	secureCookies bool
 }
@@ -94,6 +101,9 @@ func New(p Params) *Server {
 		releases:      p.Releases,
 		perf:          p.Perf,
 		profiles:      p.Profiles,
+		monitors:      p.Monitors,
+		monitorPoller: p.MonitorPoller,
+		monitorHub:    p.MonitorHub,
 		saved:         p.Saved,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}

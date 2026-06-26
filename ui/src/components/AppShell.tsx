@@ -6,6 +6,7 @@ import {
 	useParams,
 } from "@tanstack/react-router";
 import {
+	Activity,
 	Bug,
 	ChevronsUpDown,
 	Flame,
@@ -58,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 			pathname.startsWith(`${base}/traces`),
 		profiling: pathname.startsWith(`${base}/profiling`),
 		releases: pathname.startsWith(`${base}/releases`),
+		monitors: pathname.startsWith(`${base}/monitors`),
 		settings: pathname.startsWith(`${base}/settings`),
 	};
 
@@ -134,6 +136,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 								active={active.releases}
 								icon={Rocket}
 								label={m.issues_view_releases()}
+							/>
+							<SubLink
+								to="/projects/$projectId/monitors"
+								params={{ projectId }}
+								active={active.monitors}
+								icon={Activity}
+								label={m.issues_view_monitors()}
 							/>
 							<SubLink
 								to="/projects/$projectId/settings"

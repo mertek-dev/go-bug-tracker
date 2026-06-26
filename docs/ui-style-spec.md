@@ -70,6 +70,21 @@ Monospace is a first-class type — stacktraces, IDs, code, payloads. Motion is 
   detected platform, and a "waiting for first event" pulse.
 - **Skeletons** for list/detail loads (not spinners).
 
+## Forms: dialog vs. dedicated page
+
+Pick the container by how much the form asks for — never inline a create form above a
+list/table.
+
+- **shadcn Dialog (modal)** — for a *small* form (a few fields), e.g. "New uptime check",
+  "New team", "Invite member". Keep the list visible behind it; submit closes the dialog and
+  refreshes the list.
+- **Dedicated page/route** — for a form with *many* fields or multi-step setup, e.g. "New project"
+  (`/projects/new`). Give it its own breadcrumb + page header.
+- **Do NOT** push a form panel above the page content (the old Monitors "new uptime check" did
+  this — replaced with a dialog). It shifts the list and reads as a layout glitch.
+- Where it helps, let the dialog **validate/test against the backend before saving** (e.g. the
+  uptime dialog's "Test endpoint" button polls the URL and shows the result inline).
+
 ## Affordances & a11y
 
 - `cursor-pointer` on every clickable; `disabled:cursor-not-allowed`.

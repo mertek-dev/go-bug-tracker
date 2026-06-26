@@ -26,6 +26,7 @@ import (
 	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/jobs"
 	applog "go-bug-tracker/internal/log"
+	"go-bug-tracker/internal/monitors"
 	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/org"
 	"go-bug-tracker/internal/perf"
@@ -173,6 +174,14 @@ func run(args []string) error {
 		digestStore.SetResolver(sourcemapsSvc)
 	}
 	profileStore := profiles.NewStore(db, blobStore)
+	monitorStore := monitors.NewStore(db)
+
+	// Monitor scheduler (background): cron missed/timeout eval + SSRF-guarded uptime polling.
+	monitorPoller := monitors.NewPoller(db, monitors.NewSSRFGuard(cfg.MonitorAllowPrivateTargets))
+	monitorHub := monitors.NewHub()
+	monitorScheduler := monitors.NewScheduler(db, notifySvc, cfg.MonitorEvalInterval, logger)
+	monitorScheduler.SetPoller(monitorPoller)
+	monitorScheduler.SetHub(monitorHub)
 
 	// Retention eviction sweeper (background): errors by cap + perf/profiles by age.
 	sweeper := retention.NewSweeper(db, cfg.RetentionMaxEvents, cfg.RetentionSweepInterval, logger)
@@ -190,26 +199,32 @@ func run(args []string) error {
 	pool.Register(profiles.JobKind, func(ctx context.Context, job jobs.Job) error {
 		return profileStore.HandleJob(ctx, job.Payload)
 	})
+	pool.Register(monitors.JobKind, func(ctx context.Context, job jobs.Job) error {
+		return monitorStore.HandleJob(ctx, job.Payload)
+	})
 
 	srv := httptransport.New(httptransport.Params{
-		Config:     cfg,
-		DB:         db,
-		Logger:     logger,
-		Auth:       authSvc,
-		Teams:      teamsSvc,
-		Projects:   projectsSvc,
-		Issues:     issuesSvc,
-		Events:     eventsSvc,
-		Comments:   commentsSvc,
-		Ingest:     ingestSvc,
-		Quota:      quotaSvc,
-		Stats:      statsRec,
-		Sourcemaps: sourcemapsSvc,
-		Org:        orgSvc,
-		Releases:   releasesSvc,
-		Perf:       perfStore,
-		Profiles:   profileStore,
-		Saved:      savedSearchSvc,
+		Config:        cfg,
+		DB:            db,
+		Logger:        logger,
+		Auth:          authSvc,
+		Teams:         teamsSvc,
+		Projects:      projectsSvc,
+		Issues:        issuesSvc,
+		Events:        eventsSvc,
+		Comments:      commentsSvc,
+		Ingest:        ingestSvc,
+		Quota:         quotaSvc,
+		Stats:         statsRec,
+		Sourcemaps:    sourcemapsSvc,
+		Org:           orgSvc,
+		Releases:      releasesSvc,
+		Perf:          perfStore,
+		Profiles:      profileStore,
+		Monitors:      monitorStore,
+		MonitorPoller: monitorPoller,
+		MonitorHub:    monitorHub,
+		Saved:         savedSearchSvc,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -217,6 +232,7 @@ func run(args []string) error {
 
 	go pool.Run(ctx)
 	go sweeper.Run(ctx)
+	go monitorScheduler.Run(ctx)
 
 	listenErr := make(chan error, 1)
 	go func() {

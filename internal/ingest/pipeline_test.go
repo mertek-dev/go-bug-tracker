@@ -14,6 +14,7 @@ import (
 	"go-bug-tracker/internal/ids"
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/jobs"
+	"go-bug-tracker/internal/monitors"
 	"go-bug-tracker/internal/perf"
 	"go-bug-tracker/internal/profiles"
 	"go-bug-tracker/internal/projects"
@@ -164,6 +165,45 @@ func TestEnvelopeTransactionRouted(t *testing.T) {
 	}
 	if n != 1 || dur < 199 || dur > 201 {
 		t.Fatalf("transactions = %d / dur %.3f, want 1 / ~200ms", n, dur)
+	}
+}
+
+// TestEnvelopeCheckInRouted verifies a "check_in" envelope item is routed to a
+// monitor job and persisted (auto-creating the monitor), bypassing the quota.
+func TestEnvelopeCheckInRouted(t *testing.T) {
+	svc, queue, _, db, num := setupPipeline(t)
+	ctx := context.Background()
+	payload := `{"check_in_id":"ci1","monitor_slug":"nightly","status":"ok",` +
+		`"monitor_config":{"schedule":{"type":"crontab","value":"0 * * * *"}}}`
+	env := "{}\n" + fmt.Sprintf("{\"type\":\"check_in\",\"length\":%d}\n%s\n", len(payload), payload)
+
+	if _, err := svc.Envelope(ctx, num, "Sentry sentry_key=goodkey", "", "", strings.NewReader(env)); err != nil {
+		t.Fatalf("Envelope: %v", err)
+	}
+	job, err := queue.Dequeue(ctx)
+	if err != nil || job == nil {
+		t.Fatalf("dequeue = (%v, %v), want a job", job, err)
+	}
+	if job.Kind != monitors.JobKind {
+		t.Fatalf("job kind = %q, want %q", job.Kind, monitors.JobKind)
+	}
+	if err := monitors.NewStore(db).HandleJob(ctx, job.Payload); err != nil {
+		t.Fatalf("HandleJob: %v", err)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM monitors WHERE slug='nightly' AND type='cron'`).Scan(&n); err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("monitors = %d, want 1", n)
+	}
+	var status string
+	if err := db.QueryRow(
+		`SELECT status FROM check_ins WHERE monitor_id = (SELECT id FROM monitors WHERE slug='nightly')`).Scan(&status); err != nil {
+		t.Fatalf("query check-in: %v", err)
+	}
+	if status != "ok" {
+		t.Fatalf("check-in status = %q, want ok", status)
 	}
 }
 

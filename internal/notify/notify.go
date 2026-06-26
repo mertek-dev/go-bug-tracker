@@ -15,6 +15,11 @@ import (
 const (
 	KindNew        = "new"        // a brand-new issue
 	KindRegression = "regression" // a resolved issue reopened by a fresh event
+
+	KindMonitorMissed  = "monitor_missed"   // a cron monitor didn't check in on time
+	KindMonitorTimeout = "monitor_timeout"  // an in-progress check-in exceeded max_runtime
+	KindUptimeDown     = "uptime_down"      // an uptime check started failing
+	KindUptimeUp       = "uptime_recovered" // an uptime check recovered
 )
 
 // Alert describes the issue event worth notifying about.
@@ -31,6 +36,21 @@ type Alert struct {
 // IssueNotifier is the seam the digest stage depends on.
 type IssueNotifier interface {
 	IssueAlert(ctx context.Context, a Alert)
+}
+
+// MonitorAlert describes a monitor state change worth notifying about.
+type MonitorAlert struct {
+	Kind      string
+	ProjectID string
+	MonitorID string
+	Name      string
+	Slug      string
+	Detail    string // human-readable reason, e.g. "no check-in since 14:00 (0 * * * *)"
+}
+
+// MonitorNotifier is the seam the monitor scheduler depends on.
+type MonitorNotifier interface {
+	MonitorAlert(ctx context.Context, a MonitorAlert)
 }
 
 // RecipientFunc resolves the addresses to notify (e.g. all active users).
@@ -99,6 +119,54 @@ func (s *Service) IssueAlert(ctx context.Context, a Alert) {
 		return
 	}
 	s.log.Info("notify: issue alert sent", "kind", a.Kind, "issue_id", a.IssueID, "recipients", len(to))
+}
+
+// MonitorAlert formats and sends a monitor notification. Errors are logged, not returned.
+func (s *Service) MonitorAlert(ctx context.Context, a MonitorAlert) {
+	if s.sender == nil || s.recipients == nil {
+		return
+	}
+	to, err := s.recipients(ctx)
+	if err != nil {
+		s.log.Warn("notify: resolve recipients failed", "err", err)
+		return
+	}
+	if len(to) == 0 {
+		return
+	}
+	project := a.ProjectID
+	if s.projectName != nil {
+		if name, err := s.projectName(ctx, a.ProjectID); err == nil && name != "" {
+			project = name
+		}
+	}
+	name := a.Name
+	if name == "" {
+		name = a.Slug
+	}
+	verb := map[string]string{
+		KindMonitorMissed:  "Cron missed",
+		KindMonitorTimeout: "Cron timed out",
+		KindUptimeDown:     "Uptime down",
+		KindUptimeUp:       "Uptime recovered",
+	}[a.Kind]
+	if verb == "" {
+		verb = "Monitor alert"
+	}
+	subject := fmt.Sprintf("[%s] %s: %s", project, verb, name)
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s in %s\n\n%s\n", verb, project, name)
+	if a.Detail != "" {
+		fmt.Fprintf(&b, "%s\n", a.Detail)
+	}
+	if s.baseURL != "" {
+		fmt.Fprintf(&b, "\n%s/projects/%s/monitors/%s\n", s.baseURL, a.ProjectID, a.MonitorID)
+	}
+	if err := s.sender.Send(ctx, to, subject, b.String()); err != nil {
+		s.log.Warn("notify: monitor send failed", "err", err, "monitor_id", a.MonitorID)
+		return
+	}
+	s.log.Info("notify: monitor alert sent", "kind", a.Kind, "monitor_id", a.MonitorID, "recipients", len(to))
 }
 
 func (s *Service) format(a Alert, project string) (subject, body string) {

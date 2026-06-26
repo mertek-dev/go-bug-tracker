@@ -155,12 +155,27 @@ correct tree (`all→wsgi_app→dispatch→checkout_view→{calc_totals→db_que
 **Exit:** open a slow transaction → view its flamegraph. ✓
 _Deferred:_ cross-transaction **aggregate** flamegraph (merge all profiles for one transaction name).
 
-## Phase 9 — Monitors (crons + uptime) ☐
+## Phase 9 — Monitors (crons + uptime) ☑
 **Goal:** alert on jobs that didn't run and endpoints that went down.
+**Status:** complete + live + headless-verified. `check_in` envelope items → a
+`digest_check_in` job (bypasses event quota) that auto-creates the monitor from
+inline `monitor_config` and is idempotent `in_progress→ok/error`. A background
+`Scheduler` (one goroutine, like the retention sweeper) marks **missed**
+(past-due + `checkin_margin`, advancing next-expected so each slot alerts once)
+and **timeout** (`in_progress` beyond `max_runtime`), and runs the
+**SSRF-guarded uptime poller** (blocks private/loopback by default,
+`MONITOR_ALLOW_PRIVATE_TARGETS` opt-in; dial-time IP control defeats DNS-rebind/
+redirects) on each tick, recording up/down history (capped) and alerting on
+transitions. Dependency-free 5-field crontab (+interval) `Next()`. Alerts route
+through the existing notify/email seam. UI: Monitors list + cron/uptime detail
+(check-in & poll history, uptime %, enable/disable, delete) + sidebar sub-nav.
+Migration 0023 (`monitors`/`check_ins`/`uptime_results`).
 - Cron `check_in` ingestion; schedule evaluation (missed/late/timeout) via scheduled job.
 - Uptime checks + HTTP poller (SSRF-guarded) + status history.
 - Monitors UI + alert integration.
-**Exit:** a missed cron and a downed URL both raise alerts with history.
+**Exit:** a missed cron and a downed URL both raise alerts with history. ✓
+_Deferred:_ a public non-envelope check-in HTTP endpoint (`/cron/{slug}/{status}`);
+crontab "late" as distinct from "missed"; per-monitor alert recipients/rules (Phase 10).
 
 ## Phase 10 — Dashboards ☐
 **Goal:** at-a-glance health.

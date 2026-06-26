@@ -107,6 +107,16 @@ body {
   }
 }
 
+/* Dialog/overlay entrance. Referenced via `animate-[fade-in_140ms_ease-out]`. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;

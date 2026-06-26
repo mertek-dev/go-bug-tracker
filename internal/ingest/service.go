@@ -9,6 +9,7 @@ import (
 
 	"go-bug-tracker/internal/digest"
 	"go-bug-tracker/internal/ingeststats"
+	"go-bug-tracker/internal/monitors"
 	"go-bug-tracker/internal/perf"
 	"go-bug-tracker/internal/profiles"
 	"go-bug-tracker/internal/quota"
@@ -128,6 +129,7 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 	var events [][]byte
 	var transactions [][]byte
 	var profileItems [][]byte
+	var checkInItems [][]byte
 	var sessionItems, sessionAggItems [][]byte
 	clientDiscarded := 0
 	header, err := ParseEnvelope(limited, s.maxItemBytes(), func(h ItemHeader, p []byte) error {
@@ -143,6 +145,8 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 			transactions = append(transactions, append([]byte(nil), p...))
 		case "profile":
 			profileItems = append(profileItems, append([]byte(nil), p...))
+		case "check_in":
+			checkInItems = append(checkInItems, append([]byte(nil), p...))
 		case "session":
 			sessionItems = append(sessionItems, append([]byte(nil), p...))
 		case "sessions":
@@ -187,6 +191,13 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 	// the event quota.
 	for _, raw := range profileItems {
 		if err := s.enqueueProfile(ctx, projectID, raw); err != nil {
+			return "", err
+		}
+	}
+
+	// Cron check-ins go to the monitor worker; they don't consume the event quota.
+	for _, raw := range checkInItems {
+		if err := s.enqueueCheckIn(ctx, projectID, raw); err != nil {
 			return "", err
 		}
 	}
@@ -306,6 +317,15 @@ func (s *Service) enqueueProfile(ctx context.Context, projectID string, raw []by
 		return err
 	}
 	_, err = s.queue.Enqueue(ctx, profiles.JobKind, payload, time.Time{})
+	return err
+}
+
+func (s *Service) enqueueCheckIn(ctx context.Context, projectID string, raw []byte) error {
+	payload, err := monitors.EncodeJob(projectID, string(raw))
+	if err != nil {
+		return err
+	}
+	_, err = s.queue.Enqueue(ctx, monitors.JobKind, payload, time.Time{})
 	return err
 }
 

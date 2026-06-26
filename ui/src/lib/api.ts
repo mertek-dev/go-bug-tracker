@@ -98,6 +98,65 @@ export interface TraceData {
 	errors: TraceErrorRef[];
 }
 
+export interface Monitor {
+	id: string;
+	slug: string;
+	name: string;
+	type: "cron" | "uptime";
+	status: string; // unknown|ok|missed|timeout|error|up|down
+	enabled: boolean;
+	schedule_type?: string;
+	schedule?: string;
+	schedule_unit?: string;
+	checkin_margin: number;
+	max_runtime: number;
+	timezone?: string;
+	url?: string;
+	method?: string;
+	interval_seconds: number;
+	timeout_ms: number;
+	expected_status: number;
+	headers?: Record<string, string>;
+	auth_type?: string;
+	auth_username?: string;
+	has_auth_secret?: boolean;
+	last_check_at?: string;
+	next_expected_at?: string;
+	last_duration_ms: number;
+	created_at: string;
+}
+
+export interface UptimeDay {
+	date: string;
+	status: "up" | "degraded" | "down" | "nodata";
+	uptime_pct: number;
+	total: number;
+}
+
+export interface MonitorUptime {
+	uptime_pct: number;
+	buckets: UptimeDay[];
+}
+
+export interface CheckIn {
+	id: string;
+	check_in_id?: string;
+	status: string;
+	duration_ms: number;
+	environment?: string;
+	expected_at?: string;
+	created_at: string;
+}
+
+export interface UptimeResult {
+	id: string;
+	status: "up" | "down";
+	status_code: number;
+	latency_ms: number;
+	error?: string;
+	checked_at: string;
+}
+
 export interface ProfileSummary {
 	id: string;
 	event_id: string;
@@ -470,8 +529,10 @@ export const api = {
 	getProject: (id: string) => request<Project>("GET", `/projects/${id}`),
 	updateProjectTeam: (id: string, teamID: string) =>
 		request<Project>("PATCH", `/projects/${id}`, { team_id: teamID }),
-	updateProject: (id: string, b: { name?: string; slug?: string }) =>
-		request<Project>("PATCH", `/projects/${id}`, b),
+	updateProject: (
+		id: string,
+		b: { name?: string; slug?: string; platform?: string },
+	) => request<Project>("PATCH", `/projects/${id}`, b),
 	listArtifacts: (projectID: string, release: string) =>
 		request<Artifact[]>(
 			"GET",
@@ -573,6 +634,67 @@ export const api = {
 			`/projects/${projectID}/profiles/${encodeURIComponent(profileID)}${
 				thread ? `?thread=${encodeURIComponent(thread)}` : ""
 			}`,
+		),
+
+	listMonitors: (projectID: string) =>
+		request<Monitor[]>("GET", `/projects/${projectID}/monitors`),
+	listMonitorsUptime: (projectID: string, days = 90) =>
+		request<Record<string, MonitorUptime>>(
+			"GET",
+			`/projects/${projectID}/monitors/uptime?days=${days}`,
+		),
+	getMonitor: (projectID: string, monitorID: string) =>
+		request<Monitor>("GET", `/projects/${projectID}/monitors/${monitorID}`),
+	createMonitor: (
+		projectID: string,
+		b: {
+			type?: string;
+			name?: string;
+			url?: string;
+			method?: string;
+			interval_seconds?: number;
+			timeout_ms?: number;
+			expected_status?: number;
+			headers?: Record<string, string>;
+			auth_type?: string;
+			auth_username?: string;
+			auth_secret?: string;
+		},
+	) => request<Monitor>("POST", `/projects/${projectID}/monitors`, b),
+	testMonitor: (
+		projectID: string,
+		b: {
+			url: string;
+			method?: string;
+			timeout_ms?: number;
+			expected_status?: number;
+			headers?: Record<string, string>;
+			auth_type?: string;
+			auth_username?: string;
+			auth_secret?: string;
+		},
+	) => request<UptimeResult>("POST", `/projects/${projectID}/monitors/test`, b),
+	updateMonitor: (
+		projectID: string,
+		monitorID: string,
+		b: Record<string, unknown>,
+	) =>
+		request<Monitor>(
+			"PATCH",
+			`/projects/${projectID}/monitors/${monitorID}`,
+			b,
+		),
+	deleteMonitor: (projectID: string, monitorID: string) =>
+		request<void>("DELETE", `/projects/${projectID}/monitors/${monitorID}`),
+	listCheckIns: (projectID: string, monitorID: string) =>
+		request<CheckIn[]>(
+			"GET",
+			`/projects/${projectID}/monitors/${monitorID}/check-ins`,
+		),
+	listUptimeResults: (projectID: string, monitorID: string) =>
+		request<UptimeResult[]>(
+			"GET",
+			`/projects/${projectID}/monitors/${monitorID}/uptime-results`,
 		),
 
 	getIssue: (id: string) => request<Issue>("GET", `/issues/${id}`),

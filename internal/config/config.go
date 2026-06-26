@@ -45,6 +45,10 @@ type Config struct {
 	PerfRetentionDays      int
 	ProfileRetentionDays   int
 
+	// Monitors (crons + uptime).
+	MonitorEvalInterval        time.Duration
+	MonitorAllowPrivateTargets bool
+
 	// Workers.
 	DigestWorkers int
 
@@ -96,6 +100,9 @@ func Load() (*Config, error) {
 		RetentionSweepInterval: time.Duration(getInt("RETENTION_SWEEP_INTERVAL_SECONDS", 600)) * time.Second,
 		PerfRetentionDays:      getInt("PERF_RETENTION_DAYS", 7),
 		ProfileRetentionDays:   getInt("PROFILE_RETENTION_DAYS", 7),
+
+		MonitorEvalInterval:        time.Duration(getInt("MONITOR_EVAL_INTERVAL_SECONDS", 30)) * time.Second,
+		MonitorAllowPrivateTargets: getBool("MONITOR_ALLOW_PRIVATE_TARGETS", false),
 
 		DigestWorkers: getInt("DIGEST_WORKERS", 4),
 

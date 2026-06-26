@@ -3,6 +3,7 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { CodeBlock } from "#/components/CodeBlock";
+import { PlatformSelect } from "#/components/PlatformSelect";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Field } from "#/components/ui/field";
@@ -64,11 +65,6 @@ function ProjectSettingsPage() {
 				]}
 			/>
 
-			<p className="mt-1 text-muted text-sm">
-				{project.platform || "—"} ·{" "}
-				<span className="tabular">#{project.project_number}</span>
-			</p>
-
 			<GeneralSection project={project} onSaved={setProject} />
 
 			<section className="mt-8">
@@ -118,11 +114,15 @@ function GeneralSection({
 	const isAdmin = useAuth((s) => s.user?.role === "admin");
 	const [name, setName] = useState(project.name);
 	const [slug, setSlug] = useState(project.slug);
+	const [platform, setPlatform] = useState(project.platform);
 	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState("");
 	const [err, setErr] = useState("");
 
-	const dirty = name.trim() !== project.name || slugify(slug) !== project.slug;
+	const dirty =
+		name.trim() !== project.name ||
+		slugify(slug) !== project.slug ||
+		platform !== project.platform;
 
 	async function save() {
 		setBusy(true);
@@ -132,10 +132,12 @@ function GeneralSection({
 			const updated = await api.updateProject(project.id, {
 				name: name.trim(),
 				slug: slugify(slug),
+				platform,
 			});
 			onSaved(updated);
 			setName(updated.name);
 			setSlug(updated.slug);
+			setPlatform(updated.platform);
 			setMsg(m.project_saved());
 		} catch (e) {
 			setErr(e instanceof ApiError ? e.message : m.common_error_network());
@@ -149,11 +151,11 @@ function GeneralSection({
 			<h2 className="font-medium text-sm">{m.project_general_title()}</h2>
 			<p className="mt-1 text-muted text-sm">{m.project_general_desc()}</p>
 			{isAdmin ? (
-				<div className="mt-3 space-y-4">
+				<div className="mt-3 max-w-md space-y-4">
 					<Field id="project-name" label={m.project_name_label()} required>
 						<Input
 							id="project-name"
-							className="max-w-md"
+							className="w-full"
 							value={name}
 							onChange={(e) => setName(e.target.value)}
 						/>
@@ -166,10 +168,21 @@ function GeneralSection({
 					>
 						<Input
 							id="project-slug"
-							className="max-w-md font-mono"
+							className="w-full font-mono"
 							value={slug}
 							onChange={(e) => setSlug(slugifyInput(e.target.value))}
 							onBlur={() => setSlug(slugify(slug))}
+						/>
+					</Field>
+					<Field
+						id="project-platform"
+						label={m.project_platform_label()}
+						hint={m.project_platform_hint()}
+					>
+						<PlatformSelect
+							className="w-full"
+							value={platform}
+							onChange={setPlatform}
 						/>
 					</Field>
 					<div className="flex items-center gap-3">
@@ -232,7 +245,7 @@ function DsnRow({ value }: { value: string }) {
 	}
 	return (
 		<div className="mt-2 flex items-center gap-2">
-			<code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-surface px-3 py-2 font-mono text-xs">
+			<code className="min-w-0 max-w-md flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-surface px-3 py-2 font-mono text-xs">
 				<DsnParts value={value} />
 			</code>
 			<Button variant="secondary" size="sm" onClick={copy}>
@@ -312,7 +325,7 @@ function TeamSection({
 				<div className="mt-2 flex items-center gap-2">
 					<Select
 						aria-label={m.project_team()}
-						className="max-w-xs"
+						className="max-w-md flex-1"
 						value={teamId}
 						onChange={(e) => setTeamId(e.target.value)}
 					>

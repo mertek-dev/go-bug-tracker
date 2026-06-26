@@ -115,16 +115,17 @@ func (s *Server) handleGetProject(c *fiber.Ctx) error {
 // handleUpdateProject currently supports reassigning a project to a team (admin).
 func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 	var body struct {
-		Name   *string `json:"name"`
-		Slug   *string `json:"slug"`
-		TeamID *string `json:"team_id"`
+		Name     *string `json:"name"`
+		Slug     *string `json:"slug"`
+		TeamID   *string `json:"team_id"`
+		Platform *string `json:"platform"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
 	}
 	ctx := c.UserContext()
 	id := c.Params("id")
-	if body.Name == nil && body.Slug == nil && body.TeamID == nil {
+	if body.Name == nil && body.Slug == nil && body.TeamID == nil && body.Platform == nil {
 		return apiErr(fiber.StatusUnprocessableEntity, "no_op", "nothing to update")
 	}
 
@@ -134,6 +135,13 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 	// Name / slug edits.
 	if body.Name != nil || body.Slug != nil {
 		if p, err = s.projects.Update(ctx, id, body.Name, body.Slug); err != nil {
+			return mapProjectError(err)
+		}
+	}
+
+	// Platform change.
+	if body.Platform != nil {
+		if p, err = s.projects.SetPlatform(ctx, id, *body.Platform); err != nil {
 			return mapProjectError(err)
 		}
 	}

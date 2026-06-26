@@ -169,6 +169,14 @@ func (s *Service) SetTeam(ctx context.Context, id, teamID string) (*Project, err
 	return s.Get(ctx, id)
 }
 
+// SetPlatform changes a project's platform and returns the updated project.
+func (s *Service) SetPlatform(ctx context.Context, id, platform string) (*Project, error) {
+	if err := s.repo.SetPlatform(ctx, id, strings.TrimSpace(platform)); err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, id)
+}
+
 // DSN renders the Sentry DSN for a project key:
 // {scheme}://{sentry_key}@{host}/{project_number}
 func (s *Service) DSN(p Project, key ProjectKey) string {

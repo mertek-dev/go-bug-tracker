@@ -16,6 +16,8 @@ type Repository interface {
 	// with its initial key in one transaction, setting p.ProjectNumber.
 	Create(ctx context.Context, p *Project, key *ProjectKey) error
 	SetTeam(ctx context.Context, id, teamID string) error
+	// SetPlatform sets a project's platform.
+	SetPlatform(ctx context.Context, id, platform string) error
 	// UpdateNameSlug sets a project's display name + slug.
 	UpdateNameSlug(ctx context.Context, id, name, slug string) error
 	List(ctx context.Context) ([]Project, error)
@@ -98,6 +100,17 @@ func (r *repo) GetByNumber(ctx context.Context, number int64) (*Project, error) 
 
 func (r *repo) SetTeam(ctx context.Context, id, teamID string) error {
 	res, err := r.db.ExecContext(ctx, `UPDATE projects SET team_id = ? WHERE id = ?`, nullStr(teamID), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrProjectNotFound
+	}
+	return nil
+}
+
+func (r *repo) SetPlatform(ctx context.Context, id, platform string) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE projects SET platform = ? WHERE id = ?`, platform, id)
 	if err != nil {
 		return err
 	}

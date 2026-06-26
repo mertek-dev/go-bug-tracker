@@ -686,15 +686,15 @@ export const api = {
 		),
 	deleteMonitor: (projectID: string, monitorID: string) =>
 		request<void>("DELETE", `/projects/${projectID}/monitors/${monitorID}`),
-	listCheckIns: (projectID: string, monitorID: string) =>
+	listCheckIns: (projectID: string, monitorID: string, limit = 50) =>
 		request<CheckIn[]>(
 			"GET",
-			`/projects/${projectID}/monitors/${monitorID}/check-ins`,
+			`/projects/${projectID}/monitors/${monitorID}/check-ins?limit=${limit}`,
 		),
-	listUptimeResults: (projectID: string, monitorID: string) =>
+	listUptimeResults: (projectID: string, monitorID: string, limit = 100) =>
 		request<UptimeResult[]>(
 			"GET",
-			`/projects/${projectID}/monitors/${monitorID}/uptime-results`,
+			`/projects/${projectID}/monitors/${monitorID}/uptime-results?limit=${limit}`,
 		),
 
 	getIssue: (id: string) => request<Issue>("GET", `/issues/${id}`),

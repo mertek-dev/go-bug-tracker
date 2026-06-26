@@ -66,9 +66,15 @@ type UptimeResult struct {
 }
 
 // Store persists + reads monitor data.
-type Store struct{ db *sql.DB }
+type Store struct {
+	db  *sql.DB
+	hub *Hub // optional; set via SetHub (SSE realtime on check-in persist)
+}
 
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
+
+// SetHub wires an SSE hub so persisted check-ins publish a realtime event.
+func (s *Store) SetHub(h *Hub) { s.hub = h }
 
 type jobPayload struct {
 	ProjectID string `json:"project_id"`
@@ -143,7 +149,11 @@ func (s *Store) PersistCheckIn(ctx context.Context, projectID string, ci *sentry
 			ids.New(), mon.ID, projectID, ci.CheckInID, dur, ci.Environment, nowMS); err != nil {
 			return err
 		}
-		return tx.Commit()
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		s.publish(projectID, mon.ID, mon.Status)
+		return nil
 	}
 
 	// Terminal check-in (ok|error|...). Update a matching in_progress row in place.
@@ -180,7 +190,16 @@ func (s *Store) PersistCheckIn(ctx context.Context, projectID string, ci *sentry
 		monStatus, nowMS, dur, nullMS(next), nowMS, mon.ID); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.publish(projectID, mon.ID, monStatus)
+	return nil
+}
+
+// publish emits an SSE status event for a monitor (no-op when no hub is wired).
+func (s *Store) publish(projectID, monitorID, status string) {
+	s.hub.Publish(projectID, statusEvent{Type: "monitor", ID: monitorID, Status: status})
 }
 
 // upsertMonitor finds the monitor by (project, slug), creating it on first sight

@@ -39,6 +39,23 @@ export function monitorStatusTextColor(s: string): string {
 	}
 }
 
+// Bar color for a single check on the detail page (uptime poll or cron check-in).
+export function checkBarColor(s: string): string {
+	switch (s) {
+		case "ok":
+		case "up":
+			return "bg-success";
+		case "timeout":
+			return "bg-warning";
+		case "in_progress":
+			return "bg-info";
+		case "nodata":
+			return "bg-border";
+		default: // down | error | missed
+			return "bg-error";
+	}
+}
+
 // Bar color for the uptime status-page chart.
 export function uptimeBarColor(s: string): string {
 	switch (s) {

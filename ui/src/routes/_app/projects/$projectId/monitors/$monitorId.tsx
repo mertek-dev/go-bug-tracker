@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
+import { CheckBars } from "#/components/CheckBars";
 import { MonitorStatusBadge } from "#/components/MonitorStatusBadge";
 import { MonitorDialog } from "#/components/monitor/MonitorDialog";
 import { Button } from "#/components/ui/button";
@@ -50,12 +51,12 @@ function MonitorDetailPage() {
 				setMon(md);
 				if (md.type === "cron") {
 					api
-						.listCheckIns(projectId, monitorId)
+						.listCheckIns(projectId, monitorId, 90)
 						.then((c) => active && setCheckIns(c ?? []))
 						.catch(() => {});
 				} else {
 					api
-						.listUptimeResults(projectId, monitorId)
+						.listUptimeResults(projectId, monitorId, 90)
 						.then((r) => active && setResults(r ?? []))
 						.catch(() => {});
 				}
@@ -71,6 +72,26 @@ function MonitorDetailPage() {
 			active = false;
 		};
 	}, [projectId, monitorId, tick]);
+
+	// Realtime: refetch (debounced) when this monitor's status streams an update.
+	useEffect(() => {
+		const es = new EventSource(`/api/_/projects/${projectId}/monitors/events`);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		es.onmessage = (e) => {
+			try {
+				const d = JSON.parse(e.data);
+				if (d.id && d.id !== monitorId) return;
+			} catch {
+				return;
+			}
+			clearTimeout(timer);
+			timer = setTimeout(() => setTick((t) => t + 1), 600);
+		};
+		return () => {
+			clearTimeout(timer);
+			es.close();
+		};
+	}, [projectId, monitorId]);
 
 	async function toggleEnabled() {
 		if (!mon || busy) return;
@@ -237,23 +258,16 @@ function MonitorDetailPage() {
 					{checkIns.length === 0 ? (
 						<p className="text-muted text-sm">{m.monitor_no_checkins()}</p>
 					) : (
-						<Card className="divide-y divide-border p-0">
-							{checkIns.map((ci) => (
-								<div
-									key={ci.id}
-									className="flex items-center gap-3 px-3 py-2 text-sm"
-								>
-									<MonitorStatusBadge status={ci.status} />
-									<span className="flex-1 text-muted text-xs">
-										{relativeTime(ci.created_at)}
-									</span>
-									{ci.duration_ms > 0 ? (
-										<span className="tabular text-muted text-xs">
-											{formatDuration(ci.duration_ms)}
-										</span>
-									) : null}
-								</div>
-							))}
+						<Card className="p-4">
+							<CheckBars
+								checks={checkIns.map((c) => ({
+									id: c.id,
+									status: c.status,
+									at: c.created_at,
+									detail:
+										c.duration_ms > 0 ? formatDuration(c.duration_ms) : "",
+								}))}
+							/>
 						</Card>
 					)}
 				</section>
@@ -265,27 +279,17 @@ function MonitorDetailPage() {
 					{results.length === 0 ? (
 						<p className="text-muted text-sm">{m.monitor_no_results()}</p>
 					) : (
-						<Card className="divide-y divide-border p-0">
-							{results.map((r) => (
-								<div
-									key={r.id}
-									className="flex items-center gap-3 px-3 py-2 text-sm"
-								>
-									<MonitorStatusBadge status={r.status} />
-									<span className="flex-1 text-muted text-xs">
-										{relativeTime(r.checked_at)}
-									</span>
-									{r.error ? (
-										<span className="max-w-[40%] truncate text-error text-xs">
-											{r.error}
-										</span>
-									) : (
-										<span className="tabular text-muted text-xs">
-											{r.status_code} · {r.latency_ms}ms
-										</span>
-									)}
-								</div>
-							))}
+						<Card className="p-4">
+							<CheckBars
+								checks={results.map((r) => ({
+									id: r.id,
+									status: r.status,
+									at: r.checked_at,
+									detail: r.error
+										? r.error
+										: `${r.status_code} · ${r.latency_ms}ms`,
+								}))}
+							/>
 						</Card>
 					)}
 				</section>

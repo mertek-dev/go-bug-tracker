@@ -179,6 +179,7 @@ func run(args []string) error {
 	// Monitor scheduler (background): cron missed/timeout eval + SSRF-guarded uptime polling.
 	monitorPoller := monitors.NewPoller(db, monitors.NewSSRFGuard(cfg.MonitorAllowPrivateTargets))
 	monitorHub := monitors.NewHub()
+	monitorStore.SetHub(monitorHub)
 	monitorScheduler := monitors.NewScheduler(db, notifySvc, cfg.MonitorEvalInterval, logger)
 	monitorScheduler.SetPoller(monitorPoller)
 	monitorScheduler.SetHub(monitorHub)

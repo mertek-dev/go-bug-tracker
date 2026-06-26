@@ -111,6 +111,10 @@ func (s *Service) sendWebhook(ctx context.Context, ch Channel, ev Event) (string
 	if cfg.URL == "" {
 		return "", errors.New("webhook url not set")
 	}
+	// SSRF guard: block private/loopback targets unless explicitly allowed.
+	if err := s.guard.ValidateURL(ctx, cfg.URL); err != nil {
+		return cfg.URL, err
+	}
 	var body []byte
 	var err error
 	if cfg.Format == "sentry" {

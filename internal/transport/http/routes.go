@@ -29,6 +29,7 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 
 	api.Get("/users", s.requireAuth, s.handleListUsers)
 	api.Get("/dashboard", s.requireAuth, s.handleGlobalDashboard)
+	api.Get("/audit-log", s.requireAuth, s.requireAdmin, s.handleListAuditLog)
 
 	dash := api.Group("/dashboards", s.requireAuth)
 	dash.Get("/", s.handleListGlobalDashboards)

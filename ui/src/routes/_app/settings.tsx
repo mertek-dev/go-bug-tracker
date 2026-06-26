@@ -51,6 +51,7 @@ function SettingsLayout() {
 							to="/settings/organization"
 							label={m.settings_nav_org()}
 						/>
+						<SettingsTab to="/settings/audit" label={m.settings_nav_audit()} />
 					</>
 				) : null}
 			</nav>

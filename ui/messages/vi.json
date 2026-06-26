@@ -563,5 +563,8 @@
   "scrub_fields_label": "Tên trường nhạy cảm bổ sung (mỗi dòng một mục)",
   "scrub_regexes_label": "Mẫu giá trị cần ẩn (regex, mỗi dòng một mục)",
   "scrub_on": "Bộ lọc dữ liệu mặc định đang bật.",
-  "scrub_off": "Bộ lọc dữ liệu đang tắt."
+  "scrub_off": "Bộ lọc dữ liệu đang tắt.",
+  "settings_nav_audit": "Nhật ký kiểm toán",
+  "audit_desc": "Các hành động liên quan đến bảo mật trong tổ chức, mới nhất trước.",
+  "audit_empty": "Chưa có mục kiểm toán nào."
 }

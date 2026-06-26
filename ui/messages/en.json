@@ -563,5 +563,8 @@
   "scrub_fields_label": "Additional sensitive field names (one per line)",
   "scrub_regexes_label": "Value patterns to redact (regex, one per line)",
   "scrub_on": "Built-in data scrubbing is on.",
-  "scrub_off": "Data scrubbing is off."
+  "scrub_off": "Data scrubbing is off.",
+  "settings_nav_audit": "Audit log",
+  "audit_desc": "Security-relevant actions across the organization, newest first.",
+  "audit_empty": "No audit entries yet."
 }

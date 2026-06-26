@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"go-bug-tracker/internal/alerts"
+	"go-bug-tracker/internal/audit"
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/comments"
 	"go-bug-tracker/internal/config"
@@ -102,6 +103,7 @@ func run(args []string) error {
 	releasesSvc := releases.NewService(db)
 	savedSearchSvc := savedsearch.NewService(db)
 	dashboardsStore := dashboards.NewStore(db)
+	auditRec := audit.NewRecorder(db, logger)
 
 	// Optionally create the first admin from env (otherwise the web setup wizard handles it),
 	// and make sure there is always a team to assign projects to.
@@ -153,16 +155,17 @@ func run(args []string) error {
 	// Ingest → queue → digest pipeline.
 	queue := jobs.NewQueue(db)
 	alertsSvc := alerts.NewService(alerts.Config{
-		DB:                 db,
-		Queue:              queue,
-		Sender:             alertSender,
-		BaseURL:            cfg.BaseURL,
-		Members:            alertMembers,
-		ProjectName:        alertProjectName,
-		SlackClientID:      cfg.SlackClientID,
-		SlackClientSecret:  cfg.SlackClientSecret,
-		SlackSigningSecret: cfg.SlackSigningSecret,
-		Logger:             logger,
+		DB:                  db,
+		Queue:               queue,
+		Sender:              alertSender,
+		BaseURL:             cfg.BaseURL,
+		Members:             alertMembers,
+		ProjectName:         alertProjectName,
+		SlackClientID:       cfg.SlackClientID,
+		SlackClientSecret:   cfg.SlackClientSecret,
+		SlackSigningSecret:  cfg.SlackSigningSecret,
+		WebhookAllowPrivate: cfg.AlertWebhookAllowPrivateTargets,
+		Logger:              logger,
 	})
 	if err := alertsSvc.EnsureAllDefaults(context.Background()); err != nil {
 		return err
@@ -252,6 +255,7 @@ func run(args []string) error {
 		Saved:         savedSearchSvc,
 		Dashboards:    dashboardsStore,
 		Alerts:        alertsSvc,
+		Audit:         auditRec,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

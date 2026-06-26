@@ -241,6 +241,7 @@ func (s *Server) handleCreateMonitor(c *fiber.Ctx) error {
 	if err != nil {
 		return mapMonitorError(err)
 	}
+	s.recordAudit(c, "monitor.create", "monitor", m.ID, m.Name)
 	return ok(c, toMonitorView(*m))
 }
 
@@ -284,6 +285,7 @@ func (s *Server) handleDeleteMonitor(c *fiber.Ctx) error {
 	if err := s.monitors.DeleteMonitor(c.UserContext(), c.Params("id"), c.Params("monitorId")); err != nil {
 		return mapMonitorError(err)
 	}
+	s.recordAudit(c, "monitor.delete", "monitor", c.Params("monitorId"), "")
 	return c.SendStatus(fiber.StatusNoContent)
 }
 

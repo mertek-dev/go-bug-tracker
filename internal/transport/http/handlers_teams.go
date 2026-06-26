@@ -45,6 +45,7 @@ func (s *Server) handleCreateTeam(c *fiber.Ctx) error {
 	if err != nil {
 		return mapTeamError(err)
 	}
+	s.recordAudit(c, "team.create", "team", t.ID, t.Name)
 	return created(c, toTeamView(*t))
 }
 
@@ -67,6 +68,7 @@ func (s *Server) handleDeleteTeam(c *fiber.Ctx) error {
 	if err := s.teams.Delete(c.UserContext(), c.Params("id")); err != nil {
 		return mapTeamError(err)
 	}
+	s.recordAudit(c, "team.delete", "team", c.Params("id"), "")
 	return c.SendStatus(fiber.StatusNoContent)
 }
 

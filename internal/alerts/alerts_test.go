@@ -72,8 +72,9 @@ func newTestService(t *testing.T) (*Service, *sql.DB, *fakeEnq, *fakeSender) {
 	sender := &fakeSender{}
 	svc := NewService(Config{
 		DB: db, Queue: enq, Sender: sender, BaseURL: "http://x",
-		Members:     func(context.Context) ([]string, error) { return []string{"a@x.io", "b@x.io"}, nil },
-		ProjectName: func(context.Context, string) (string, error) { return "Proj", nil },
+		Members:             func(context.Context) ([]string, error) { return []string{"a@x.io", "b@x.io"}, nil },
+		ProjectName:         func(context.Context, string) (string, error) { return "Proj", nil },
+		WebhookAllowPrivate: true, // tests POST to httptest on 127.0.0.1
 	})
 	return svc, db, enq, sender
 }

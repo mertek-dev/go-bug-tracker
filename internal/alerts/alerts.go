@@ -12,11 +12,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
 
 	"go-bug-tracker/internal/ids"
+	"go-bug-tracker/internal/netguard"
 	"go-bug-tracker/internal/notify"
 )
 
@@ -42,7 +44,10 @@ type Config struct {
 	SlackClientID      string
 	SlackClientSecret  string
 	SlackSigningSecret string
-	Logger             *slog.Logger
+	// WebhookAllowPrivate lifts the SSRF guard so webhook channels may POST to
+	// private/loopback targets (off by default).
+	WebhookAllowPrivate bool
+	Logger              *slog.Logger
 }
 
 // Service is the alerting engine.
@@ -56,6 +61,7 @@ type Service struct {
 	slackID     string
 	slackSecret string
 	slackSign   string
+	guard       *netguard.Guard
 	http        *http.Client
 	log         *slog.Logger
 }
@@ -66,6 +72,7 @@ func NewService(cfg Config) *Service {
 	if log == nil {
 		log = slog.Default()
 	}
+	guard := netguard.New(cfg.WebhookAllowPrivate)
 	return &Service{
 		db:          cfg.DB,
 		queue:       cfg.Queue,
@@ -76,8 +83,12 @@ func NewService(cfg Config) *Service {
 		slackID:     cfg.SlackClientID,
 		slackSecret: cfg.SlackClientSecret,
 		slackSign:   cfg.SlackSigningSecret,
-		http:        &http.Client{Timeout: 15 * time.Second},
-		log:         log,
+		guard:       guard,
+		http: &http.Client{
+			Timeout:   15 * time.Second,
+			Transport: &http.Transport{DialContext: (&net.Dialer{Timeout: 10 * time.Second, Control: guard.Control}).DialContext},
+		},
+		log: log,
 	}
 }
 

@@ -49,8 +49,10 @@ type Config struct {
 	MonitorEvalInterval        time.Duration
 	MonitorAllowPrivateTargets bool
 
-	// Alerting engine — how often volume_spike rules are evaluated.
-	AlertEvalInterval time.Duration
+	// Alerting engine — how often volume_spike rules are evaluated, and whether
+	// the webhook sender may POST to private/loopback targets (SSRF guard).
+	AlertEvalInterval               time.Duration
+	AlertWebhookAllowPrivateTargets bool
 
 	// Workers.
 	DigestWorkers int
@@ -109,9 +111,10 @@ func Load() (*Config, error) {
 		PerfRetentionDays:      getInt("PERF_RETENTION_DAYS", 7),
 		ProfileRetentionDays:   getInt("PROFILE_RETENTION_DAYS", 7),
 
-		MonitorEvalInterval:        time.Duration(getInt("MONITOR_EVAL_INTERVAL_SECONDS", 30)) * time.Second,
-		AlertEvalInterval:          time.Duration(getInt("ALERT_EVAL_INTERVAL_SECONDS", 60)) * time.Second,
-		MonitorAllowPrivateTargets: getBool("MONITOR_ALLOW_PRIVATE_TARGETS", false),
+		MonitorEvalInterval:             time.Duration(getInt("MONITOR_EVAL_INTERVAL_SECONDS", 30)) * time.Second,
+		AlertEvalInterval:               time.Duration(getInt("ALERT_EVAL_INTERVAL_SECONDS", 60)) * time.Second,
+		AlertWebhookAllowPrivateTargets: getBool("ALERT_WEBHOOK_ALLOW_PRIVATE_TARGETS", false),
+		MonitorAllowPrivateTargets:      getBool("MONITOR_ALLOW_PRIVATE_TARGETS", false),
 
 		DigestWorkers: getInt("DIGEST_WORKERS", 4),
 

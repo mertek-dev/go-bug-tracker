@@ -79,6 +79,7 @@ func (s *Server) handleLogin(c *fiber.Ctx) error {
 		return mapAuthError(err)
 	}
 	s.setSessionCookie(c, sess.ID, s.auth.SessionTTL())
+	s.recordAuditActor(c, user.ID, user.Email, "auth.login", "user", user.ID, "")
 	return ok(c, toUserView(user))
 }
 

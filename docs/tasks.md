@@ -222,12 +222,23 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
   unsafe-inline for the Vite preamble + Google-font hosts), X-Frame-Options DENY, X-Content-Type-
   Options nosniff, Referrer-Policy, Permissions-Policy on every response. **Verified**: headers
   present on SPA + API; SPA loads with 0 CSP console violations.
-- [ ] **audit log + UI**: record security/admin mutations (auth, members, teams, projects, org,
-  alert rules/channels, tokens, 2FA) → `audit_log` table + admin-only viewer.
-- [ ] **SSRF allowlist config** for the alert webhook sender (currently unguarded; reuse/share the
-  monitors SSRF guard + a configurable allow/deny).
-- [ ] backup/restore docs; index/N+1 perf pass.
-- [ ] optional: Postgres adapter behind repository interface (deferred).
+- [x] **audit log + UI**: `internal/audit` Recorder (best-effort, never fails the request) →
+  `audit_log` table (migration 0028). Instrumented seam `s.recordAudit(c, action, targetType,
+  targetID, detail)` (actor + IP + request-id from the Fiber ctx) on the security/admin mutations:
+  auth.login, member.invite/update/remove, team.create/delete, project.create, org.update,
+  token.create/revoke, twofa.enable/disable, alert_rule.create/delete, alert_channel.create/delete,
+  monitor.create/delete. Admin-only `GET /audit-log?action=&limit=` + an **Audit log** tab in
+  /settings. Tests (record/list, prefix filter, nil-safe). OpenAPI AuditEntry + path (redocly valid).
+  i18n en+vi. — **live-verified** (login/project/team/invite all logged with actor + detail; page renders).
+- [x] **SSRF guard for the alert webhook sender**: extracted the monitors SSRF guard into a shared
+  `internal/netguard` (ValidateURL + dial-time Control + blocked-range check); monitors aliases it.
+  The webhook sender validates the URL + dials through the guard, blocking private/loopback targets
+  unless `ALERT_WEBHOOK_ALLOW_PRIVATE_TARGETS=true`. Tests moved to `netguard`.
+- [x] **backup/restore docs**: `docs/operations/backup-restore.md` (online `.backup`/`VACUUM INTO`
+  of the WAL DB + rsync of content-addressed `blobs/`, restore steps, consistency/WAL notes).
+- [x] **index/N+1 pass**: reviewed — indexes cover all hot read paths; the only per-row loops
+  (dashboards per-project, alerts rule-targets) are batched or bounded by project count.
+- [ ] optional: Postgres adapter behind repository interface (deferred — large repository abstraction).
 - [ ] security-review skill pass.
 
 ## Phase 13 — Issue triage & workflow depth (Sentry gap)

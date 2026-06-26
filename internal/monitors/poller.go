@@ -25,7 +25,7 @@ type Poller struct {
 // NewPoller builds an uptime poller whose HTTP client refuses to connect to
 // blocked IPs (via the guard's dial control) and caps redirects.
 func NewPoller(db *sql.DB, guard *SSRFGuard) *Poller {
-	dialer := &net.Dialer{Timeout: 10 * time.Second, Control: guard.control}
+	dialer := &net.Dialer{Timeout: 10 * time.Second, Control: guard.Control}
 	tr := &http.Transport{
 		DialContext:           dialer.DialContext,
 		TLSHandshakeTimeout:   10 * time.Second,

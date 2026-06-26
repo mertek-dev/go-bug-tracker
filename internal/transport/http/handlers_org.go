@@ -46,5 +46,6 @@ func (s *Server) handleUpdateOrg(c *fiber.Ctx) error {
 		}
 		return err
 	}
+	s.recordAudit(c, "org.update", "org", "", settings.Name)
 	return ok(c, toOrgView(settings))
 }

@@ -148,6 +148,7 @@ func (s *Server) handleCreateAlertChannel(c *fiber.Ctx) error {
 	if err != nil {
 		return mapAlertError(err)
 	}
+	s.recordAudit(c, "alert_channel.create", "alert_channel", ch.ID, ch.Type)
 	return created(c, toChannelView(ch))
 }
 
@@ -203,6 +204,7 @@ func (s *Server) handleDeleteAlertChannel(c *fiber.Ctx) error {
 	if err := s.alerts.DeleteChannel(c.UserContext(), c.Params("channelId")); err != nil {
 		return mapAlertError(err)
 	}
+	s.recordAudit(c, "alert_channel.delete", "alert_channel", c.Params("channelId"), "")
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
@@ -260,6 +262,7 @@ func (s *Server) handleCreateAlertRule(c *fiber.Ctx) error {
 	if err != nil {
 		return mapAlertError(err)
 	}
+	s.recordAudit(c, "alert_rule.create", "alert_rule", r.ID, r.Trigger)
 	return created(c, toRuleView(r))
 }
 
@@ -279,6 +282,7 @@ func (s *Server) handleDeleteAlertRule(c *fiber.Ctx) error {
 	if err := s.alerts.DeleteRule(c.UserContext(), c.Params("ruleId")); err != nil {
 		return mapAlertError(err)
 	}
+	s.recordAudit(c, "alert_rule.delete", "alert_rule", c.Params("ruleId"), "")
 	return c.SendStatus(fiber.StatusNoContent)
 }
 

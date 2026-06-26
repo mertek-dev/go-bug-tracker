@@ -1046,6 +1046,25 @@ paths:
         "204": { description: Deleted }
         "404": { description: Not found }
 
+  /api/_/audit-log:
+    get:
+      tags: [hardening]
+      summary: Recent audit-log entries (admin only)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 100 } }
+        - { name: action, in: query, schema: { type: string }, description: "filter by action prefix, e.g. member." }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
+        "403": { description: Admin only }
+
   /api/_/projects/{id}/alert-channels:
     get:
       tags: [alerts]
@@ -2139,6 +2158,18 @@ components:
               events: { type: integer, format: int64 }
               unresolved_issues: { type: integer, format: int64 }
               crash_free_sessions: { type: number }
+    AuditEntry:
+      type: object
+      description: One security/admin action in the audit log.
+      properties:
+        id: { type: string }
+        actor_email: { type: string }
+        action: { type: string, description: "e.g. member.invite, project.create" }
+        target_type: { type: string }
+        target_id: { type: string }
+        detail: { type: string }
+        ip: { type: string }
+        created_at: { type: string, format: date-time }
     AlertChannel:
       type: object
       description: A reusable alert delivery target. Secrets are redacted on read (has_secret / connected booleans surface presence).

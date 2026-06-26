@@ -109,6 +109,7 @@ func (s *Server) handleEnableTOTP(c *fiber.Ctx) error {
 	if err != nil {
 		return mapAccountError(err)
 	}
+	s.recordAudit(c, "twofa.enable", "user", currentUser(c).ID, "")
 	return ok(c, fiber.Map{"recovery_codes": codes})
 }
 
@@ -138,6 +139,7 @@ func (s *Server) handleDisableTOTP(c *fiber.Ctx) error {
 	if err := s.auth.DisableTOTP(c.UserContext(), currentUser(c).ID, body.Code); err != nil {
 		return mapAccountError(err)
 	}
+	s.recordAudit(c, "twofa.disable", "user", currentUser(c).ID, "")
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
@@ -183,6 +185,7 @@ func (s *Server) handleCreateToken(c *fiber.Ctx) error {
 	}
 	// The raw token is returned exactly once.
 	v := toTokenView(*t)
+	s.recordAudit(c, "token.create", "api_token", v.ID, v.Name)
 	return created(c, fiber.Map{
 		"id": v.ID, "name": v.Name, "created_at": v.CreatedAt, "token": raw,
 	})
@@ -195,6 +198,7 @@ func (s *Server) handleRevokeToken(c *fiber.Ctx) error {
 		}
 		return err
 	}
+	s.recordAudit(c, "token.revoke", "api_token", c.Params("id"), "")
 	return c.SendStatus(fiber.StatusNoContent)
 }
 

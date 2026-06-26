@@ -66,6 +66,7 @@ func (s *Server) handleInviteMember(c *fiber.Ctx) error {
 	if err != nil {
 		return mapMemberError(err)
 	}
+	s.recordAudit(c, "member.invite", "user", "", inv.Email+" ("+inv.Role+")")
 	return created(c, toInviteView(inv))
 }
 
@@ -113,6 +114,7 @@ func (s *Server) handleUpdateMember(c *fiber.Ctx) error {
 	if err != nil {
 		return mapMemberError(err)
 	}
+	s.recordAudit(c, "member.update", "user", id, u.Email)
 	return ok(c, toMemberView(u))
 }
 
@@ -120,6 +122,7 @@ func (s *Server) handleRemoveMember(c *fiber.Ctx) error {
 	if err := s.auth.RemoveMember(c.UserContext(), currentUser(c).ID, c.Params("id")); err != nil {
 		return mapMemberError(err)
 	}
+	s.recordAudit(c, "member.remove", "user", c.Params("id"), "")
 	return c.SendStatus(fiber.StatusNoContent)
 }
 

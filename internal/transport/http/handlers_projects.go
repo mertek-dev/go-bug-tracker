@@ -113,6 +113,7 @@ func (s *Server) handleCreateProject(c *fiber.Ctx) error {
 			s.log.Warn("alerts: seed defaults failed", "err", err, "project", p.ID)
 		}
 	}
+	s.recordAudit(c, "project.create", "project", p.ID, p.Name)
 	return created(c, s.projectView(p))
 }
 

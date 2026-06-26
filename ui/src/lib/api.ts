@@ -172,6 +172,17 @@ export interface SavedDashboard {
 	widgets: DashboardWidget[];
 }
 
+export interface AuditEntry {
+	id: string;
+	actor_email: string;
+	action: string;
+	target_type?: string;
+	target_id?: string;
+	detail?: string;
+	ip?: string;
+	created_at: string;
+}
+
 export type AlertChannelType = "email" | "webhook" | "slack";
 
 export interface AlertChannel {
@@ -858,6 +869,13 @@ export const api = {
 		),
 	connectSlack: (projectID: string) =>
 		request<{ url: string }>("POST", `/projects/${projectID}/slack/connect`),
+	listAuditLog: (opts?: { limit?: number; action?: string }) => {
+		const q = new URLSearchParams();
+		if (opts?.limit) q.set("limit", String(opts.limit));
+		if (opts?.action) q.set("action", opts.action);
+		const qs = q.toString();
+		return request<AuditEntry[]>("GET", `/audit-log${qs ? `?${qs}` : ""}`);
+	},
 	listReleases: (projectID: string) =>
 		request<Release[]>("GET", `/projects/${projectID}/releases`),
 	getRelease: (id: string) => request<Release>("GET", `/releases/${id}`),

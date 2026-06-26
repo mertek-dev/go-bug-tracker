@@ -246,12 +246,18 @@ editable in project settings; defaults on. Security middleware sets CSP (SPA-com
 Google-font hosts), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy on
 every response. _Verified: ingest a secret-laden event → stored data redacted, no plaintext in the
 blob; SPA loads with 0 CSP violations._
-**Remaining:** audit log + UI; SSRF allowlist config for the alert webhook sender; backup/restore
-docs; index/N+1 perf pass; security-review pass. **Deferred (optional):** Postgres adapter.
-- Server-side **data scrubbing** rules ✓, audit log UI ☐.
-- Security headers/CSP ✓, SSRF allowlist config ☐, backup/restore docs ☐, perf passes ☐.
+Also shipped + verified: an **audit log** (`internal/audit` → `audit_log`, migration 0028)
+recording security/admin actions (auth, members, teams, projects, org, alert rules/channels, tokens,
+2FA, monitors) with actor/IP/request-id, exposed admin-only at `GET /audit-log` + an Audit log
+settings tab. The SSRF guard was extracted into a shared `internal/netguard` and now also protects
+the **alert webhook sender** (blocks private/loopback unless `ALERT_WEBHOOK_ALLOW_PRIVATE_TARGETS`).
+Backup/restore documented (`docs/operations/backup-restore.md`); index/N+1 pass reviewed (indexes
+cover the hot paths).
+**Remaining:** a formal security-review pass. **Deferred (optional):** Postgres adapter.
+- Server-side **data scrubbing** rules ✓, audit log + UI ✓.
+- Security headers/CSP ✓, SSRF allowlist (webhook sender) ✓, backup/restore docs ✓, perf/index pass ✓.
 - **Optional:** Postgres adapter behind the repository interface for higher volume. (deferred)
-**Exit:** security review passes; documented backup/restore; optional Postgres works.
+**Exit:** security review passes; documented backup/restore ✓; optional Postgres works (deferred).
 
 ---
 

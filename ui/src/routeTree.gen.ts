@@ -31,6 +31,7 @@ import { Route as AppProjectsProjectIdProfilingIndexRouteImport } from './routes
 import { Route as AppProjectsProjectIdPerformanceIndexRouteImport } from './routes/_app/projects/$projectId/performance/index'
 import { Route as AppProjectsProjectIdMonitorsIndexRouteImport } from './routes/_app/projects/$projectId/monitors/index'
 import { Route as AppProjectsProjectIdDashboardIndexRouteImport } from './routes/_app/projects/$projectId/dashboard/index'
+import { Route as AppProjectsProjectIdAlertsIndexRouteImport } from './routes/_app/projects/$projectId/alerts/index'
 import { Route as AppProjectsProjectIdTracesTraceIdRouteImport } from './routes/_app/projects/$projectId/traces/$traceId'
 import { Route as AppProjectsProjectIdReleasesReleaseIdRouteImport } from './routes/_app/projects/$projectId/releases/$releaseId'
 import { Route as AppProjectsProjectIdProfilingProfileIdRouteImport } from './routes/_app/projects/$projectId/profiling/$profileId'
@@ -153,6 +154,12 @@ const AppProjectsProjectIdDashboardIndexRoute =
     path: '/projects/$projectId/dashboard/',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdAlertsIndexRoute =
+  AppProjectsProjectIdAlertsIndexRouteImport.update({
+    id: '/projects/$projectId/alerts/',
+    path: '/projects/$projectId/alerts/',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdTracesTraceIdRoute =
   AppProjectsProjectIdTracesTraceIdRouteImport.update({
     id: '/projects/$projectId/traces/$traceId',
@@ -206,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/profiling/$profileId': typeof AppProjectsProjectIdProfilingProfileIdRoute
   '/projects/$projectId/releases/$releaseId': typeof AppProjectsProjectIdReleasesReleaseIdRoute
   '/projects/$projectId/traces/$traceId': typeof AppProjectsProjectIdTracesTraceIdRoute
+  '/projects/$projectId/alerts/': typeof AppProjectsProjectIdAlertsIndexRoute
   '/projects/$projectId/dashboard/': typeof AppProjectsProjectIdDashboardIndexRoute
   '/projects/$projectId/monitors/': typeof AppProjectsProjectIdMonitorsIndexRoute
   '/projects/$projectId/performance/': typeof AppProjectsProjectIdPerformanceIndexRoute
@@ -233,6 +241,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/profiling/$profileId': typeof AppProjectsProjectIdProfilingProfileIdRoute
   '/projects/$projectId/releases/$releaseId': typeof AppProjectsProjectIdReleasesReleaseIdRoute
   '/projects/$projectId/traces/$traceId': typeof AppProjectsProjectIdTracesTraceIdRoute
+  '/projects/$projectId/alerts': typeof AppProjectsProjectIdAlertsIndexRoute
   '/projects/$projectId/dashboard': typeof AppProjectsProjectIdDashboardIndexRoute
   '/projects/$projectId/monitors': typeof AppProjectsProjectIdMonitorsIndexRoute
   '/projects/$projectId/performance': typeof AppProjectsProjectIdPerformanceIndexRoute
@@ -263,6 +272,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId/profiling/$profileId': typeof AppProjectsProjectIdProfilingProfileIdRoute
   '/_app/projects/$projectId/releases/$releaseId': typeof AppProjectsProjectIdReleasesReleaseIdRoute
   '/_app/projects/$projectId/traces/$traceId': typeof AppProjectsProjectIdTracesTraceIdRoute
+  '/_app/projects/$projectId/alerts/': typeof AppProjectsProjectIdAlertsIndexRoute
   '/_app/projects/$projectId/dashboard/': typeof AppProjectsProjectIdDashboardIndexRoute
   '/_app/projects/$projectId/monitors/': typeof AppProjectsProjectIdMonitorsIndexRoute
   '/_app/projects/$projectId/performance/': typeof AppProjectsProjectIdPerformanceIndexRoute
@@ -293,6 +303,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/profiling/$profileId'
     | '/projects/$projectId/releases/$releaseId'
     | '/projects/$projectId/traces/$traceId'
+    | '/projects/$projectId/alerts/'
     | '/projects/$projectId/dashboard/'
     | '/projects/$projectId/monitors/'
     | '/projects/$projectId/performance/'
@@ -320,6 +331,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/profiling/$profileId'
     | '/projects/$projectId/releases/$releaseId'
     | '/projects/$projectId/traces/$traceId'
+    | '/projects/$projectId/alerts'
     | '/projects/$projectId/dashboard'
     | '/projects/$projectId/monitors'
     | '/projects/$projectId/performance'
@@ -349,6 +361,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId/profiling/$profileId'
     | '/_app/projects/$projectId/releases/$releaseId'
     | '/_app/projects/$projectId/traces/$traceId'
+    | '/_app/projects/$projectId/alerts/'
     | '/_app/projects/$projectId/dashboard/'
     | '/_app/projects/$projectId/monitors/'
     | '/_app/projects/$projectId/performance/'
@@ -519,6 +532,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdDashboardIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId/alerts/': {
+      id: '/_app/projects/$projectId/alerts/'
+      path: '/projects/$projectId/alerts'
+      fullPath: '/projects/$projectId/alerts/'
+      preLoaderRoute: typeof AppProjectsProjectIdAlertsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId/traces/$traceId': {
       id: '/_app/projects/$projectId/traces/$traceId'
       path: '/projects/$projectId/traces/$traceId'
@@ -592,6 +612,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdProfilingProfileIdRoute: typeof AppProjectsProjectIdProfilingProfileIdRoute
   AppProjectsProjectIdReleasesReleaseIdRoute: typeof AppProjectsProjectIdReleasesReleaseIdRoute
   AppProjectsProjectIdTracesTraceIdRoute: typeof AppProjectsProjectIdTracesTraceIdRoute
+  AppProjectsProjectIdAlertsIndexRoute: typeof AppProjectsProjectIdAlertsIndexRoute
   AppProjectsProjectIdDashboardIndexRoute: typeof AppProjectsProjectIdDashboardIndexRoute
   AppProjectsProjectIdMonitorsIndexRoute: typeof AppProjectsProjectIdMonitorsIndexRoute
   AppProjectsProjectIdPerformanceIndexRoute: typeof AppProjectsProjectIdPerformanceIndexRoute
@@ -617,6 +638,7 @@ const AppRouteChildren: AppRouteChildren = {
     AppProjectsProjectIdReleasesReleaseIdRoute,
   AppProjectsProjectIdTracesTraceIdRoute:
     AppProjectsProjectIdTracesTraceIdRoute,
+  AppProjectsProjectIdAlertsIndexRoute: AppProjectsProjectIdAlertsIndexRoute,
   AppProjectsProjectIdDashboardIndexRoute:
     AppProjectsProjectIdDashboardIndexRoute,
   AppProjectsProjectIdMonitorsIndexRoute:

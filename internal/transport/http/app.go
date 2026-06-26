@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 
+	"go-bug-tracker/internal/alerts"
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/comments"
 	"go-bug-tracker/internal/config"
@@ -56,6 +57,7 @@ type Params struct {
 	MonitorHub    *monitors.Hub
 	Saved         *savedsearch.Service
 	Dashboards    *dashboards.Store
+	Alerts        *alerts.Service
 }
 
 // Server wraps the Fiber app. This package is the only one that imports Fiber.
@@ -82,6 +84,7 @@ type Server struct {
 	monitorHub    *monitors.Hub
 	saved         *savedsearch.Service
 	dashboards    *dashboards.Store
+	alerts        *alerts.Service
 	secureCookies bool
 }
 
@@ -109,6 +112,7 @@ func New(p Params) *Server {
 		monitorHub:    p.MonitorHub,
 		saved:         p.Saved,
 		dashboards:    p.Dashboards,
+		alerts:        p.Alerts,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}
 
@@ -124,6 +128,7 @@ func New(p Params) *Server {
 
 	s.registerSystemRoutes(app)
 	s.registerAPIRoutes(app)
+	s.registerSlackRoutes(app)
 	s.registerIngestRoutes(app)
 	s.registerStaticRoutes(app, p.Config.DistDir) // must be last (catch-all SPA fallback)
 

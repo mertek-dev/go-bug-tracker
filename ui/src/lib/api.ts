@@ -172,6 +172,73 @@ export interface SavedDashboard {
 	widgets: DashboardWidget[];
 }
 
+export type AlertChannelType = "email" | "webhook" | "slack";
+
+export interface AlertChannel {
+	id: string;
+	type: AlertChannelType;
+	name: string;
+	enabled: boolean;
+	config: Record<string, unknown>;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface AlertChannelInput {
+	type: AlertChannelType;
+	name: string;
+	enabled: boolean;
+	config: Record<string, unknown>;
+}
+
+export type AlertTrigger =
+	| "new_issue"
+	| "regression"
+	| "unmute"
+	| "volume_spike"
+	| "monitor_fail";
+
+export interface AlertRule {
+	id: string;
+	name: string;
+	trigger: AlertTrigger;
+	enabled: boolean;
+	environment: string;
+	min_level: string;
+	threshold_count: number;
+	threshold_window: number;
+	rate_limit_minutes: number;
+	channel_ids: string[];
+	created_at: string;
+}
+
+export interface AlertRuleInput {
+	name: string;
+	trigger: AlertTrigger;
+	enabled: boolean;
+	environment: string;
+	min_level: string;
+	threshold_count: number;
+	threshold_window: number;
+	rate_limit_minutes: number;
+	channel_ids: string[];
+}
+
+export interface AlertDelivery {
+	id: string;
+	rule_id?: string;
+	channel_id?: string;
+	channel_type: string;
+	trigger: string;
+	target?: string;
+	subject: string;
+	status: "pending" | "sent" | "failed";
+	attempts: number;
+	error?: string;
+	created_at: string;
+	delivered_at?: string;
+}
+
 export interface TraceSpan {
 	span_id: string;
 	parent_span_id?: string;
@@ -739,6 +806,50 @@ export const api = {
 		body: { name: string; widgets: WidgetInput[] },
 	) => request<SavedDashboard>("PATCH", `/dashboards/${id}`, body),
 	deleteDashboard: (id: string) => request<void>("DELETE", `/dashboards/${id}`),
+	listAlertChannels: (projectID: string) =>
+		request<AlertChannel[]>("GET", `/projects/${projectID}/alert-channels`),
+	createAlertChannel: (projectID: string, body: AlertChannelInput) =>
+		request<AlertChannel>(
+			"POST",
+			`/projects/${projectID}/alert-channels`,
+			body,
+		),
+	updateAlertChannel: (
+		projectID: string,
+		id: string,
+		body: AlertChannelInput,
+	) =>
+		request<AlertChannel>(
+			"PATCH",
+			`/projects/${projectID}/alert-channels/${id}`,
+			body,
+		),
+	deleteAlertChannel: (projectID: string, id: string) =>
+		request<void>("DELETE", `/projects/${projectID}/alert-channels/${id}`),
+	testAlertChannel: (projectID: string, id: string) =>
+		request<{ ok: boolean; error?: string }>(
+			"POST",
+			`/projects/${projectID}/alert-channels/${id}/test`,
+		),
+	listAlertRules: (projectID: string) =>
+		request<AlertRule[]>("GET", `/projects/${projectID}/alert-rules`),
+	createAlertRule: (projectID: string, body: AlertRuleInput) =>
+		request<AlertRule>("POST", `/projects/${projectID}/alert-rules`, body),
+	updateAlertRule: (projectID: string, id: string, body: AlertRuleInput) =>
+		request<AlertRule>(
+			"PATCH",
+			`/projects/${projectID}/alert-rules/${id}`,
+			body,
+		),
+	deleteAlertRule: (projectID: string, id: string) =>
+		request<void>("DELETE", `/projects/${projectID}/alert-rules/${id}`),
+	listAlertDeliveries: (projectID: string, limit = 50) =>
+		request<AlertDelivery[]>(
+			"GET",
+			`/projects/${projectID}/alert-deliveries?limit=${limit}`,
+		),
+	connectSlack: (projectID: string) =>
+		request<{ url: string }>("POST", `/projects/${projectID}/slack/connect`),
 	listReleases: (projectID: string) =>
 		request<Release[]>("GET", `/projects/${projectID}/releases`),
 	getRelease: (id: string) => request<Release>("GET", `/releases/${id}`),

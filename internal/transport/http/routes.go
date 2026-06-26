@@ -101,6 +101,17 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Delete("/:id/monitors/:monitorId", s.requireAdmin, s.handleDeleteMonitor)
 	proj.Get("/:id/monitors/:monitorId/check-ins", s.handleListCheckIns)
 	proj.Get("/:id/monitors/:monitorId/uptime-results", s.handleListUptimeResults)
+	proj.Get("/:id/alert-channels", s.handleListAlertChannels)
+	proj.Post("/:id/alert-channels", s.requireAdmin, s.handleCreateAlertChannel)
+	proj.Patch("/:id/alert-channels/:channelId", s.requireAdmin, s.handleUpdateAlertChannel)
+	proj.Delete("/:id/alert-channels/:channelId", s.requireAdmin, s.handleDeleteAlertChannel)
+	proj.Post("/:id/alert-channels/:channelId/test", s.requireAdmin, s.handleTestAlertChannel)
+	proj.Get("/:id/alert-rules", s.handleListAlertRules)
+	proj.Post("/:id/alert-rules", s.requireAdmin, s.handleCreateAlertRule)
+	proj.Patch("/:id/alert-rules/:ruleId", s.requireAdmin, s.handleUpdateAlertRule)
+	proj.Delete("/:id/alert-rules/:ruleId", s.requireAdmin, s.handleDeleteAlertRule)
+	proj.Get("/:id/alert-deliveries", s.handleListAlertDeliveries)
+	proj.Post("/:id/slack/connect", s.requireAdmin, s.handleSlackConnect)
 	proj.Get("/:id/releases", s.handleListReleases)
 	proj.Get("/:id/ingest-stats", s.handleIngestStats)
 	proj.Get("/:id/artifacts", s.handleListArtifacts)
@@ -126,6 +137,14 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	iss.Post("/:id/unmute", s.handleUnmuteIssue)
 	iss.Post("/:id/assign", s.handleAssignIssue)
 	iss.Post("/:id/priority", s.handleSetPriority)
+}
+
+// registerSlackRoutes mounts the public Slack endpoints (no session/CSRF): the
+// OAuth install callback and the signed interactivity webhook.
+func (s *Server) registerSlackRoutes(app *fiber.App) {
+	g := app.Group("/api/slack")
+	g.Get("/oauth/callback", s.handleSlackCallback)
+	g.Post("/interactions", s.handleSlackInteractions)
 }
 
 // registerIngestRoutes mounts the Sentry-compatible intake under

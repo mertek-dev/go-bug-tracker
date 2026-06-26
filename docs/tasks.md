@@ -171,10 +171,43 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
   (default-widget seeding + scope, widget validation/normalization on update, delete + not-found).
 
 ## Phase 11 — Alerting engine
-- [ ] alert_rules + alert_deliveries; rule evaluation (new_issue/regression/unmute/volume_spike/monitor_fail) with conditions
-- [ ] channels: email, webhook (generic + sentry-compatible payload), slack (app + actions)
-- [ ] delivery via jobs (retry/backoff); digest/batching; delivery log UI
-- [ ] tests: rule matching, batching, delivery retries
+- [x] **rule engine** (`internal/alerts`, migration 0026 `alert_channels`/`alert_rules`/
+  `alert_rule_targets`/`alert_deliveries` + `projects.alerts_seeded`): `Dispatch(Event)` matches
+  enabled rules by trigger (new_issue/regression/unmute/volume_spike/monitor_fail) + environment +
+  min-level, rate-limits per (rule, channel, dedup) to avoid storms, and writes a pending Delivery
+  per fan-out. Implements `notify.IssueNotifier`+`MonitorNotifier` so digest + monitors dispatch in
+  unchanged (injected in main.go in place of notify.Service). `volume_spike` evaluated by a
+  background `alerts.Scheduler` over `event_buckets` (`ALERT_EVAL_INTERVAL_SECONDS`). Defaults
+  seeded once per project (Members email channel + new_issue/regression rules from legacy alert_on_*
+  flags) via `EnsureDefaults`/`EnsureAllDefaults` (boot backfill + on project create).
+- [x] **channels**: Email (reuses `notify.Sender`), Webhook (generic + Sentry-compatible payload,
+  optional HMAC `X-Alert-Signature`). Slack channel type exists but delivery is stubbed (Stage 2).
+- [x] **delivery via jobs** (retry/backoff): `alert_delivery` job → `HandleDelivery` renders +
+  sends per channel, marks the Delivery sent/failed (failed only once jobs retries exhaust), reuses
+  the queue's exp-backoff. Delivery-log read + rule/channel CRUD + **test-channel** endpoints;
+  webhook secret redacted on read (`has_secret`) + preserved on blank update.
+- [x] tests (`-race`): rule matching (env/min-level), rate-limit suppression, email delivery,
+  signed webhook (generic + sentry formats), retry-then-fail on the final attempt, default seeding
+  (idempotent + honors flags), CRUD validation. OpenAPI alert paths + schemas (redocly valid).
+  **Live-verified**: ingest → new issue → email + signed webhook delivered + logged `sent`.
+- [x] **Slack (Stage 2)**: full OAuth app — `GET /projects/:id/slack/connect` (admin) returns the
+  authorize URL with a signed state; public `…/api/slack/oauth/callback` exchanges the code
+  (oauth.v2.access), stores the workspace token as a slack channel; `sendSlack` posts a Block Kit
+  message via chat.postMessage with **Resolve / Ignore / View** buttons; public signed webhook
+  `POST /api/slack/interactions` verifies `X-Slack-Signature` (v0 scheme, stale-ts guard) against
+  `SLACK_SIGNING_SECRET`, performs the issue action (resolve / mute), and updates the message via
+  response_url. Config: `SLACK_CLIENT_ID`/`SLACK_CLIENT_SECRET`/`SLACK_SIGNING_SECRET`. Unit tests:
+  signature verify (valid/bad/stale), state sign+verify (tamper), authorize URL, Block Kit shape.
+  **Live-verified** (without a real workspace): connect URL; forged-but-correctly-signed resolve →
+  401 on bad sig, 200 + issue resolved + response_url message on good sig. (OAuth token exchange +
+  chat.postMessage need a registered Slack app + public URL.)
+- [x] **UI (Stage 3)**: project **Alerts** route (`/projects/:id/alerts`, sidebar Bell) — rules +
+  channels lists with enable dots, `RuleDialog` (trigger + env/min-level/threshold/rate-limit +
+  channel multi-select) + `ChannelDialog` (email members/recipients, webhook url/format/secret with
+  redaction + preserve-on-blank), per-channel **Test**, delivery log, **Connect Slack** button (+
+  `?slack_connected/slack_error` callback handling); admin-gated mutations; i18n en+vi. —
+  **headless-verified**.
+- [ ] batching/digest beyond per-key rate-limiting (later refinement).
 
 ## Phase 12 — Hardening & operability
 - [ ] data scrubbing rules (server-side) before storage

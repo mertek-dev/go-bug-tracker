@@ -201,13 +201,38 @@ add/remove · drag-reorder · half/full width toggle · per-KPI metric select, p
 - Dashboard with configurable widgets; project + global views. ✓
 **Exit:** a dashboard summarizes a project's health over a selectable period. ✓
 
-## Phase 11 — Alerting engine ☐
+## Phase 11 — Alerting engine ☑
 **Goal:** flexible, multi-channel, reliable alerts.
+**Status:** complete. Stage 2 (Slack) + Stage 3 (UI) shipped on top of Stage 1. Slack is a full
+OAuth app: install via `GET /projects/:id/slack/connect` → `…/api/slack/oauth/callback` (signed
+state) stores a workspace token as a slack channel; alerts post Block Kit messages with **Resolve /
+Ignore / View** buttons; the signed interactivity webhook (`POST /api/slack/interactions`, verified
+against `SLACK_SIGNING_SECRET`) performs the issue action and updates the message via response_url.
+UI: a project **Alerts** page (sidebar Bell) — rules + channels CRUD (dialogs), per-channel **Test**,
+delivery log, and **Connect Slack**. Requires `SLACK_CLIENT_ID`/`SLACK_CLIENT_SECRET`/
+`SLACK_SIGNING_SECRET` + a registered Slack app whose redirect + interactivity URLs point at this
+server (the only part not exercisable on localhost; the signature/state/action logic is verified by
+forging a correctly-signed request). _Stage-1 status below._ `internal/alerts` is a per-project rule engine that
+implements the existing `notify.IssueNotifier`/`MonitorNotifier` seams (so digest + monitors
+dispatch into it unchanged). Rules match a trigger (new_issue / regression / unmute / volume_spike /
+monitor_fail) with environment + min-level conditions, rate-limit per dedup key to avoid storms,
+and fan each match out to channels, recording every fan-out as a durable **Delivery** (the log)
+processed by a retrying jobs worker (reuses the queue's exp-backoff). Channels: **Email** (reuses
+the SMTP sender) + **Webhook** (generic + Sentry-compatible payload, optional HMAC signature).
+`volume_spike` is evaluated by a background scheduler over `event_buckets`. Defaults are seeded
+once per project (a Members email channel + new_issue/regression rules honoring the legacy
+alert_on_* flags). Migration 0026 (`alert_channels` / `alert_rules` / `alert_rule_targets` /
+`alert_deliveries`). Rule/channel CRUD + delivery-log + test-channel endpoints; secrets redacted on
+read. — verified: ingest → new issue → email + signed webhook both delivered + logged `sent`.
+**Remaining:** Stage 2 — **Slack** full OAuth app + interactive resolve/ignore/assign actions
+(signed interactivity endpoint). Stage 3 — project-settings **UI** (channels + rules + delivery log).
+True multi-event **batching/digest** (beyond per-key rate-limiting) is a later refinement.
 - Alert rule model + evaluation (new_issue, regression, unmute, volume_spike, monitor_fail) with
-  env/threshold conditions and rate-limited delivery.
-- Channels: **Email**, **Webhook** (generic + Sentry-compatible payload), **Slack** (app, actions).
-- Delivery via jobs with retry/backoff; digest/batching to avoid storms; delivery log UI.
-**Exit:** per-project rules fan out to email/webhook/slack reliably, with batching and a delivery log.
+  env/threshold conditions and rate-limited delivery. ✓
+- Channels: **Email** ✓, **Webhook** (generic + Sentry-compatible payload) ✓, **Slack** (OAuth app + resolve/ignore/view actions) ✓.
+- Delivery via jobs with retry/backoff ✓; digest/batching to avoid storms (rate-limit ✓; multi-event batching is a later refinement); delivery log ✓ + UI ✓.
+**Exit:** per-project rules fan out to email/webhook/slack reliably, with a delivery log. ✓
+_Deferred:_ multi-event digest batching (beyond per-key rate-limiting).
 
 ## Phase 12 — Hardening & operability ☐
 **Goal:** production-grade.

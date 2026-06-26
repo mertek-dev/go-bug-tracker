@@ -1,0 +1,284 @@
+// Package alerts is the Phase 11 alerting engine. It matches alertable events
+// against per-project rules, fans each match out to the rule's channels
+// (email / webhook / slack), rate-limits per dedup key to avoid storms, and
+// records every fan-out as a durable Delivery processed by a retrying jobs
+// worker. It implements notify.IssueNotifier + notify.MonitorNotifier so the
+// digest and monitor schedulers dispatch into it unchanged.
+package alerts
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"go-bug-tracker/internal/ids"
+	"go-bug-tracker/internal/notify"
+)
+
+// Enqueuer is the durable-job seam (satisfied by *jobs.Queue).
+type Enqueuer interface {
+	Enqueue(ctx context.Context, kind, payload string, runAt time.Time) (string, error)
+}
+
+// RecipientFunc resolves the org member emails (the email channel's "members" target).
+type RecipientFunc func(ctx context.Context) ([]string, error)
+
+// ProjectNameFunc resolves a project's display name for message subjects.
+type ProjectNameFunc func(ctx context.Context, projectID string) (string, error)
+
+// Config wires a Service.
+type Config struct {
+	DB                 *sql.DB
+	Queue              Enqueuer
+	Sender             notify.Sender
+	BaseURL            string
+	Members            RecipientFunc
+	ProjectName        ProjectNameFunc
+	SlackClientID      string
+	SlackClientSecret  string
+	SlackSigningSecret string
+	Logger             *slog.Logger
+}
+
+// Service is the alerting engine.
+type Service struct {
+	db          *sql.DB
+	queue       Enqueuer
+	sender      notify.Sender
+	baseURL     string
+	members     RecipientFunc
+	projectName ProjectNameFunc
+	slackID     string
+	slackSecret string
+	slackSign   string
+	http        *http.Client
+	log         *slog.Logger
+}
+
+// NewService builds the engine.
+func NewService(cfg Config) *Service {
+	log := cfg.Logger
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Service{
+		db:          cfg.DB,
+		queue:       cfg.Queue,
+		sender:      cfg.Sender,
+		baseURL:     strings.TrimRight(cfg.BaseURL, "/"),
+		members:     cfg.Members,
+		projectName: cfg.ProjectName,
+		slackID:     cfg.SlackClientID,
+		slackSecret: cfg.SlackClientSecret,
+		slackSign:   cfg.SlackSigningSecret,
+		http:        &http.Client{Timeout: 15 * time.Second},
+		log:         log,
+	}
+}
+
+// Event is a normalized alertable occurrence dispatched through the rules.
+type Event struct {
+	Trigger     string `json:"trigger"`
+	ProjectID   string `json:"project_id"`
+	Environment string `json:"environment,omitempty"`
+	Level       string `json:"level,omitempty"`
+
+	IssueID string `json:"issue_id,omitempty"`
+	ShortID int64  `json:"short_id,omitempty"`
+	Title   string `json:"title,omitempty"`
+	Culprit string `json:"culprit,omitempty"`
+
+	MonitorID   string `json:"monitor_id,omitempty"`
+	MonitorName string `json:"monitor_name,omitempty"`
+	MonitorSlug string `json:"monitor_slug,omitempty"`
+
+	Count  int64  `json:"count,omitempty"`  // volume_spike: events in window
+	Detail string `json:"detail,omitempty"` // human reason (monitor/volume)
+
+	DedupKey   string    `json:"-"`
+	OccurredAt time.Time `json:"occurred_at"`
+}
+
+// IssueAlert (notify.IssueNotifier) maps a digest issue alert to an Event.
+func (s *Service) IssueAlert(ctx context.Context, a notify.Alert) {
+	trigger := map[string]string{
+		notify.KindNew:        TriggerNewIssue,
+		notify.KindRegression: TriggerRegression,
+	}[a.Kind]
+	if trigger == "" {
+		return
+	}
+	s.Dispatch(ctx, Event{
+		Trigger: trigger, ProjectID: a.ProjectID, Level: a.Level,
+		IssueID: a.IssueID, ShortID: a.ShortID, Title: a.Title, Culprit: a.Culprit,
+		DedupKey: a.IssueID, OccurredAt: time.Now(),
+	})
+}
+
+// MonitorAlert (notify.MonitorNotifier) maps a monitor state change to an Event.
+func (s *Service) MonitorAlert(ctx context.Context, a notify.MonitorAlert) {
+	s.Dispatch(ctx, Event{
+		Trigger: TriggerMonitorFail, ProjectID: a.ProjectID,
+		MonitorID: a.MonitorID, MonitorName: a.Name, MonitorSlug: a.Slug,
+		Detail:   monitorVerb(a.Kind) + ": " + a.Detail,
+		DedupKey: a.MonitorID + ":" + a.Kind, OccurredAt: time.Now(),
+	})
+}
+
+func monitorVerb(kind string) string {
+	switch kind {
+	case notify.KindMonitorMissed:
+		return "Cron missed"
+	case notify.KindMonitorTimeout:
+		return "Cron timed out"
+	case notify.KindUptimeDown:
+		return "Uptime down"
+	case notify.KindUptimeUp:
+		return "Uptime recovered"
+	default:
+		return "Monitor alert"
+	}
+}
+
+// Dispatch matches the event against the project's enabled rules and enqueues a
+// delivery per (matching rule, channel) that isn't rate-limited. Best-effort:
+// errors are logged, never propagated (a flaky channel can't wedge the caller).
+func (s *Service) Dispatch(ctx context.Context, ev Event) {
+	if ev.DedupKey == "" {
+		ev.DedupKey = ev.IssueID + ev.MonitorID
+	}
+	if ev.OccurredAt.IsZero() {
+		ev.OccurredAt = time.Now()
+	}
+	rules, err := s.rulesFor(ctx, ev.ProjectID, ev.Trigger)
+	if err != nil {
+		s.log.Warn("alerts: load rules failed", "err", err, "project", ev.ProjectID)
+		return
+	}
+	for _, r := range rules {
+		if !ruleMatches(r, ev) {
+			continue
+		}
+		for _, chID := range r.ChannelIDs {
+			ch, err := s.getChannel(ctx, chID)
+			if err != nil || !ch.Enabled {
+				continue
+			}
+			if s.rateLimited(ctx, r, chID, ev.DedupKey) {
+				continue
+			}
+			if err := s.enqueueDelivery(ctx, r, ch, ev); err != nil {
+				s.log.Warn("alerts: enqueue delivery failed", "err", err, "rule", r.ID, "channel", chID)
+			}
+		}
+	}
+}
+
+// ruleMatches applies a rule's environment + min-level conditions to an event.
+// (volume_spike thresholds are enforced by the volume scheduler before dispatch.)
+func ruleMatches(r Rule, ev Event) bool {
+	if r.Environment != "" && !strings.EqualFold(r.Environment, ev.Environment) {
+		return false
+	}
+	if r.MinLevel != "" && ev.Level != "" && severityRank(ev.Level) < severityRank(r.MinLevel) {
+		return false
+	}
+	return true
+}
+
+// rateLimited reports whether a non-failed delivery for the same (rule, channel,
+// dedup key) already exists within the rule's rate-limit window.
+func (s *Service) rateLimited(ctx context.Context, r Rule, channelID, dedupKey string) bool {
+	if r.RateLimitMinutes <= 0 {
+		return false
+	}
+	since := time.Now().Add(-time.Duration(r.RateLimitMinutes) * time.Minute).UnixMilli()
+	var one int
+	err := s.db.QueryRowContext(ctx,
+		`SELECT 1 FROM alert_deliveries
+		 WHERE rule_id = ? AND channel_id = ? AND dedup_key = ? AND status <> 'failed' AND created_at >= ?
+		 LIMIT 1`, r.ID, channelID, dedupKey, since).Scan(&one)
+	return err == nil
+}
+
+// enqueueDelivery writes a pending Delivery row and enqueues its job.
+func (s *Service) enqueueDelivery(ctx context.Context, r Rule, ch Channel, ev Event) error {
+	payload, err := json.Marshal(ev)
+	if err != nil {
+		return err
+	}
+	id := ids.New()
+	subject := subjectFor(ev, s.projectNameOr(ctx, ev.ProjectID))
+	if _, err := s.db.ExecContext(ctx,
+		`INSERT INTO alert_deliveries
+			(id, project_id, rule_id, channel_id, channel_type, trigger, dedup_key, target, subject, payload, status, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, 'pending', ?)`,
+		id, ev.ProjectID, r.ID, ch.ID, ch.Type, ev.Trigger, ev.DedupKey, subject, string(payload), time.Now().UnixMilli()); err != nil {
+		return err
+	}
+	jobPayload, err := json.Marshal(deliveryJob{DeliveryID: id})
+	if err != nil {
+		return err
+	}
+	_, err = s.queue.Enqueue(ctx, JobKind, string(jobPayload), time.Now())
+	return err
+}
+
+func (s *Service) projectNameOr(ctx context.Context, projectID string) string {
+	if s.projectName != nil {
+		if name, err := s.projectName(ctx, projectID); err == nil && name != "" {
+			return name
+		}
+	}
+	return projectID
+}
+
+func subjectFor(ev Event, project string) string {
+	switch ev.Trigger {
+	case TriggerNewIssue:
+		return fmt.Sprintf("[%s] New issue: %s", project, titleOr(ev.Title))
+	case TriggerRegression:
+		return fmt.Sprintf("[%s] Regression: %s", project, titleOr(ev.Title))
+	case TriggerUnmute:
+		return fmt.Sprintf("[%s] Unmuted: %s", project, titleOr(ev.Title))
+	case TriggerVolumeSpike:
+		return fmt.Sprintf("[%s] Volume spike: %d events", project, ev.Count)
+	case TriggerMonitorFail:
+		name := ev.MonitorName
+		if name == "" {
+			name = ev.MonitorSlug
+		}
+		return fmt.Sprintf("[%s] Monitor: %s", project, name)
+	default:
+		return fmt.Sprintf("[%s] Alert", project)
+	}
+}
+
+func titleOr(t string) string {
+	if t == "" {
+		return "(no title)"
+	}
+	return t
+}
+
+func (s *Service) issueURL(ev Event) string {
+	if s.baseURL == "" {
+		return ""
+	}
+	switch ev.Trigger {
+	case TriggerMonitorFail:
+		return fmt.Sprintf("%s/projects/%s/monitors/%s", s.baseURL, ev.ProjectID, ev.MonitorID)
+	case TriggerVolumeSpike:
+		return fmt.Sprintf("%s/projects/%s", s.baseURL, ev.ProjectID)
+	default:
+		if ev.IssueID == "" {
+			return ""
+		}
+		return fmt.Sprintf("%s/projects/%s/issues/%s", s.baseURL, ev.ProjectID, ev.IssueID)
+	}
+}

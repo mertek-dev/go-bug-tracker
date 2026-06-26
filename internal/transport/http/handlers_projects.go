@@ -101,6 +101,12 @@ func (s *Server) handleCreateProject(c *fiber.Ctx) error {
 	if err != nil {
 		return mapProjectError(err)
 	}
+	// Seed default alert channel + rules so a new project notifies out of the box.
+	if s.alerts != nil {
+		if err := s.alerts.EnsureDefaults(ctx, p.ID); err != nil {
+			s.log.Warn("alerts: seed defaults failed", "err", err, "project", p.ID)
+		}
+	}
 	return created(c, s.projectView(p))
 }
 

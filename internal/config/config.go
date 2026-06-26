@@ -49,6 +49,9 @@ type Config struct {
 	MonitorEvalInterval        time.Duration
 	MonitorAllowPrivateTargets bool
 
+	// Alerting engine — how often volume_spike rules are evaluated.
+	AlertEvalInterval time.Duration
+
 	// Workers.
 	DigestWorkers int
 
@@ -62,6 +65,11 @@ type Config struct {
 	SMTPUsername string
 	SMTPPassword string
 	SMTPFrom     string
+
+	// Slack alerting integration (OAuth app). Empty client id disables it.
+	SlackClientID      string
+	SlackClientSecret  string
+	SlackSigningSecret string
 
 	// Optional first-admin bootstrap (otherwise the web setup wizard is used).
 	BootstrapAdminEmail    string
@@ -102,6 +110,7 @@ func Load() (*Config, error) {
 		ProfileRetentionDays:   getInt("PROFILE_RETENTION_DAYS", 7),
 
 		MonitorEvalInterval:        time.Duration(getInt("MONITOR_EVAL_INTERVAL_SECONDS", 30)) * time.Second,
+		AlertEvalInterval:          time.Duration(getInt("ALERT_EVAL_INTERVAL_SECONDS", 60)) * time.Second,
 		MonitorAllowPrivateTargets: getBool("MONITOR_ALLOW_PRIVATE_TARGETS", false),
 
 		DigestWorkers: getInt("DIGEST_WORKERS", 4),
@@ -114,6 +123,10 @@ func Load() (*Config, error) {
 		SMTPUsername: getStr("SMTP_USERNAME", ""),
 		SMTPPassword: getStr("SMTP_PASSWORD", ""),
 		SMTPFrom:     getStr("SMTP_FROM", "alerts@bugtracker.local"),
+
+		SlackClientID:      getStr("SLACK_CLIENT_ID", ""),
+		SlackClientSecret:  getStr("SLACK_CLIENT_SECRET", ""),
+		SlackSigningSecret: getStr("SLACK_SIGNING_SECRET", ""),
 
 		BootstrapAdminEmail:    getStr("BOOTSTRAP_ADMIN_EMAIL", ""),
 		BootstrapAdminPassword: getStr("BOOTSTRAP_ADMIN_PASSWORD", ""),

@@ -1,0 +1,273 @@
+package alerts
+
+import (
+	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// JobKind is the queue kind for "deliver one alert".
+const JobKind = "alert_delivery"
+
+type deliveryJob struct {
+	DeliveryID string `json:"delivery_id"`
+}
+
+// HandleDelivery processes one delivery job: load the pending delivery + its
+// channel, render the channel-specific message, send it, and record the
+// outcome. Returning an error reschedules the job (jobs backoff); on the final
+// attempt the delivery is marked failed. attempt is 1-based and includes this run.
+func (s *Service) HandleDelivery(ctx context.Context, payload string, attempt, maxAttempts int) error {
+	var dj deliveryJob
+	if err := json.Unmarshal([]byte(payload), &dj); err != nil {
+		return fmt.Errorf("decode delivery job: %w", err)
+	}
+
+	var projectID, channelID, channelType, evJSON, status string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT project_id, COALESCE(channel_id,''), channel_type, payload, status
+		 FROM alert_deliveries WHERE id = ?`, dj.DeliveryID).
+		Scan(&projectID, &channelID, &channelType, &evJSON, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // nothing to deliver (deleted) — treat as done
+	}
+	if err != nil {
+		return err
+	}
+	if status == StatusSent {
+		return nil // idempotent
+	}
+
+	var ev Event
+	if err := json.Unmarshal([]byte(evJSON), &ev); err != nil {
+		return s.markFailed(ctx, dj.DeliveryID, attempt, fmt.Errorf("decode event: %w", err))
+	}
+	ch, err := s.getChannel(ctx, channelID)
+	if err != nil {
+		return s.recordResult(ctx, dj.DeliveryID, attempt, maxAttempts, "", fmt.Errorf("channel: %w", err))
+	}
+
+	target, sendErr := s.send(ctx, ch, ev)
+	return s.recordResult(ctx, dj.DeliveryID, attempt, maxAttempts, target, sendErr)
+}
+
+// send dispatches to the right channel renderer and returns the resolved target.
+func (s *Service) send(ctx context.Context, ch Channel, ev Event) (string, error) {
+	switch ch.Type {
+	case ChannelEmail:
+		return s.sendEmail(ctx, ch, ev)
+	case ChannelWebhook:
+		return s.sendWebhook(ctx, ch, ev)
+	case ChannelSlack:
+		return s.sendSlack(ctx, ch, ev)
+	default:
+		return "", fmt.Errorf("unknown channel type %q", ch.Type)
+	}
+}
+
+func (s *Service) sendEmail(ctx context.Context, ch Channel, ev Event) (string, error) {
+	if s.sender == nil {
+		return "", errors.New("no email sender configured")
+	}
+	var cfg EmailConfig
+	_ = json.Unmarshal(ch.Config, &cfg)
+	to := cfg.Recipients
+	if cfg.Members || len(to) == 0 {
+		if s.members == nil {
+			return "", errors.New("no member resolver configured")
+		}
+		m, err := s.members(ctx)
+		if err != nil {
+			return "", err
+		}
+		to = m
+	}
+	target := strings.Join(to, ", ")
+	if len(to) == 0 {
+		return target, errors.New("no recipients")
+	}
+	subject := subjectFor(ev, s.projectNameOr(ctx, ev.ProjectID))
+	if err := s.sender.Send(ctx, to, subject, s.bodyText(ev)); err != nil {
+		return target, err
+	}
+	return target, nil
+}
+
+func (s *Service) sendWebhook(ctx context.Context, ch Channel, ev Event) (string, error) {
+	var cfg WebhookConfig
+	if err := json.Unmarshal(ch.Config, &cfg); err != nil {
+		return "", fmt.Errorf("bad webhook config: %w", err)
+	}
+	if cfg.URL == "" {
+		return "", errors.New("webhook url not set")
+	}
+	var body []byte
+	var err error
+	if cfg.Format == "sentry" {
+		body, err = json.Marshal(s.sentryPayload(ev))
+	} else {
+		body, err = json.Marshal(s.genericPayload(ev))
+	}
+	if err != nil {
+		return cfg.URL, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.URL, bytes.NewReader(body))
+	if err != nil {
+		return cfg.URL, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "go-bug-tracker-alerts")
+	if cfg.Secret != "" {
+		mac := hmac.New(sha256.New, []byte(cfg.Secret))
+		mac.Write(body)
+		req.Header.Set("X-Alert-Signature", "sha256="+hex.EncodeToString(mac.Sum(nil)))
+	}
+	resp, err := s.http.Do(req)
+	if err != nil {
+		return cfg.URL, err
+	}
+	defer func() {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+	}()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return cfg.URL, fmt.Errorf("webhook returned %d", resp.StatusCode)
+	}
+	return cfg.URL, nil
+}
+
+// genericPayload is our own stable webhook shape.
+func (s *Service) genericPayload(ev Event) map[string]any {
+	return map[string]any{
+		"trigger":      ev.Trigger,
+		"project_id":   ev.ProjectID,
+		"environment":  ev.Environment,
+		"level":        ev.Level,
+		"issue_id":     ev.IssueID,
+		"short_id":     ev.ShortID,
+		"title":        ev.Title,
+		"culprit":      ev.Culprit,
+		"monitor_id":   ev.MonitorID,
+		"monitor_name": ev.MonitorName,
+		"count":        ev.Count,
+		"detail":       ev.Detail,
+		"url":          s.issueURL(ev),
+		"occurred_at":  ev.OccurredAt.UTC().Format(time.RFC3339),
+	}
+}
+
+// sentryPayload approximates Sentry's issue-alert webhook shape so existing
+// Sentry webhook consumers can ingest our alerts.
+func (s *Service) sentryPayload(ev Event) map[string]any {
+	action := "triggered"
+	if ev.Trigger == TriggerNewIssue {
+		action = "created"
+	}
+	return map[string]any{
+		"action": action,
+		"data": map[string]any{
+			"issue": map[string]any{
+				"id":      ev.IssueID,
+				"shortId": ev.ShortID,
+				"title":   ev.Title,
+				"culprit": ev.Culprit,
+				"level":   ev.Level,
+				"web_url": s.issueURL(ev),
+				"project": map[string]any{"id": ev.ProjectID},
+			},
+		},
+		"trigger":     ev.Trigger,
+		"occurred_at": ev.OccurredAt.UTC().Format(time.RFC3339),
+	}
+}
+
+// bodyText is the plain-text email body.
+func (s *Service) bodyText(ev Event) string {
+	var b strings.Builder
+	switch ev.Trigger {
+	case TriggerMonitorFail:
+		name := ev.MonitorName
+		if name == "" {
+			name = ev.MonitorSlug
+		}
+		fmt.Fprintf(&b, "%s\n\n", name)
+		if ev.Detail != "" {
+			fmt.Fprintf(&b, "%s\n", ev.Detail)
+		}
+	case TriggerVolumeSpike:
+		fmt.Fprintf(&b, "%s\n", ev.Detail)
+	default:
+		fmt.Fprintf(&b, "%s\n", titleOr(ev.Title))
+		if ev.Culprit != "" {
+			fmt.Fprintf(&b, "Culprit: %s\n", ev.Culprit)
+		}
+		if ev.Level != "" {
+			fmt.Fprintf(&b, "Level: %s\n", ev.Level)
+		}
+	}
+	if url := s.issueURL(ev); url != "" {
+		fmt.Fprintf(&b, "\n%s\n", url)
+	}
+	return b.String()
+}
+
+// recordResult updates the delivery row after a send attempt.
+func (s *Service) recordResult(ctx context.Context, id string, attempt, maxAttempts int, target string, sendErr error) error {
+	if sendErr == nil {
+		_, err := s.db.ExecContext(ctx,
+			`UPDATE alert_deliveries SET status = 'sent', delivered_at = ?, attempts = ?, target = ?, error = ''
+			 WHERE id = ?`, time.Now().UnixMilli(), attempt, target, id)
+		if err != nil {
+			return err
+		}
+		s.log.Info("alerts: delivered", "delivery", id, "target", target)
+		return nil
+	}
+	// failure: mark failed only once retries are exhausted, else keep pending.
+	status := StatusPending
+	if attempt >= maxAttempts {
+		status = StatusFailed
+	}
+	_, _ = s.db.ExecContext(ctx,
+		`UPDATE alert_deliveries SET status = ?, attempts = ?, target = ?, error = ? WHERE id = ?`,
+		status, attempt, target, sendErr.Error(), id)
+	return sendErr // reschedule via jobs backoff (until exhausted)
+}
+
+// TestChannel sends a sample alert through a channel synchronously and returns
+// the send error (nil = delivered). Used by the "test channel" settings action.
+func (s *Service) TestChannel(ctx context.Context, channelID string) error {
+	ch, err := s.getChannel(ctx, channelID)
+	if err != nil {
+		return err
+	}
+	ev := Event{
+		Trigger:    TriggerNewIssue,
+		ProjectID:  ch.ProjectID,
+		Level:      "error",
+		Title:      "Test alert from Go Bug Tracker",
+		Culprit:    "alerts.TestChannel",
+		Detail:     "This is a test delivery to verify the channel works.",
+		DedupKey:   "test",
+		OccurredAt: time.Now(),
+	}
+	_, err = s.send(ctx, ch, ev)
+	return err
+}
+
+func (s *Service) markFailed(ctx context.Context, id string, attempt int, cause error) error {
+	_, _ = s.db.ExecContext(ctx,
+		`UPDATE alert_deliveries SET status = 'failed', attempts = ?, error = ? WHERE id = ?`,
+		attempt, cause.Error(), id)
+	return nil // unrenderable payload won't get better on retry — don't reschedule
+}

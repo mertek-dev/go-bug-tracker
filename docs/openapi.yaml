@@ -1046,6 +1046,184 @@ paths:
         "204": { description: Deleted }
         "404": { description: Not found }
 
+  /api/_/projects/{id}/alert-channels:
+    get:
+      tags: [alerts]
+      summary: List a project's alert channels (secrets redacted)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AlertChannel" } }
+    post:
+      tags: [alerts]
+      summary: Create an alert channel (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/AlertChannel" }
+
+  /api/_/projects/{id}/alert-channels/{channelId}:
+    patch:
+      tags: [alerts]
+      summary: Update an alert channel (admin). A blank webhook secret keeps the stored one.
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: channelId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/AlertChannel" }
+        "404": { description: Not found }
+    delete:
+      tags: [alerts]
+      summary: Delete an alert channel (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: channelId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+
+  /api/_/projects/{id}/alert-channels/{channelId}/test:
+    post:
+      tags: [alerts]
+      summary: Send a synchronous test alert through a channel (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: channelId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      ok: { type: boolean }
+                      error: { type: string }
+
+  /api/_/projects/{id}/alert-rules:
+    get:
+      tags: [alerts]
+      summary: List a project's alert rules
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AlertRule" } }
+    post:
+      tags: [alerts]
+      summary: Create an alert rule (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertRuleInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/AlertRule" }
+
+  /api/_/projects/{id}/alert-rules/{ruleId}:
+    patch:
+      tags: [alerts]
+      summary: Update an alert rule (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: ruleId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertRuleInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/AlertRule" }
+        "404": { description: Not found }
+    delete:
+      tags: [alerts]
+      summary: Delete an alert rule (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: ruleId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+
+  /api/_/projects/{id}/alert-deliveries:
+    get:
+      tags: [alerts]
+      summary: The alert delivery log (newest first)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AlertDelivery" } }
+
   /api/_/projects/{id}/traces/{traceId}:
     get:
       tags: [performance]
@@ -1961,6 +2139,69 @@ components:
               events: { type: integer, format: int64 }
               unresolved_issues: { type: integer, format: int64 }
               crash_free_sessions: { type: number }
+    AlertChannel:
+      type: object
+      description: A reusable alert delivery target. Secrets are redacted on read (has_secret / connected booleans surface presence).
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [email, webhook, slack] }
+        name: { type: string }
+        enabled: { type: boolean }
+        config: { type: object, description: "type-specific config (email: recipients/members; webhook: url/format/has_secret; slack: channel/connected)" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AlertChannelInput:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [email, webhook, slack] }
+        name: { type: string }
+        enabled: { type: boolean }
+        config: { type: object }
+    AlertRule:
+      type: object
+      description: Matches an alertable event type and fans out to channels.
+      properties:
+        id: { type: string }
+        name: { type: string }
+        trigger: { type: string, enum: [new_issue, regression, unmute, volume_spike, monitor_fail] }
+        enabled: { type: boolean }
+        environment: { type: string, description: "'' = any" }
+        min_level: { type: string, description: "'' = any; else this severity or higher" }
+        threshold_count: { type: integer, description: "volume_spike: events" }
+        threshold_window: { type: integer, description: "volume_spike: minutes" }
+        rate_limit_minutes: { type: integer, description: "min gap per dedup key; 0 = none" }
+        channel_ids: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+    AlertRuleInput:
+      type: object
+      required: [trigger]
+      properties:
+        name: { type: string }
+        trigger: { type: string, enum: [new_issue, regression, unmute, volume_spike, monitor_fail] }
+        enabled: { type: boolean }
+        environment: { type: string }
+        min_level: { type: string }
+        threshold_count: { type: integer }
+        threshold_window: { type: integer }
+        rate_limit_minutes: { type: integer }
+        channel_ids: { type: array, items: { type: string } }
+    AlertDelivery:
+      type: object
+      description: One row of the delivery log — a single fan-out of an event to a channel.
+      properties:
+        id: { type: string }
+        rule_id: { type: string }
+        channel_id: { type: string }
+        channel_type: { type: string }
+        trigger: { type: string }
+        target: { type: string, description: "resolved recipients / url / slack channel" }
+        subject: { type: string }
+        status: { type: string, enum: [pending, sent, failed] }
+        attempts: { type: integer }
+        error: { type: string }
+        created_at: { type: string, format: date-time }
+        delivered_at: { type: string, format: date-time }
     SavedDashboard:
       type: object
       description: A user-configurable dashboard — an ordered set of widgets that render from the windowed Overview.

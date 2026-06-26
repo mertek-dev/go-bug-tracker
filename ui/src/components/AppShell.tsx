@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import {
 	Activity,
+	Bell,
 	Bug,
 	ChevronsUpDown,
 	Flame,
@@ -85,6 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 		profiling: pathname.startsWith(`${base}/profiling`),
 		releases: pathname.startsWith(`${base}/releases`),
 		monitors: pathname.startsWith(`${base}/monitors`),
+		alerts: pathname.startsWith(`${base}/alerts`),
 		settings: pathname.startsWith(`${base}/settings`),
 	};
 
@@ -180,6 +182,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 								active={active.monitors}
 								icon={Activity}
 								label={m.issues_view_monitors()}
+							/>
+							<SubLink
+								to="/projects/$projectId/alerts"
+								params={{ projectId: navProjectId }}
+								active={active.alerts}
+								icon={Bell}
+								label={m.nav_alerts()}
 							/>
 							<SubLink
 								to="/projects/$projectId/settings"

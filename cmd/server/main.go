@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"go-bug-tracker/internal/alerts"
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/comments"
 	"go-bug-tracker/internal/config"
@@ -110,37 +111,34 @@ func run(args []string) error {
 		return err
 	}
 
-	// Email notifications for new/regressed issues (best-effort; logs only when
-	// SMTP is unconfigured). A small precursor to the Phase 10 alerting engine.
-	notifySvc := notify.NewService(notify.Config{
-		Sender: notify.NewSender(notify.SMTPConfig{
-			Host:     cfg.SMTPHost,
-			Port:     cfg.SMTPPort,
-			Username: cfg.SMTPUsername,
-			Password: cfg.SMTPPassword,
-			From:     cfg.SMTPFrom,
-		}, logger),
-		BaseURL: cfg.BaseURL,
-		Recipients: func(ctx context.Context) ([]string, error) {
-			users, err := authSvc.ListUsers(ctx)
-			if err != nil {
-				return nil, err
-			}
-			emails := make([]string, 0, len(users))
-			for _, u := range users {
-				emails = append(emails, u.Email)
-			}
-			return emails, nil
-		},
-		ProjectName: func(ctx context.Context, projectID string) (string, error) {
-			p, err := projectsSvc.Get(ctx, projectID)
-			if err != nil {
-				return "", err
-			}
-			return p.Name, nil
-		},
-		Logger: logger,
-	})
+	// Phase 11 alerting engine inputs: the SMTP sender (email channel) and the
+	// member-email + project-name resolvers. The Service itself is built once the
+	// jobs queue exists (it enqueues deliveries).
+	alertSender := notify.NewSender(notify.SMTPConfig{
+		Host:     cfg.SMTPHost,
+		Port:     cfg.SMTPPort,
+		Username: cfg.SMTPUsername,
+		Password: cfg.SMTPPassword,
+		From:     cfg.SMTPFrom,
+	}, logger)
+	alertMembers := func(ctx context.Context) ([]string, error) {
+		users, err := authSvc.ListUsers(ctx)
+		if err != nil {
+			return nil, err
+		}
+		emails := make([]string, 0, len(users))
+		for _, u := range users {
+			emails = append(emails, u.Email)
+		}
+		return emails, nil
+	}
+	alertProjectName := func(ctx context.Context, projectID string) (string, error) {
+		p, err := projectsSvc.Get(ctx, projectID)
+		if err != nil {
+			return "", err
+		}
+		return p.Name, nil
+	}
 
 	// Quota enforcement + ingest outcome accounting.
 	quotaSvc := quota.NewService(db,
@@ -153,8 +151,23 @@ func run(args []string) error {
 
 	// Ingest → queue → digest pipeline.
 	queue := jobs.NewQueue(db)
+	alertsSvc := alerts.NewService(alerts.Config{
+		DB:                 db,
+		Queue:              queue,
+		Sender:             alertSender,
+		BaseURL:            cfg.BaseURL,
+		Members:            alertMembers,
+		ProjectName:        alertProjectName,
+		SlackClientID:      cfg.SlackClientID,
+		SlackClientSecret:  cfg.SlackClientSecret,
+		SlackSigningSecret: cfg.SlackSigningSecret,
+		Logger:             logger,
+	})
+	if err := alertsSvc.EnsureAllDefaults(context.Background()); err != nil {
+		return err
+	}
 	digestStore := digest.NewStore(db)
-	digestStore.SetNotifier(notifySvc)
+	digestStore.SetNotifier(alertsSvc)
 	ingestSvc := ingest.NewService(ingest.Config{
 		Projects:         projectsSvc,
 		Queue:            queue,
@@ -182,7 +195,7 @@ func run(args []string) error {
 	monitorPoller := monitors.NewPoller(db, monitors.NewSSRFGuard(cfg.MonitorAllowPrivateTargets))
 	monitorHub := monitors.NewHub()
 	monitorStore.SetHub(monitorHub)
-	monitorScheduler := monitors.NewScheduler(db, notifySvc, cfg.MonitorEvalInterval, logger)
+	monitorScheduler := monitors.NewScheduler(db, alertsSvc, cfg.MonitorEvalInterval, logger)
 	monitorScheduler.SetPoller(monitorPoller)
 	monitorScheduler.SetHub(monitorHub)
 
@@ -205,6 +218,12 @@ func run(args []string) error {
 	pool.Register(monitors.JobKind, func(ctx context.Context, job jobs.Job) error {
 		return monitorStore.HandleJob(ctx, job.Payload)
 	})
+	pool.Register(alerts.JobKind, func(ctx context.Context, job jobs.Job) error {
+		return alertsSvc.HandleDelivery(ctx, job.Payload, job.Attempts, job.MaxAttempts)
+	})
+
+	// Volume-spike rule evaluator (background, one goroutine like the sweeper).
+	alertScheduler := alerts.NewScheduler(alertsSvc, cfg.AlertEvalInterval, logger)
 
 	srv := httptransport.New(httptransport.Params{
 		Config:        cfg,
@@ -229,6 +248,7 @@ func run(args []string) error {
 		MonitorHub:    monitorHub,
 		Saved:         savedSearchSvc,
 		Dashboards:    dashboardsStore,
+		Alerts:        alertsSvc,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -237,6 +257,7 @@ func run(args []string) error {
 	go pool.Run(ctx)
 	go sweeper.Run(ctx)
 	go monitorScheduler.Run(ctx)
+	go alertScheduler.Run(ctx)
 
 	listenErr := make(chan error, 1)
 	go func() {

@@ -210,12 +210,25 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [ ] batching/digest beyond per-key rate-limiting (later refinement).
 
 ## Phase 12 — Hardening & operability
-- [ ] data scrubbing rules (server-side) before storage
-- [ ] audit log + UI; security headers/CSP; SSRF allowlist config
-- [ ] backup/restore docs; index/N+1 perf pass
-- [ ] optional: Postgres adapter behind repository interface
-- [ ] security-review skill pass
-  (2FA + API-token management moved to Phase 5 — Settings.)
+- [x] **data scrubbing** (server-side, before storage): `internal/scrub` redacts values by sensitive
+  key substring (password/token/authorization/cookie/credit_card/credential/… ) + credit-card value
+  regex + per-project custom fields/regexes → `[Filtered]`; sensitive-key subtrees fully redacted,
+  shape preserved. Runs in the digest before grouping+storage via a `Scrubber` seam (mirrors the
+  source-map resolver). Per-project config (migration 0027 `scrub_defaults`/`scrub_fields`/
+  `scrub_regexes`, defaults on) on the Project model + `SetScrubConfig`; editable in project settings
+  (Data scrubbing section, admin). Tests (defaults, subtree, custom field+regex, no-op, arrays,
+  invalid JSON). **Live-verified**: secret-laden event → stored data redacted, no plaintext in blob.
+- [x] **security headers/CSP**: `securityHeaders` middleware sets a SPA-compatible CSP (self +
+  unsafe-inline for the Vite preamble + Google-font hosts), X-Frame-Options DENY, X-Content-Type-
+  Options nosniff, Referrer-Policy, Permissions-Policy on every response. **Verified**: headers
+  present on SPA + API; SPA loads with 0 CSP console violations.
+- [ ] **audit log + UI**: record security/admin mutations (auth, members, teams, projects, org,
+  alert rules/channels, tokens, 2FA) → `audit_log` table + admin-only viewer.
+- [ ] **SSRF allowlist config** for the alert webhook sender (currently unguarded; reuse/share the
+  monitors SSRF guard + a configurable allow/deny).
+- [ ] backup/restore docs; index/N+1 perf pass.
+- [ ] optional: Postgres adapter behind repository interface (deferred).
+- [ ] security-review skill pass.
 
 ## Phase 13 — Issue triage & workflow depth (Sentry gap)
 - [◐] issue `priority` (high/medium/low): **done** — settable field, level-derived default at creation (error/fatal→high, warning→medium, info/debug→low), per-issue dropdown + bulk-set in the list, `POST /issues/:id/priority`. **Pending:** auto-derive from volume/users/trend, and priority filter + sort. — **live-verified**

@@ -234,12 +234,23 @@ True multi-event **batching/digest** (beyond per-key rate-limiting) is a later r
 **Exit:** per-project rules fan out to email/webhook/slack reliably, with a delivery log. ✓
 _Deferred:_ multi-event digest batching (beyond per-key rate-limiting).
 
-## Phase 12 — Hardening & operability ☐
+## Phase 12 — Hardening & operability ◐
 **Goal:** production-grade.
-- Server-side **data scrubbing** rules, audit log UI. (2FA + API-token management ship earlier, in
-  the Phase 5 Settings area.)
-- Security headers/CSP, SSRF allowlist config, backup/restore docs, perf passes (indexes, N+1).
-- **Optional:** Postgres adapter behind the repository interface for higher volume.
+**Status (in progress):** **data scrubbing** + **security headers/CSP** shipped + verified.
+`internal/scrub` walks the raw event JSON and redacts values whose key looks like a credential
+(password/token/authorization/cookie/credit_card/…) or whose value matches a credit-card pattern or
+a per-project custom regex, replacing them with `[Filtered]`. It runs in the digest **before**
+grouping + storage (a `Scrubber` seam mirroring the source-map resolver), so secrets never persist.
+Per-project config (migration 0027: `scrub_defaults` + `scrub_fields`/`scrub_regexes` JSON) is
+editable in project settings; defaults on. Security middleware sets CSP (SPA-compatible, allows the
+Google-font hosts), X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy on
+every response. _Verified: ingest a secret-laden event → stored data redacted, no plaintext in the
+blob; SPA loads with 0 CSP violations._
+**Remaining:** audit log + UI; SSRF allowlist config for the alert webhook sender; backup/restore
+docs; index/N+1 perf pass; security-review pass. **Deferred (optional):** Postgres adapter.
+- Server-side **data scrubbing** rules ✓, audit log UI ☐.
+- Security headers/CSP ✓, SSRF allowlist config ☐, backup/restore docs ☐, perf passes ☐.
+- **Optional:** Postgres adapter behind the repository interface for higher volume. (deferred)
 **Exit:** security review passes; documented backup/restore; optional Postgres works.
 
 ---

@@ -394,6 +394,9 @@ export interface Project {
 	platform: string;
 	issue_count: number;
 	retention_max_events: number;
+	scrub_defaults: boolean;
+	scrub_fields: string[];
+	scrub_regexes: string[];
 	keys?: ProjectKey[];
 	created_at: string;
 }
@@ -699,7 +702,12 @@ export const api = {
 		request<Project>("PATCH", `/projects/${id}`, { team_id: teamID }),
 	updateProject: (
 		id: string,
-		b: { name?: string; slug?: string; platform?: string },
+		b: {
+			name?: string;
+			slug?: string;
+			platform?: string;
+			scrub?: { defaults: boolean; fields: string[]; regexes: string[] };
+		},
 	) => request<Project>("PATCH", `/projects/${id}`, b),
 	listArtifacts: (projectID: string, release: string) =>
 		request<Artifact[]>(

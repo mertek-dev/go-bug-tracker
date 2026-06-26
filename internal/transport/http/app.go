@@ -125,6 +125,7 @@ func New(p Params) *Server {
 	app.Use(requestid.New())
 	app.Use(recover.New())
 	app.Use(logger.New())
+	app.Use(securityHeaders)
 
 	s.registerSystemRoutes(app)
 	s.registerAPIRoutes(app)

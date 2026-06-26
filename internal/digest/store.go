@@ -23,10 +23,17 @@ type FrameResolver interface {
 	ResolveEventJSON(ctx context.Context, projectID string, raw []byte) ([]byte, bool, error)
 }
 
+// Scrubber redacts sensitive data from a raw event before grouping/storage
+// (satisfied by scrub.Service). Optional.
+type Scrubber interface {
+	ScrubEventJSON(ctx context.Context, projectID string, raw []byte) ([]byte, error)
+}
+
 type Store struct {
 	db       *sql.DB
 	notifier notify.IssueNotifier
 	resolver FrameResolver
+	scrubber Scrubber
 }
 
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
@@ -38,6 +45,10 @@ func (s *Store) SetNotifier(n notify.IssueNotifier) { s.notifier = n }
 // SetResolver attaches a source-map resolver applied before grouping/storage.
 // Optional — when unset, frames are stored as received.
 func (s *Store) SetResolver(r FrameResolver) { s.resolver = r }
+
+// SetScrubber attaches a data scrubber applied before grouping/storage.
+// Optional — when unset, events are stored as received.
+func (s *Store) SetScrubber(sc Scrubber) { s.scrubber = sc }
 
 // PersistInput carries everything needed to store one digested event.
 type PersistInput struct {

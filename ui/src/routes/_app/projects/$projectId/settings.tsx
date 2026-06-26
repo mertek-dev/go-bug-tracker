@@ -100,7 +100,102 @@ function ProjectSettingsPage() {
 			</section>
 
 			<TeamSection project={project} onMoved={setProject} />
+
+			<DataScrubbingSection project={project} onSaved={setProject} />
 		</div>
+	);
+}
+
+function DataScrubbingSection({
+	project,
+	onSaved,
+}: {
+	project: Project;
+	onSaved: (p: Project) => void;
+}) {
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	const [defaults, setDefaults] = useState(project.scrub_defaults);
+	const [fields, setFields] = useState((project.scrub_fields ?? []).join("\n"));
+	const [regexes, setRegexes] = useState(
+		(project.scrub_regexes ?? []).join("\n"),
+	);
+	const [busy, setBusy] = useState(false);
+	const [msg, setMsg] = useState("");
+
+	const lines = (s: string) =>
+		s
+			.split("\n")
+			.map((x) => x.trim())
+			.filter(Boolean);
+
+	async function save() {
+		setBusy(true);
+		setMsg("");
+		try {
+			const updated = await api.updateProject(project.id, {
+				scrub: {
+					defaults,
+					fields: lines(fields),
+					regexes: lines(regexes),
+				},
+			});
+			onSaved(updated);
+			setMsg(m.project_saved());
+		} catch {
+			setMsg(m.common_error_network());
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<section className="mt-8">
+			<h2 className="font-medium text-sm">{m.scrub_title()}</h2>
+			<p className="mt-1 text-muted text-sm">{m.scrub_desc()}</p>
+			{isAdmin ? (
+				<div className="mt-3 max-w-md space-y-4">
+					<label className="flex items-start gap-2 text-sm">
+						<input
+							type="checkbox"
+							checked={defaults}
+							onChange={(e) => setDefaults(e.target.checked)}
+							className="mt-0.5"
+						/>
+						<span>{m.scrub_defaults_label()}</span>
+					</label>
+					<Field id="scrub-fields" label={m.scrub_fields_label()}>
+						<textarea
+							id="scrub-fields"
+							value={fields}
+							onChange={(e) => setFields(e.target.value)}
+							rows={3}
+							className="w-full rounded-md border border-border bg-bg px-3 py-2 font-mono text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+							placeholder={"x_session\ninternal_token"}
+						/>
+					</Field>
+					<Field id="scrub-regexes" label={m.scrub_regexes_label()}>
+						<textarea
+							id="scrub-regexes"
+							value={regexes}
+							onChange={(e) => setRegexes(e.target.value)}
+							rows={3}
+							className="w-full rounded-md border border-border bg-bg px-3 py-2 font-mono text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+							placeholder={"ORD-\\d+"}
+						/>
+					</Field>
+					<div className="flex items-center gap-3">
+						<Button onClick={save} disabled={busy}>
+							{m.common_save()}
+						</Button>
+						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+					</div>
+				</div>
+			) : (
+				<Card className="mt-2 px-4 py-3 text-muted text-sm">
+					{project.scrub_defaults ? m.scrub_on() : m.scrub_off()}
+				</Card>
+			)}
+		</section>
 	);
 }
 

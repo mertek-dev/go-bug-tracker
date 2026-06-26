@@ -17,6 +17,9 @@ type Project struct {
 	DigestedEventCount int64
 	AlertOnNewIssue    bool
 	AlertOnRegression  bool
+	ScrubDefaults      bool     // apply built-in data scrubbers before storage
+	ScrubFields        []string // extra sensitive field-name substrings
+	ScrubRegexes       []string // extra value regexes to redact
 	CreatedAt          time.Time
 
 	Keys []ProjectKey // populated on detail reads

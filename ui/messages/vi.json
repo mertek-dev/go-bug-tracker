@@ -556,5 +556,12 @@
   "alerts_connect_slack": "Kết nối Slack",
   "alerts_slack_not_configured": "Slack chưa được cấu hình trên máy chủ này.",
   "alerts_slack_connected": "Đã kết nối workspace Slack.",
-  "alerts_slack_error": "Kết nối Slack thất bại."
+  "alerts_slack_error": "Kết nối Slack thất bại.",
+  "scrub_title": "Lọc dữ liệu nhạy cảm",
+  "scrub_desc": "Ẩn dữ liệu nhạy cảm khỏi sự kiện trước khi nhóm và lưu trữ.",
+  "scrub_defaults_label": "Áp dụng bộ lọc mặc định (mật khẩu, token, header xác thực, cookie, số thẻ)",
+  "scrub_fields_label": "Tên trường nhạy cảm bổ sung (mỗi dòng một mục)",
+  "scrub_regexes_label": "Mẫu giá trị cần ẩn (regex, mỗi dòng một mục)",
+  "scrub_on": "Bộ lọc dữ liệu mặc định đang bật.",
+  "scrub_off": "Bộ lọc dữ liệu đang tắt."
 }

@@ -38,6 +38,7 @@ import (
 	"go-bug-tracker/internal/releases"
 	"go-bug-tracker/internal/retention"
 	"go-bug-tracker/internal/savedsearch"
+	"go-bug-tracker/internal/scrub"
 	"go-bug-tracker/internal/sessions"
 	"go-bug-tracker/internal/sourcemaps"
 	"go-bug-tracker/internal/storage/blob"
@@ -188,6 +189,8 @@ func run(args []string) error {
 	if cfg.SourcemapsEnabled {
 		digestStore.SetResolver(sourcemapsSvc)
 	}
+	// Data scrubbing: redact secrets/PII before grouping + storage.
+	digestStore.SetScrubber(scrub.NewService(db))
 	profileStore := profiles.NewStore(db, blobStore)
 	monitorStore := monitors.NewStore(db)
 

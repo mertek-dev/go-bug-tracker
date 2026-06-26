@@ -46,6 +46,12 @@ func (s *Store) HandleJob(ctx context.Context, payload string) error {
 			raw = string(resolved)
 		}
 	}
+	// Redact sensitive data before grouping + storage (secrets never persist).
+	if s.scrubber != nil {
+		if scrubbed, serr := s.scrubber.ScrubEventJSON(ctx, p.ProjectID, []byte(raw)); serr == nil {
+			raw = string(scrubbed)
+		}
+	}
 	e, err := sentry.ParseEvent([]byte(raw))
 	if err != nil {
 		return fmt.Errorf("parse event: %w", err)

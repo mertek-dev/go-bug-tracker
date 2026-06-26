@@ -28,6 +28,9 @@ type projectView struct {
 	Platform           string    `json:"platform"`
 	IssueCount         int64     `json:"issue_count"`
 	RetentionMaxEvents int       `json:"retention_max_events"`
+	ScrubDefaults      bool      `json:"scrub_defaults"`
+	ScrubFields        []string  `json:"scrub_fields"`
+	ScrubRegexes       []string  `json:"scrub_regexes"`
 	Keys               []keyView `json:"keys,omitempty"`
 	CreatedAt          string    `json:"created_at"`
 }
@@ -42,6 +45,9 @@ func (s *Server) projectView(p *projects.Project) projectView {
 		Platform:           p.Platform,
 		IssueCount:         p.IssueCount,
 		RetentionMaxEvents: p.RetentionMaxEvents,
+		ScrubDefaults:      p.ScrubDefaults,
+		ScrubFields:        emptyIfNil(p.ScrubFields),
+		ScrubRegexes:       emptyIfNil(p.ScrubRegexes),
 		CreatedAt:          p.CreatedAt.UTC().Format(time.RFC3339),
 	}
 	for _, k := range p.Keys {
@@ -125,13 +131,18 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 		Slug     *string `json:"slug"`
 		TeamID   *string `json:"team_id"`
 		Platform *string `json:"platform"`
+		Scrub    *struct {
+			Defaults bool     `json:"defaults"`
+			Fields   []string `json:"fields"`
+			Regexes  []string `json:"regexes"`
+		} `json:"scrub"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
 	}
 	ctx := c.UserContext()
 	id := c.Params("id")
-	if body.Name == nil && body.Slug == nil && body.TeamID == nil && body.Platform == nil {
+	if body.Name == nil && body.Slug == nil && body.TeamID == nil && body.Platform == nil && body.Scrub == nil {
 		return apiErr(fiber.StatusUnprocessableEntity, "no_op", "nothing to update")
 	}
 
@@ -168,7 +179,21 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 		}
 	}
 
+	// Data-scrubbing config.
+	if body.Scrub != nil {
+		if p, err = s.projects.SetScrubConfig(ctx, id, body.Scrub.Defaults, body.Scrub.Fields, body.Scrub.Regexes); err != nil {
+			return mapProjectError(err)
+		}
+	}
+
 	return ok(c, s.projectView(p))
+}
+
+func emptyIfNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 func mapProjectError(err error) error {

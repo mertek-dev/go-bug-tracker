@@ -3,6 +3,7 @@ package projects
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -18,6 +19,8 @@ type Repository interface {
 	SetTeam(ctx context.Context, id, teamID string) error
 	// SetPlatform sets a project's platform.
 	SetPlatform(ctx context.Context, id, platform string) error
+	// SetScrubConfig sets a project's data-scrubbing configuration.
+	SetScrubConfig(ctx context.Context, id string, defaults bool, fields, regexes []string) error
 	// UpdateNameSlug sets a project's display name + slug.
 	UpdateNameSlug(ctx context.Context, id, name, slug string) error
 	List(ctx context.Context) ([]Project, error)
@@ -38,7 +41,8 @@ func NewRepository(db *sql.DB) Repository { return &repo{db: db} }
 
 const projectColumns = `id, project_number, slug, name, platform, retention_max_events,
 	perf_retention_days, issue_count, stored_event_count, digested_event_count,
-	alert_on_new_issue, alert_on_regression, created_at, COALESCE(team_id, '')`
+	alert_on_new_issue, alert_on_regression, created_at, COALESCE(team_id, ''),
+	scrub_defaults, COALESCE(scrub_fields, '[]'), COALESCE(scrub_regexes, '[]')`
 
 func (r *repo) Create(ctx context.Context, p *Project, key *ProjectKey) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -196,17 +200,41 @@ type scanner interface{ Scan(dest ...any) error }
 
 func scanProject(s scanner) (*Project, error) {
 	var p Project
-	var alertNew, alertReg int
+	var alertNew, alertReg, scrubDefaults int
 	var createdMS int64
+	var scrubFields, scrubRegexes string
 	if err := s.Scan(&p.ID, &p.ProjectNumber, &p.Slug, &p.Name, &p.Platform, &p.RetentionMaxEvents,
 		&p.PerfRetentionDays, &p.IssueCount, &p.StoredEventCount, &p.DigestedEventCount,
-		&alertNew, &alertReg, &createdMS, &p.TeamID); err != nil {
+		&alertNew, &alertReg, &createdMS, &p.TeamID, &scrubDefaults, &scrubFields, &scrubRegexes); err != nil {
 		return nil, err
 	}
 	p.AlertOnNewIssue = alertNew != 0
 	p.AlertOnRegression = alertReg != 0
+	p.ScrubDefaults = scrubDefaults != 0
+	_ = json.Unmarshal([]byte(scrubFields), &p.ScrubFields)
+	_ = json.Unmarshal([]byte(scrubRegexes), &p.ScrubRegexes)
 	p.CreatedAt = time.UnixMilli(createdMS)
 	return &p, nil
+}
+
+// SetScrubConfig updates a project's data-scrubbing configuration.
+func (r *repo) SetScrubConfig(ctx context.Context, id string, defaults bool, fields, regexes []string) error {
+	if fields == nil {
+		fields = []string{}
+	}
+	if regexes == nil {
+		regexes = []string{}
+	}
+	fj, _ := json.Marshal(fields)
+	rj, _ := json.Marshal(regexes)
+	d := 0
+	if defaults {
+		d = 1
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE projects SET scrub_defaults = ?, scrub_fields = ?, scrub_regexes = ? WHERE id = ?`,
+		d, string(fj), string(rj), id)
+	return err
 }
 
 func scanProjectRow(row *sql.Row) (*Project, error) {

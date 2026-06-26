@@ -881,6 +881,171 @@ paths:
                 properties:
                   data: { type: array, items: { $ref: "#/components/schemas/TxStat" } }
 
+  /api/_/projects/{id}/dashboard:
+    get:
+      tags: [dashboards]
+      summary: At-a-glance health for one project over a window (KPIs, volume + crash-free series, top issues/transactions)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: since, in: query, schema: { type: integer, format: int64 }, description: "window start, epoch ms (default: 14 days ago)" }
+        - { name: until, in: query, schema: { type: integer, format: int64 }, description: "window end, epoch ms (default: now)" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Dashboard" }
+
+  /api/_/dashboard:
+    get:
+      tags: [dashboards]
+      summary: At-a-glance health aggregated across every project, with a per-project breakdown
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { name: since, in: query, schema: { type: integer, format: int64 }, description: "window start, epoch ms (default: 14 days ago)" }
+        - { name: until, in: query, schema: { type: integer, format: int64 }, description: "window end, epoch ms (default: now)" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Dashboard" }
+
+  /api/_/projects/{id}/dashboards:
+    get:
+      tags: [dashboards]
+      summary: List a project's saved (custom) dashboards
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/SavedDashboard" } }
+    post:
+      tags: [dashboards]
+      summary: Create a saved dashboard for a project (seeded with default widgets)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/SavedDashboard" }
+
+  /api/_/dashboards:
+    get:
+      tags: [dashboards]
+      summary: List global (cross-project) saved dashboards
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/SavedDashboard" } }
+    post:
+      tags: [dashboards]
+      summary: Create a global saved dashboard (seeded with default widgets)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/SavedDashboard" }
+
+  /api/_/dashboards/{id}:
+    get:
+      tags: [dashboards]
+      summary: Get a saved dashboard with its widgets
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/SavedDashboard" }
+        "404": { description: Not found }
+    patch:
+      tags: [dashboards]
+      summary: Rename a saved dashboard and replace its full widget set
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                widgets:
+                  type: array
+                  items:
+                    type: object
+                    required: [type]
+                    properties:
+                      type: { type: string, enum: [kpi, event_volume, crash_free, top_issues, top_txns, projects] }
+                      title: { type: string }
+                      width: { type: string, enum: [half, full] }
+                      config: { type: object, description: "widget-specific config (e.g. {metric} or {limit})" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/SavedDashboard" }
+        "404": { description: Not found }
+        "422": { description: Invalid dashboard or widget }
+    delete:
+      tags: [dashboards]
+      summary: Delete a saved dashboard
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Not found }
+
   /api/_/projects/{id}/traces/{traceId}:
     get:
       tags: [performance]
@@ -1722,6 +1887,101 @@ components:
         period_minutes: { type: integer }
         sort: { type: string }
         created_at: { type: string, format: date-time }
+    Dashboard:
+      type: object
+      description: Windowed health overview powering the dashboard widget grid.
+      properties:
+        since: { type: integer, format: int64, description: "window start, epoch ms" }
+        until: { type: integer, format: int64, description: "window end, epoch ms" }
+        granularity: { type: string, enum: [hour, day], description: "time-series bucket size" }
+        summary:
+          type: object
+          description: Headline KPIs. Float metrics use -1 to signal no data.
+          properties:
+            events: { type: integer, format: int64 }
+            new_issues: { type: integer, format: int64 }
+            unresolved_issues: { type: integer, format: int64 }
+            crash_free_sessions: { type: number, description: "% (−1 = no session data)" }
+            sessions: { type: integer, format: int64 }
+            p95_ms: { type: number }
+            tpm: { type: number, description: "transaction throughput per minute" }
+            transactions: { type: integer, format: int64 }
+            uptime_pct: { type: number, description: "% (−1 = no uptime checks)" }
+        volume:
+          type: array
+          description: Event-volume time series.
+          items:
+            type: object
+            properties:
+              start_ms: { type: integer, format: int64 }
+              count: { type: integer, format: int64 }
+        crash_free:
+          type: array
+          description: Crash-free-sessions time series (pct −1 = no sessions in bucket).
+          items:
+            type: object
+            properties:
+              start_ms: { type: integer, format: int64 }
+              sessions: { type: integer, format: int64 }
+              crashed: { type: integer, format: int64 }
+              pct: { type: number }
+        top_issues:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              short_id: { type: integer, format: int64 }
+              project_id: { type: string }
+              type: { type: string }
+              value: { type: string }
+              level: { type: string }
+              status: { type: string }
+              count: { type: integer, format: int64 }
+        top_txns:
+          type: array
+          items:
+            type: object
+            properties:
+              project_id: { type: string }
+              transaction: { type: string }
+              op: { type: string }
+              count: { type: integer, format: int64 }
+              p95: { type: number }
+              tpm: { type: number }
+        projects:
+          type: array
+          description: Per-project breakdown (global view only).
+          items:
+            type: object
+            properties:
+              project_id: { type: string }
+              name: { type: string }
+              slug: { type: string }
+              events: { type: integer, format: int64 }
+              unresolved_issues: { type: integer, format: int64 }
+              crash_free_sessions: { type: number }
+    SavedDashboard:
+      type: object
+      description: A user-configurable dashboard — an ordered set of widgets that render from the windowed Overview.
+      properties:
+        id: { type: string }
+        project_id: { type: string, description: "omitted/empty for a global (cross-project) dashboard" }
+        name: { type: string }
+        position: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        widgets:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              type: { type: string, enum: [kpi, event_volume, crash_free, top_issues, top_txns, projects] }
+              title: { type: string }
+              width: { type: string, enum: [half, full] }
+              config: { type: object, description: "widget-specific config (e.g. {metric} or {limit})" }
+              position: { type: integer }
     TxStat:
       type: object
       description: Aggregated performance of one transaction name over a window.

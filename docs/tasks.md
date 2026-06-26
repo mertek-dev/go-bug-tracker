@@ -140,9 +140,35 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] design spec: `docs/ui-style-spec.md` "Forms: dialog vs. dedicated page" — dialog for small forms, page for large; never inline a form above a list.
 
 ## Phase 10 — Dashboards
-- [ ] time-series aggregation (volume, top issues, trends, crash-free over time)
-- [ ] dashboard UI with widgets; project + global
-- [ ] tests
+- [x] **time-series aggregation** (`internal/dashboards`, pure read over event_buckets /
+  session_aggregates / transactions / issues / uptime_results): windowed KPI summary (events,
+  new + unresolved issues, crash-free sessions, p95, throughput, uptime — float metrics use −1
+  for "no data"), event-volume + crash-free-sessions series (hourly buckets ≤2d, daily beyond,
+  dense-filled), top issues (by window volume) + slowest transactions (by p95). `Overview(ctx,
+  projectID|"", since, until, step)`; the "" projectID is the cross-project global view with a
+  per-project breakdown. — **verified**
+- [x] **dashboard API**: `GET /projects/:id/dashboard?since=&until=` + global `GET /dashboard`
+  (since/until epoch-ms, default last 14d; response carries the chosen `granularity`). OpenAPI
+  Dashboard schema + both endpoints (redocly valid).
+- [x] **dashboard UI (Stage 1)**: project **Overview** (`/projects/:id/dashboard`) + global
+  **Dashboard** (`/dashboard`) routes sharing `components/dashboard/DashboardView` (KPI cards ·
+  event-volume + crash-free charts reusing the hoverable `Bars`/a `CrashFreeBars` strip · top-issues
+  + slowest-transactions lists · per-project breakdown table · `DateRangeMenu` period selector);
+  sidebar gains a global **Dashboard** link + a per-project **Overview** sub-link; i18n en+vi. —
+  **headless-verified** (project + global).
+- [x] **configurable custom dashboards (Stage 2)**: `dashboards` + `dashboard_widgets` (migration
+  0025); widgets render from the same windowed Overview payload (layout/config only, no per-widget
+  queries). `internal/dashboards` CRUD (`CreateDashboard` seeds a default widget set; `UpdateDashboard`
+  replaces the whole set with type/width/config validation + position reassignment; ErrNotFound/
+  ErrInvalid). API: `GET/POST /projects/:id/dashboards`, `GET/POST /dashboards` (global),
+  `GET/PATCH/DELETE /dashboards/:id`. UI: a `DashboardArea` switcher (built-in Overview + custom
+  dashboards + "New dashboard") + a `CustomDashboard` editor (rename · add via menu · remove ·
+  drag-reorder · half/full width · per-KPI metric select) sharing a `WidgetBody` renderer with the
+  Overview; saves the layout in one PATCH. OpenAPI SavedDashboard schema + endpoints (redocly valid).
+  — **headless-verified** (create → 6 default widgets → add/remove → save → persists across reload).
+- [x] tests (`-race`): aggregation (windowing + boundary exclusion, crash-free math, top-list
+  ordering, no-data sentinels, global cross-project aggregation + per-project breakdown) + CRUD
+  (default-widget seeding + scope, widget validation/normalization on update, delete + not-found).
 
 ## Phase 11 — Alerting engine
 - [ ] alert_rules + alert_deliveries; rule evaluation (new_issue/regression/unmute/volume_spike/monitor_fail) with conditions
@@ -180,7 +206,10 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] sort by last_seen / first_seen(age) / events / users / trend(windowed); date-range + environment filters on the issue list.
 - [◐] **advanced search grammar**: `is:<status>` + free-text + `key:value` tag tokens as chips + autosuggest done; `assigned:` resolution / boolean operators pending.
 - [x] **read/unread indicator**: client-side seen-tracking (localStorage, keyed on `last_seen`); unread dot in the select column; small per-level bar in front of the description line (red=error/fatal, orange=warning, none for info/debug — `levelBarColor`). — **headless-verified**
-- [x] **app navigation**: per-project sub-nav in the sidebar (Issues / Performance / Releases / Settings under the active project, replacing the in-page header buttons; cached `useProject`); **breadcrumb trail that doubles as the page `<h1>`** (`components/Breadcrumbs` — last crumb is the current page; no separate title heading); **per-page document titles** as `"<page> — <project> — Go Bug Tracker"` (`useDocumentTitle` + `PageHeader`); tightened page padding to `p-3`. — **headless-verified**
+- [x] **app navigation**: per-project sub-nav in the sidebar (Issues / Performance / Releases / Settings under the active project, replacing the in-page header buttons; cached `useProject`); **breadcrumb trail that doubles as the page `<h1>`** (`components/Breadcrumbs` — last crumb is the current page; no separate title heading); **per-page document titles** as `"<page> — <project> — Go Bug Tracker"` (`useDocumentTitle` + `PageHeader`); tightened page padding to `p-3`. The sidebar remembers the
+**last-visited project** (`lib/lastProject.ts`, localStorage `{id,name}`) and renders its sub-nav
+on non-project routes (`/settings`, `/dashboard`) too, so it no longer collapses when you navigate
+away from a project. — **headless-verified**
 - [ ] **event-to-event navigation** on detail (older/newer/first/latest/recommended)
 - [ ] **tag value distribution** (percent breakdown per tag) + dedicated Tags view (All/Custom/Application/Client/Other) + top-tags sidebar
 - [ ] per-issue events+users **time-series chart** w/ environment + date-range filters (upgrade 24h sparkline)

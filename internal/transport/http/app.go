@@ -15,6 +15,7 @@ import (
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/comments"
 	"go-bug-tracker/internal/config"
+	"go-bug-tracker/internal/dashboards"
 	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/ingeststats"
@@ -54,6 +55,7 @@ type Params struct {
 	MonitorPoller *monitors.Poller
 	MonitorHub    *monitors.Hub
 	Saved         *savedsearch.Service
+	Dashboards    *dashboards.Store
 }
 
 // Server wraps the Fiber app. This package is the only one that imports Fiber.
@@ -79,6 +81,7 @@ type Server struct {
 	monitorPoller *monitors.Poller
 	monitorHub    *monitors.Hub
 	saved         *savedsearch.Service
+	dashboards    *dashboards.Store
 	secureCookies bool
 }
 
@@ -105,6 +108,7 @@ func New(p Params) *Server {
 		monitorPoller: p.MonitorPoller,
 		monitorHub:    p.MonitorHub,
 		saved:         p.Saved,
+		dashboards:    p.Dashboards,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}
 

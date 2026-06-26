@@ -177,11 +177,29 @@ Migration 0023 (`monitors`/`check_ins`/`uptime_results`).
 _Deferred:_ a public non-envelope check-in HTTP endpoint (`/cron/{slug}/{status}`);
 crontab "late" as distinct from "missed"; per-monitor alert recipients/rules (Phase 10).
 
-## Phase 10 — Dashboards ☐
+## Phase 10 — Dashboards ☑
 **Goal:** at-a-glance health.
-- Time-series aggregation (event volume, top issues, trends, crash-free over time).
-- Dashboard with configurable widgets; project + global views.
-**Exit:** a dashboard summarizes a project's health over a selectable period.
+**Status:** complete + live + headless-verified, in two stages.
+**Stage 1 (aggregation + built-in Overview):** `internal/dashboards` is a pure read layer over the
+existing rollups (event_buckets / session_aggregates / transactions / issues / uptime_results)
+computing, for a selectable window, windowed KPIs (events, new + unresolved issues, crash-free
+sessions, p95 latency, throughput, uptime %), an event-volume + a crash-free-sessions time-series
+(hourly buckets for short windows, daily for long), and top issues (by volume) + slowest
+transactions (by p95). `GET /projects/:id/dashboard` + a cross-project global `GET /dashboard`
+(per-project breakdown). UI: a project **Overview** + a global **Dashboard** (shared
+`DashboardView` — KPI cards, volume + crash-free charts reusing the hoverable `Bars`, top
+lists, per-project table, relative/absolute period selector) + sidebar nav.
+**Stage 2 (configurable custom dashboards):** `dashboards` + `dashboard_widgets` (migration 0025);
+every widget renders from the same windowed Overview payload (no per-widget queries), so a saved
+dashboard is a layout/config layer over Stage 1. Widget types: kpi (pick metric) · event_volume ·
+crash_free · top_issues · top_txns · projects. CRUD: `GET/POST /projects/:id/dashboards`,
+`GET/POST /dashboards` (global), `GET/PATCH/DELETE /dashboards/:id` (PATCH replaces the whole
+widget set; server validates type/width/config, reassigns positions). UI: a dashboard switcher
+(built-in Overview + custom dashboards + "New dashboard"), and an edit mode with rename ·
+add/remove · drag-reorder · half/full width toggle · per-KPI metric select, persisted in one PATCH.
+- Time-series aggregation (event volume, top issues, trends, crash-free over time). ✓
+- Dashboard with configurable widgets; project + global views. ✓
+**Exit:** a dashboard summarizes a project's health over a selectable period. ✓
 
 ## Phase 11 — Alerting engine ☐
 **Goal:** flexible, multi-channel, reliable alerts.

@@ -71,6 +71,107 @@ export interface TxStat {
 	tpm: number;
 }
 
+export interface DashboardSummary {
+	events: number;
+	new_issues: number;
+	unresolved_issues: number;
+	crash_free_sessions: number; // -1 = no session data
+	sessions: number;
+	p95_ms: number;
+	tpm: number;
+	transactions: number;
+	uptime_pct: number; // -1 = no uptime checks
+}
+
+export interface DashboardSlot {
+	start_ms: number;
+	count: number;
+}
+
+export interface DashboardCrashPoint {
+	start_ms: number;
+	sessions: number;
+	crashed: number;
+	pct: number; // -1 = no sessions in bucket
+}
+
+export interface DashboardTopIssue {
+	id: string;
+	short_id: number;
+	project_id: string;
+	type: string;
+	value: string;
+	level: string;
+	status: string;
+	count: number;
+}
+
+export interface DashboardTopTxn {
+	project_id: string;
+	transaction: string;
+	op: string;
+	count: number;
+	p95: number;
+	tpm: number;
+}
+
+export interface DashboardProjectRow {
+	project_id: string;
+	name: string;
+	slug: string;
+	events: number;
+	unresolved_issues: number;
+	crash_free_sessions: number;
+}
+
+export interface Dashboard {
+	since: number;
+	until: number;
+	granularity: "hour" | "day";
+	summary: DashboardSummary;
+	volume: DashboardSlot[];
+	crash_free: DashboardCrashPoint[];
+	top_issues: DashboardTopIssue[];
+	top_txns: DashboardTopTxn[];
+	projects?: DashboardProjectRow[];
+}
+
+export type WidgetType =
+	| "kpi"
+	| "event_volume"
+	| "crash_free"
+	| "top_issues"
+	| "top_txns"
+	| "projects";
+
+export interface DashboardWidget {
+	id: string;
+	type: WidgetType;
+	title: string;
+	width: "half" | "full";
+	config: Record<string, unknown>;
+	position: number;
+}
+
+// WidgetInput is the shape sent on save (no id/position — the server assigns
+// order from array index and mints ids).
+export interface WidgetInput {
+	type: WidgetType;
+	title: string;
+	width: "half" | "full";
+	config: Record<string, unknown>;
+}
+
+export interface SavedDashboard {
+	id: string;
+	project_id?: string;
+	name: string;
+	position: number;
+	created_at: string;
+	updated_at: string;
+	widgets: DashboardWidget[];
+}
+
 export interface TraceSpan {
 	span_id: string;
 	parent_span_id?: string;
@@ -602,6 +703,42 @@ export const api = {
 			date_finished?: string;
 		},
 	) => request<Deploy>("POST", `/releases/${releaseID}/deploys`, b),
+	getDashboard: (
+		projectID: string,
+		opts?: { since?: number; until?: number },
+	) => {
+		const qs = new URLSearchParams();
+		if (opts?.since) qs.set("since", String(Math.round(opts.since)));
+		if (opts?.until) qs.set("until", String(Math.round(opts.until)));
+		const q = qs.toString();
+		return request<Dashboard>(
+			"GET",
+			`/projects/${projectID}/dashboard${q ? `?${q}` : ""}`,
+		);
+	},
+	getGlobalDashboard: (opts?: { since?: number; until?: number }) => {
+		const qs = new URLSearchParams();
+		if (opts?.since) qs.set("since", String(Math.round(opts.since)));
+		if (opts?.until) qs.set("until", String(Math.round(opts.until)));
+		const q = qs.toString();
+		return request<Dashboard>("GET", `/dashboard${q ? `?${q}` : ""}`);
+	},
+	listProjectDashboards: (projectID: string) =>
+		request<SavedDashboard[]>("GET", `/projects/${projectID}/dashboards`),
+	createProjectDashboard: (projectID: string, name: string) =>
+		request<SavedDashboard>("POST", `/projects/${projectID}/dashboards`, {
+			name,
+		}),
+	listGlobalDashboards: () => request<SavedDashboard[]>("GET", "/dashboards"),
+	createGlobalDashboard: (name: string) =>
+		request<SavedDashboard>("POST", "/dashboards", { name }),
+	getSavedDashboard: (id: string) =>
+		request<SavedDashboard>("GET", `/dashboards/${id}`),
+	updateDashboard: (
+		id: string,
+		body: { name: string; widgets: WidgetInput[] },
+	) => request<SavedDashboard>("PATCH", `/dashboards/${id}`, body),
+	deleteDashboard: (id: string) => request<void>("DELETE", `/dashboards/${id}`),
 	listReleases: (projectID: string) =>
 		request<Release[]>("GET", `/projects/${projectID}/releases`),
 	getRelease: (id: string) => request<Release>("GET", `/releases/${id}`),

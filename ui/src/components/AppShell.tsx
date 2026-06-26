@@ -12,12 +12,13 @@ import {
 	Flame,
 	FolderKanban,
 	Gauge,
+	LayoutDashboard,
 	LogOut,
 	Rocket,
 	Settings,
 	SlidersHorizontal,
 } from "lucide-react";
-import type { ComponentType, ReactNode } from "react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 import { UserAvatar } from "#/components/UserAvatar";
 import {
 	DropdownMenu,
@@ -28,6 +29,11 @@ import {
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { cn } from "#/lib/cn";
+import {
+	getLastProject,
+	type LastProject,
+	setLastProject,
+} from "#/lib/lastProject";
 import { useProject } from "#/lib/useProject";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
@@ -40,6 +46,24 @@ export function AppShell({ children }: { children: ReactNode }) {
 	const { projectId } = useParams({ strict: false }) as { projectId?: string };
 	const project = useProject(projectId);
 
+	// Remember the last visited project so the sub-nav persists on non-project
+	// routes (/settings, /dashboard, …) instead of vanishing the moment you
+	// leave the project.
+	const [last, setLast] = useState<LastProject | null>(() => getLastProject());
+	useEffect(() => {
+		if (!projectId) return;
+		const next = { id: projectId, name: project?.name ?? projectId };
+		setLastProject(next);
+		setLast(next);
+	}, [projectId, project?.name]);
+
+	// The project the sidebar renders sub-nav for: the live one if on a project
+	// route, otherwise the remembered one.
+	const navProjectId = projectId ?? last?.id;
+	const navProjectName = projectId
+		? (project?.name ?? last?.name ?? projectId)
+		: (last?.name ?? last?.id);
+
 	// Sub-nav highlighting: detail pages live on sibling paths (issue detail under
 	// /issues, the trace waterfall under /traces) so a plain prefix/exact match on
 	// the nav target misses them. Match each item against the paths it owns.
@@ -49,6 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 	);
 	const base = projectId ? `/projects/${projectId}` : "";
 	const active = {
+		overview: !!projectId && pathname.startsWith(`${base}/dashboard`),
 		// Issues lives at the project root; its details live under /issues.
 		issues:
 			!!projectId &&
@@ -99,54 +124,66 @@ export function AppShell({ children }: { children: ReactNode }) {
 				</div>
 				<nav className="flex-1 space-y-1 p-2">
 					<NavLink
+						to="/dashboard"
+						icon={LayoutDashboard}
+						label={m.nav_dashboard()}
+					/>
+					<NavLink
 						to="/projects"
 						icon={FolderKanban}
 						label={m.nav_projects()}
 					/>
 
-					{projectId ? (
+					{navProjectId ? (
 						<div className="mt-1 ml-3 space-y-0.5 border-border border-l pl-2">
 							<div className="truncate px-3 py-1 font-medium text-[10px] text-muted uppercase tracking-wide">
-								{project?.name ?? projectId}
+								{navProjectName}
 							</div>
 							<SubLink
+								to="/projects/$projectId/dashboard"
+								params={{ projectId: navProjectId }}
+								active={active.overview}
+								icon={LayoutDashboard}
+								label={m.nav_overview()}
+							/>
+							<SubLink
 								to="/projects/$projectId"
-								params={{ projectId }}
+								params={{ projectId: navProjectId }}
 								active={active.issues}
 								icon={Bug}
 								label={m.issues_title()}
 							/>
 							<SubLink
 								to="/projects/$projectId/performance"
-								params={{ projectId }}
+								params={{ projectId: navProjectId }}
 								active={active.performance}
 								icon={Gauge}
 								label={m.issues_view_performance()}
 							/>
 							<SubLink
 								to="/projects/$projectId/profiling"
-								params={{ projectId }}
+								params={{ projectId: navProjectId }}
 								active={active.profiling}
 								icon={Flame}
 								label={m.nav_profiling()}
 							/>
 							<SubLink
 								to="/projects/$projectId/releases"
-								params={{ projectId }}
+								params={{ projectId: navProjectId }}
 								active={active.releases}
 								icon={Rocket}
 								label={m.issues_view_releases()}
 							/>
 							<SubLink
 								to="/projects/$projectId/monitors"
-								params={{ projectId }}
+								params={{ projectId: navProjectId }}
 								active={active.monitors}
 								icon={Activity}
 								label={m.issues_view_monitors()}
 							/>
 							<SubLink
 								to="/projects/$projectId/settings"
-								params={{ projectId }}
+								params={{ projectId: navProjectId }}
 								active={active.settings}
 								icon={SlidersHorizontal}
 								label={m.issues_view_settings()}

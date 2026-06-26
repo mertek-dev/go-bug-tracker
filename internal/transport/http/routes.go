@@ -28,6 +28,14 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	api.Get("/auth/me", s.requireAuth, s.handleMe)
 
 	api.Get("/users", s.requireAuth, s.handleListUsers)
+	api.Get("/dashboard", s.requireAuth, s.handleGlobalDashboard)
+
+	dash := api.Group("/dashboards", s.requireAuth)
+	dash.Get("/", s.handleListGlobalDashboards)
+	dash.Post("/", s.handleCreateGlobalDashboard)
+	dash.Get("/:id", s.handleGetDashboard)
+	dash.Patch("/:id", s.handleUpdateDashboard)
+	dash.Delete("/:id", s.handleDeleteDashboard)
 
 	acct := api.Group("/account", s.requireAuth)
 	acct.Patch("/profile", s.handleUpdateProfile)
@@ -71,6 +79,9 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Post("/", s.handleCreateProject)
 	proj.Get("/:id", s.handleGetProject)
 	proj.Patch("/:id", s.requireAdmin, s.handleUpdateProject)
+	proj.Get("/:id/dashboard", s.handleProjectDashboard)
+	proj.Get("/:id/dashboards", s.handleListProjectDashboards)
+	proj.Post("/:id/dashboards", s.handleCreateProjectDashboard)
 	proj.Get("/:id/issues", s.handleListIssues)
 	proj.Get("/:id/issue-stats", s.handleBatchIssueStats)
 	proj.Get("/:id/environments", s.handleListEnvironments)

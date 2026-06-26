@@ -19,6 +19,7 @@ import (
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/comments"
 	"go-bug-tracker/internal/config"
+	"go-bug-tracker/internal/dashboards"
 	"go-bug-tracker/internal/digest"
 	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/ingest"
@@ -98,6 +99,7 @@ func run(args []string) error {
 	orgSvc := org.NewService(db)
 	releasesSvc := releases.NewService(db)
 	savedSearchSvc := savedsearch.NewService(db)
+	dashboardsStore := dashboards.NewStore(db)
 
 	// Optionally create the first admin from env (otherwise the web setup wizard handles it),
 	// and make sure there is always a team to assign projects to.
@@ -226,6 +228,7 @@ func run(args []string) error {
 		MonitorPoller: monitorPoller,
 		MonitorHub:    monitorHub,
 		Saved:         savedSearchSvc,
+		Dashboards:    dashboardsStore,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

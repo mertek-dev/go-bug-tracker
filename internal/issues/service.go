@@ -88,26 +88,78 @@ func (s *Service) SetPriority(ctx context.Context, id, priority string) (*Issue,
 	return s.repo.Get(ctx, id)
 }
 
-// Resolve marks an issue resolved.
+// Resolve marks an issue resolved (clearing any substatus).
 func (s *Service) Resolve(ctx context.Context, id, userID string) (*Issue, error) {
-	if err := s.repo.UpdateState(ctx, id, StatusResolved, false, nil); err != nil {
+	if err := s.repo.UpdateState(ctx, id, StatusResolved, "", false, nil); err != nil {
 		return nil, err
 	}
 	_ = s.repo.AddTurningPoint(ctx, id, "resolved", userID, s.now().UnixMilli())
 	return s.repo.Get(ctx, id)
 }
 
-// Mute ignores an issue, optionally until a time.
-func (s *Service) Mute(ctx context.Context, id, userID string, until *time.Time) (*Issue, error) {
-	var ms *int64
-	if until != nil {
-		v := until.UnixMilli()
-		ms = &v
+// ArchiveOpts configures how an archived issue auto-reopens. The zero value =
+// archive until the issue escalates (Sentry's default archive behaviour).
+type ArchiveOpts struct {
+	Until      *time.Time // reopen at this time
+	UntilCount *int64     // reopen once the issue sees this many more events
+	Forever    bool       // never auto-reopen
+}
+
+// Archive ignores an issue under a reopen condition. Until / UntilCount set a
+// condition-met archive; Forever never reopens; the default forecasts an
+// escalation threshold from the issue's recent peak hourly rate.
+func (s *Service) Archive(ctx context.Context, id, userID string, opts ArchiveOpts) (*Issue, error) {
+	var substatus string
+	var untilMS, untilCount, threshold *int64
+	switch {
+	case opts.Forever:
+		substatus = SubstatusArchivedForever
+	case opts.Until != nil:
+		substatus = SubstatusArchivedUntilConditionMet
+		v := opts.Until.UnixMilli()
+		untilMS = &v
+	case opts.UntilCount != nil && *opts.UntilCount > 0:
+		substatus = SubstatusArchivedUntilConditionMet
+		cur, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		target := cur.TimesSeen + *opts.UntilCount
+		untilCount = &target
+	default:
+		substatus = SubstatusArchivedUntilEscalating
+		since := s.now().Add(-7 * 24 * time.Hour).UnixMilli()
+		peak, err := s.repo.PeakHourly(ctx, id, since)
+		if err != nil {
+			return nil, err
+		}
+		t := peak * 2
+		if t < EscalationFloor {
+			t = EscalationFloor
+		}
+		threshold = &t
 	}
-	if err := s.repo.UpdateState(ctx, id, StatusIgnored, true, ms); err != nil {
+	if err := s.repo.Archive(ctx, id, substatus, untilMS, untilCount, threshold); err != nil {
 		return nil, err
 	}
-	_ = s.repo.AddTurningPoint(ctx, id, "muted", userID, s.now().UnixMilli())
+	_ = s.repo.AddTurningPoint(ctx, id, "archived", userID, s.now().UnixMilli())
+	return s.repo.Get(ctx, id)
+}
+
+// Mute ignores an issue, optionally until a time. Back-compat wrapper over
+// Archive (nil until = archive forever).
+func (s *Service) Mute(ctx context.Context, id, userID string, until *time.Time) (*Issue, error) {
+	if until != nil {
+		return s.Archive(ctx, id, userID, ArchiveOpts{Until: until})
+	}
+	return s.Archive(ctx, id, userID, ArchiveOpts{Forever: true})
+}
+
+// MarkReviewed matures a new issue to ongoing (manual triage).
+func (s *Service) MarkReviewed(ctx context.Context, id string) (*Issue, error) {
+	if err := s.repo.SetSubstatus(ctx, id, SubstatusOngoing); err != nil {
+		return nil, err
+	}
 	return s.repo.Get(ctx, id)
 }
 
@@ -119,9 +171,9 @@ func (s *Service) Assign(ctx context.Context, id, assigneeID string) (*Issue, er
 	return s.repo.Get(ctx, id)
 }
 
-// Unmute returns an ignored issue to unresolved.
+// Unmute (unarchive) returns an archived issue to unresolved/ongoing.
 func (s *Service) Unmute(ctx context.Context, id, userID string) (*Issue, error) {
-	if err := s.repo.UpdateState(ctx, id, StatusUnresolved, false, nil); err != nil {
+	if err := s.repo.UpdateState(ctx, id, StatusUnresolved, SubstatusOngoing, false, nil); err != nil {
 		return nil, err
 	}
 	_ = s.repo.AddTurningPoint(ctx, id, "unmuted", userID, s.now().UnixMilli())

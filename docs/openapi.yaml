@@ -739,6 +739,9 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Id"
         - { in: query, name: status, schema: { type: string, enum: [unresolved, resolved, ignored] } }
+        - { in: query, name: substatus, schema: { type: string, enum: [new, ongoing, regressed, escalating, archived_until_escalating, archived_until_condition_met, archived_forever] } }
+        - { in: query, name: priority, schema: { type: string, enum: [high, medium, low] } }
+        - { in: query, name: min_users, schema: { type: integer }, description: "only issues affecting >= this many distinct users" }
         - { in: query, name: level, schema: { type: string } }
         - { in: query, name: environment, schema: { type: string } }
         - { in: query, name: release, schema: { type: string } }
@@ -1690,10 +1693,55 @@ paths:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Issue" } }
 
+  /api/_/issues/{id}/archive:
+    post:
+      tags: [issues]
+      summary: Archive an issue under a reopen condition
+      description: >
+        Archives (ignores) an issue. With an empty body it archives until the
+        issue escalates (a forecast hourly-volume threshold). `until` archives
+        until a time; `until_count` reopens after that many more events;
+        `forever` never auto-reopens. The digest reopens count/escalation
+        archives; the triage sweeper reopens time archives.
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                until: { type: string, format: date-time, nullable: true }
+                until_count: { type: integer, minimum: 1, nullable: true, description: "Reopen after this many more events." }
+                forever: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Issue" } }
+
   /api/_/issues/{id}/unmute:
     post:
       tags: [issues]
-      summary: Unmute / unresolve an issue
+      summary: Unmute / unarchive an issue (→ unresolved/ongoing)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Issue" } }
+
+  /api/_/issues/{id}/review:
+    post:
+      tags: [issues]
+      summary: Mark a new issue as reviewed (substatus new → ongoing)
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
@@ -2425,6 +2473,11 @@ components:
         priority: { type: string, enum: [high, medium, low], description: "settable; defaulted from level at creation" }
         platform: { type: string, description: "platform of the events in this issue (e.g. node, python)" }
         status: { type: string, enum: [unresolved, resolved, ignored] }
+        substatus:
+          type: string
+          enum: [new, ongoing, regressed, escalating, archived_until_escalating, archived_until_condition_met, archived_forever]
+          description: "Triage substatus. Unresolved issues are new→ongoing or regressed/escalating; archived (ignored) issues carry their reopen condition."
+        archive_until_count: { type: integer, description: "archived_until_condition_met: the times_seen target at which the issue auto-reopens." }
         is_muted: { type: boolean }
         assignee_id: { type: string, nullable: true }
         times_seen: { type: integer }

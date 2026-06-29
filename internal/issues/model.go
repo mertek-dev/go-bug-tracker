@@ -6,8 +6,33 @@ import "time"
 const (
 	StatusUnresolved = "unresolved"
 	StatusResolved   = "resolved"
-	StatusIgnored    = "ignored"
+	StatusIgnored    = "ignored" // "archived" in the UI
 )
+
+// Substatus refines a status (Sentry triage model). Unresolved issues are
+// new → ongoing, or regressed/escalating when reactivated. Archived (ignored)
+// issues carry the condition under which they auto-reopen.
+const (
+	SubstatusNew        = "new"        // brand-new, not yet triaged or aged out
+	SubstatusOngoing    = "ongoing"    // triaged / matured / manually reviewed
+	SubstatusRegressed  = "regressed"  // a resolved issue reopened by a fresh event
+	SubstatusEscalating = "escalating" // an archived issue reactivated by its reopen condition
+
+	SubstatusArchivedUntilEscalating   = "archived_until_escalating"    // reopen when volume escalates
+	SubstatusArchivedUntilConditionMet = "archived_until_condition_met" // reopen after N events or a time
+	SubstatusArchivedForever           = "archived_forever"             // never auto-reopen
+)
+
+// EscalationFloor is the minimum hourly event count that counts as escalation,
+// used when an archived-until-escalating issue has no forecast threshold.
+const EscalationFloor = 10
+
+// IsArchiveSubstatus reports whether s is one of the archived (ignored) substatuses.
+func IsArchiveSubstatus(s string) bool {
+	return s == SubstatusArchivedUntilEscalating ||
+		s == SubstatusArchivedUntilConditionMet ||
+		s == SubstatusArchivedForever
+}
 
 // Issue priorities (settable; defaulted from log level at creation).
 const (
@@ -23,25 +48,27 @@ func ValidPriority(p string) bool {
 
 // Issue is a group of similar events.
 type Issue struct {
-	ID               string
-	ProjectID        string
-	ShortID          int64
-	Type             string // calculated_type
-	Value            string // calculated_value
-	Culprit          string
-	Level            string
-	Priority         string
-	Platform         string
-	Status           string
-	IsMuted          bool
-	AssigneeID       string // "" when unassigned
-	TimesSeen        int64
-	UsersSeen        int64 // distinct affected users
-	StoredEventCount int64
-	FirstSeen        time.Time
-	LastSeen         time.Time
-	FirstRelease     string
-	LastRelease      string
+	ID                string
+	ProjectID         string
+	ShortID           int64
+	Type              string // calculated_type
+	Value             string // calculated_value
+	Culprit           string
+	Level             string
+	Priority          string
+	Platform          string
+	Status            string
+	Substatus         string // new|ongoing|regressed|escalating | archived_until_* | "" (resolved)
+	ArchiveUntilCount int64  // archived_until_condition_met: times_seen target (0 = none)
+	IsMuted           bool
+	AssigneeID        string // "" when unassigned
+	TimesSeen         int64
+	UsersSeen         int64 // distinct affected users
+	StoredEventCount  int64
+	FirstSeen         time.Time
+	LastSeen          time.Time
+	FirstRelease      string
+	LastRelease       string
 }
 
 // Title is the human-readable issue title ("Type: value").
@@ -96,6 +123,7 @@ const (
 // ListFilter narrows + paginates an issue list.
 type ListFilter struct {
 	Status             string // optional: unresolved | resolved | ignored
+	Substatus          string // optional: new | ongoing | regressed | escalating | archived_*
 	Query              string // optional: free-text + key:value tag tokens (e.g. "undefined browser:chrome")
 	Environment        string // optional: filter by the environment tag
 	Priority           string // optional: high | medium | low

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	Check,
+	ChevronDown,
 	ChevronLeft,
 	ChevronRight,
 	ChevronsLeft,
@@ -16,11 +17,18 @@ import { SeverityDot } from "#/components/issue/SeverityDot";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
 import { StatusBadge } from "#/components/issue/StatusBadge";
+import { SubstatusBadge } from "#/components/issue/SubstatusBadge";
 import { TagDistribution } from "#/components/issue/TagDistribution";
 import { TraceWaterfall } from "#/components/issue/TraceWaterfall";
 import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu";
 import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
@@ -184,6 +192,7 @@ function IssueDetailPage() {
 							</span>
 						) : null}
 						<StatusBadge status={issue.status} />
+						<SubstatusBadge substatus={issue.substatus} />
 					</div>
 					<p className="mt-1 text-muted text-xs">
 						{issue.culprit} · <span className="tabular">#{issue.short_id}</span>
@@ -205,23 +214,72 @@ function IssueDetailPage() {
 						<Check className="size-4" />
 						{m.issue_resolve()}
 					</Button>
-					<Button
-						variant="ghost"
-						size="sm"
-						disabled={busy}
-						onClick={() =>
-							act(() =>
-								ignored ? api.unmuteIssue(issue.id) : api.muteIssue(issue.id),
-							)
-						}
-					>
-						{ignored ? (
+					{issue.substatus === "new" ? (
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => act(() => api.reviewIssue(issue.id))}
+						>
+							<Check className="size-4" />
+							{m.issue_mark_reviewed()}
+						</Button>
+					) : null}
+					{ignored ? (
+						<Button
+							variant="ghost"
+							size="sm"
+							disabled={busy}
+							onClick={() => act(() => api.unmuteIssue(issue.id))}
+						>
 							<Eye className="size-4" />
-						) : (
-							<EyeOff className="size-4" />
-						)}
-						{ignored ? m.issue_unmute() : m.issue_mute()}
-					</Button>
+							{m.issue_unarchive()}
+						</Button>
+					) : (
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<Button variant="ghost" size="sm" disabled={busy}>
+									<EyeOff className="size-4" />
+									{m.issue_archive()}
+									<ChevronDown className="size-3.5 text-muted" />
+								</Button>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align="end">
+								<DropdownMenuItem
+									onSelect={() => act(() => api.archiveIssue(issue.id))}
+								>
+									{m.issue_archive_until_escalating()}
+								</DropdownMenuItem>
+								<DropdownMenuItem
+									onSelect={() =>
+										act(() => api.archiveIssue(issue.id, { until_count: 10 }))
+									}
+								>
+									{m.issue_archive_until_events({ count: 10 })}
+								</DropdownMenuItem>
+								<DropdownMenuItem
+									onSelect={() =>
+										act(() =>
+											api.archiveIssue(issue.id, {
+												until: new Date(
+													Date.now() + 7 * 86_400_000,
+												).toISOString(),
+											}),
+										)
+									}
+								>
+									{m.issue_archive_for_week()}
+								</DropdownMenuItem>
+								<DropdownMenuItem
+									onSelect={() =>
+										act(() => api.archiveIssue(issue.id, { forever: true }))
+									}
+								>
+									{m.issue_archive_forever()}
+								</DropdownMenuItem>
+							</DropdownMenuContent>
+						</DropdownMenu>
+					)}
 					{(() => {
 						const assignee = users.find((u) => u.id === issue.assignee_id);
 						return assignee ? (

@@ -243,7 +243,23 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 
 ## Phase 13 — Issue triage & workflow depth (Sentry gap)
 - [◐] issue `priority` (high/medium/low): **done** — settable field, level-derived default at creation (error/fatal→high, warning→medium, info/debug→low), per-issue dropdown + bulk-set in the list, `POST /issues/:id/priority`; **priority sort** (`sort=priority`, high→medium→low then recency) + **priority filter** (`priority=` param + toolbar "Any priority" menu). — **live-verified** (sort order + filter). **Pending:** auto-derive from volume/users/trend.
-- [ ] substatus `new|ongoing|escalating|regressed`; generalize mute → **archive** with archive-until (escalating / N events / time); escalation detection
+- [x] substatus `new|ongoing|escalating|regressed`; generalize mute → **archive** with archive-until
+  (escalating / N events / time); escalation detection. **Done**: migration 0030 adds
+  `substatus` + `archive_until_count` + `escalation_threshold`. Digest sets `new` on creation,
+  `regressed` on a resolved reopen, and auto-reopens archived issues — `archived_until_condition_met`
+  reopens (→ongoing) once `times_seen` hits the target; `archived_until_escalating` reopens
+  (→escalating) once the hourly bucket crosses the forecast (`max(2×recent-peak-hourly, floor 10)`,
+  computed at archive time); `archived_forever` never reopens. A triage `Sweeper` (background
+  goroutine, like retention) does the time half: unarchive once `mute_until` passes (fires a
+  `TriggerUnmute` alert via the new `notify.KindUnmute`) and matures `new`→`ongoing` after 7 days.
+  Service `Archive(ArchiveOpts)` / `MarkReviewed`; `POST /issues/:id/archive` (`until`/`until_count`/
+  `forever`; empty body = until-escalating) + `/review`; `substatus` list filter + `Issue.substatus`/
+  `archive_until_count` in the API. UI: `SubstatusBadge` (New/Regressed/Escalating/archive-condition)
+  on the detail header, an **Archive ▾** menu (until escalating / until 10 events / 7 days / forever),
+  **Mark reviewed** for new issues, **Unarchive**. Tests (digest condition/escalating/forever +
+  regressed/new substatus; service forecast/until-count/forever/review; sweeper unarchive+aging, all
+  `-race`). OpenAPI + i18n en+vi. — **live-verified** (6/6 archive→reopen flows via the real API;
+  detail screenshot). _Deferred: substatus chip in the list table; per-env escalation._
 - [x] per-issue **user impact**: event user identity captured (`user` → `events.user_id`, key precedence id>email>username>ip), distinct count via `issue_users` dedup + denormalized `users_seen` (survives eviction), Users column in the list; **sort by users** (`sort=users`) + **filter by min affected users** (`min_users=` param, repo `users_seen >= ?`, unit-tested). — **verified** (UI min-users control deferred as niche; API + sort shipped).
 - [x] **Sentry-style issue list redesign**: columnar table (Issue · Last Seen · Age · Trend · Events · Users · Priority · Assignee) with centered columns + header separators, platform monogram badge, `SLUG-shortid` label, per-issue sparkline Trend with 24h/14d toggle + New/Ongoing, icon-only priority control, inline assignee picker, compact/short-age formatters, batch sparkline endpoint (`GET /projects/:id/issue-stats`). — **headless-verified**
 - [x] **hoverable trend tooltips**: shared `Bars` component (per-bucket hover → localized time + event count, hovered bar highlighted) used by both the list Trend column and the issue-detail volume sparkline. — **headless-verified**

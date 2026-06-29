@@ -23,7 +23,10 @@ var ErrIssueNotFound = errors.New("issue not found")
 type Repository interface {
 	List(ctx context.Context, projectID string, f ListFilter) ([]Issue, string, error)
 	Get(ctx context.Context, id string) (*Issue, error)
-	UpdateState(ctx context.Context, id, status string, isMuted bool, muteUntilMS *int64) error
+	UpdateState(ctx context.Context, id, status, substatus string, isMuted bool, muteUntilMS *int64) error
+	Archive(ctx context.Context, id, substatus string, untilMS, untilCount, threshold *int64) error
+	SetSubstatus(ctx context.Context, id, substatus string) error
+	PeakHourly(ctx context.Context, issueID string, sinceMS int64) (int64, error)
 	AddTurningPoint(ctx context.Context, issueID, kind, userID string, atMS int64) error
 	Activity(ctx context.Context, issueID string) ([]TurningPoint, error)
 	Stats(ctx context.Context, issueID string, sinceMS int64) ([]Bucket, error)
@@ -41,7 +44,8 @@ type repo struct{ db *sql.DB }
 func NewRepository(db *sql.DB) Repository { return &repo{db: db} }
 
 const issueColumns = `id, project_id, short_id, calculated_type, calculated_value, culprit, level,
-	priority, COALESCE(platform, ''), status, is_muted, COALESCE(assignee_id, ''), times_seen, users_seen,
+	priority, COALESCE(platform, ''), status, COALESCE(substatus, ''), COALESCE(archive_until_count, 0),
+	is_muted, COALESCE(assignee_id, ''), times_seen, users_seen,
 	stored_event_count, first_seen, last_seen, COALESCE(first_release, ''), COALESCE(last_release, '')`
 
 // orderBy maps a sort key to its ORDER BY expression. The "trend" sort orders by
@@ -84,6 +88,10 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 	if f.Status != "" {
 		where = append(where, "status = ?")
 		args = append(args, f.Status)
+	}
+	if f.Substatus != "" {
+		where = append(where, "substatus = ?")
+		args = append(args, f.Substatus)
 	}
 	if f.SinceMS > 0 {
 		where = append(where, "last_seen >= ?")
@@ -298,14 +306,17 @@ func (r *repo) Get(ctx context.Context, id string) (*Issue, error) {
 	return i, err
 }
 
-func (r *repo) UpdateState(ctx context.Context, id, status string, isMuted bool, muteUntilMS *int64) error {
+// UpdateState transitions an issue to status/substatus, clearing the archive
+// reopen conditions (count/threshold). Used by resolve, unarchive and reopen.
+func (r *repo) UpdateState(ctx context.Context, id, status, substatus string, isMuted bool, muteUntilMS *int64) error {
 	muted := 0
 	if isMuted {
 		muted = 1
 	}
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE issues SET status = ?, is_muted = ?, mute_until = ? WHERE id = ?`,
-		status, muted, muteUntilMS, id)
+		`UPDATE issues SET status = ?, substatus = ?, is_muted = ?, mute_until = ?,
+			archive_until_count = NULL, escalation_threshold = NULL WHERE id = ?`,
+		status, nullStr(substatus), muted, muteUntilMS, id)
 	if err != nil {
 		return err
 	}
@@ -313,6 +324,49 @@ func (r *repo) UpdateState(ctx context.Context, id, status string, isMuted bool,
 		return ErrIssueNotFound
 	}
 	return nil
+}
+
+// Archive ignores an issue under a reopen condition. substatus is one of the
+// archived_* values; untilMS (time), untilCount (times_seen target) and
+// threshold (escalation hourly count) are stored when non-nil for the digest /
+// sweeper to act on.
+func (r *repo) Archive(ctx context.Context, id, substatus string, untilMS, untilCount, threshold *int64) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE issues SET status = 'ignored', substatus = ?, is_muted = 1,
+			mute_until = ?, archive_until_count = ?, escalation_threshold = ? WHERE id = ?`,
+		substatus, untilMS, untilCount, threshold, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrIssueNotFound
+	}
+	return nil
+}
+
+// SetSubstatus changes only the substatus (e.g. new → ongoing on review/aging).
+func (r *repo) SetSubstatus(ctx context.Context, id, substatus string) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE issues SET substatus = ? WHERE id = ?`, nullStr(substatus), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrIssueNotFound
+	}
+	return nil
+}
+
+// PeakHourly returns the issue's highest single-hour event count since sinceMS
+// (0 when no events), used to forecast an escalation threshold at archive time.
+func (r *repo) PeakHourly(ctx context.Context, issueID string, sinceMS int64) (int64, error) {
+	var peak sql.NullInt64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT MAX(count) FROM event_buckets
+		 WHERE scope = 'issue' AND scope_id = ? AND bucket_ts >= ?`, issueID, sinceMS).Scan(&peak)
+	if err != nil {
+		return 0, err
+	}
+	return peak.Int64, nil
 }
 
 // Assign sets (or clears, when assigneeID is "") an issue's assignee.
@@ -436,6 +490,14 @@ func (r *repo) BatchStats(ctx context.Context, issueIDs []string, sinceMS int64)
 	return out, rows.Err()
 }
 
+// nullStr maps "" to a SQL NULL so optional text columns stay NULL rather than empty.
+func nullStr(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
 type scanner interface{ Scan(dest ...any) error }
 
 func scanIssue(s scanner) (*Issue, error) {
@@ -443,7 +505,8 @@ func scanIssue(s scanner) (*Issue, error) {
 	var muted int
 	var firstMS, lastMS int64
 	if err := s.Scan(&i.ID, &i.ProjectID, &i.ShortID, &i.Type, &i.Value, &i.Culprit, &i.Level,
-		&i.Priority, &i.Platform, &i.Status, &muted, &i.AssigneeID, &i.TimesSeen, &i.UsersSeen,
+		&i.Priority, &i.Platform, &i.Status, &i.Substatus, &i.ArchiveUntilCount, &muted, &i.AssigneeID,
+		&i.TimesSeen, &i.UsersSeen,
 		&i.StoredEventCount, &firstMS, &lastMS, &i.FirstRelease, &i.LastRelease); err != nil {
 		return nil, err
 	}

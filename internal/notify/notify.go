@@ -15,6 +15,7 @@ import (
 const (
 	KindNew        = "new"        // a brand-new issue
 	KindRegression = "regression" // a resolved issue reopened by a fresh event
+	KindUnmute     = "unmute"     // an archived issue auto-reopened (escalation / condition met)
 
 	KindMonitorMissed  = "monitor_missed"   // a cron monitor didn't check in on time
 	KindMonitorTimeout = "monitor_timeout"  // an in-progress check-in exceeded max_runtime
@@ -171,8 +172,11 @@ func (s *Service) MonitorAlert(ctx context.Context, a MonitorAlert) {
 
 func (s *Service) format(a Alert, project string) (subject, body string) {
 	verb := "New issue"
-	if a.Kind == KindRegression {
+	switch a.Kind {
+	case KindRegression:
 		verb = "Regression"
+	case KindUnmute:
+		verb = "Escalating"
 	}
 	title := a.Title
 	if title == "" {

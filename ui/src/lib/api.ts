@@ -412,6 +412,23 @@ export interface Project {
 	created_at: string;
 }
 
+// Triage substatus. Unresolved issues are new→ongoing or regressed/escalating;
+// archived (ignored) issues carry their auto-reopen condition.
+export type Substatus =
+	| "new"
+	| "ongoing"
+	| "regressed"
+	| "escalating"
+	| "archived_until_escalating"
+	| "archived_until_condition_met"
+	| "archived_forever";
+
+export interface ArchiveOpts {
+	until?: string;
+	until_count?: number;
+	forever?: boolean;
+}
+
 export interface Issue {
 	id: string;
 	short_id: number;
@@ -423,6 +440,8 @@ export interface Issue {
 	priority: "high" | "medium" | "low";
 	platform?: string;
 	status: "unresolved" | "resolved" | "ignored";
+	substatus?: Substatus;
+	archive_until_count?: number;
 	is_muted: boolean;
 	assignee_id?: string;
 	times_seen: number;
@@ -1050,6 +1069,10 @@ export const api = {
 		request<Issue>("POST", `/issues/${id}/resolve`, {}),
 	muteIssue: (id: string, until?: string) =>
 		request<Issue>("POST", `/issues/${id}/mute`, { until }),
+	archiveIssue: (id: string, opts: ArchiveOpts = {}) =>
+		request<Issue>("POST", `/issues/${id}/archive`, opts),
 	unmuteIssue: (id: string) =>
 		request<Issue>("POST", `/issues/${id}/unmute`, {}),
+	reviewIssue: (id: string) =>
+		request<Issue>("POST", `/issues/${id}/review`, {}),
 };

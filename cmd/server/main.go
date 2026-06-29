@@ -210,6 +210,10 @@ func run(args []string) error {
 	sweeper.SetPerf(perfStore, cfg.PerfRetentionDays)
 	sweeper.SetProfiles(profileStore, cfg.ProfileRetentionDays)
 
+	// Triage sweeper (background): time-based unarchive + new→ongoing aging.
+	triageSweeper := issues.NewSweeper(db, time.Minute, logger)
+	triageSweeper.SetNotifier(alertsSvc)
+
 	// Background worker pool. Register handlers before Run.
 	pool := jobs.NewPool(queue, cfg.DigestWorkers, logger)
 	pool.Register(digest.JobKind, func(ctx context.Context, job jobs.Job) error {
@@ -263,6 +267,7 @@ func run(args []string) error {
 
 	go pool.Run(ctx)
 	go sweeper.Run(ctx)
+	go triageSweeper.Run(ctx)
 	go monitorScheduler.Run(ctx)
 	go alertScheduler.Run(ctx)
 

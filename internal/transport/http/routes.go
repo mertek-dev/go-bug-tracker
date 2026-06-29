@@ -138,7 +138,9 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	iss.Post("/:id/comments", s.handleCreateComment)
 	iss.Post("/:id/resolve", s.handleResolveIssue)
 	iss.Post("/:id/mute", s.handleMuteIssue)
+	iss.Post("/:id/archive", s.handleArchiveIssue)
 	iss.Post("/:id/unmute", s.handleUnmuteIssue)
+	iss.Post("/:id/review", s.handleReviewIssue)
 	iss.Post("/:id/assign", s.handleAssignIssue)
 	iss.Post("/:id/priority", s.handleSetPriority)
 }

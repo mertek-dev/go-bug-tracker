@@ -82,6 +82,8 @@ func (s *Store) notify(ctx context.Context, projectID string, res Result, g issu
 		kind = notify.KindNew
 	case res.Regressed:
 		kind = notify.KindRegression
+	case res.Escalated:
+		kind = notify.KindUnmute
 	default:
 		return
 	}

@@ -14,31 +14,33 @@ import (
 )
 
 type issueView struct {
-	ID           string `json:"id"`
-	ShortID      int64  `json:"short_id"`
-	Title        string `json:"title"`
-	Type         string `json:"type"`
-	Value        string `json:"value"`
-	Culprit      string `json:"culprit"`
-	Level        string `json:"level"`
-	Priority     string `json:"priority"`
-	Platform     string `json:"platform,omitempty"`
-	Status       string `json:"status"`
-	IsMuted      bool   `json:"is_muted"`
-	AssigneeID   string `json:"assignee_id,omitempty"`
-	TimesSeen    int64  `json:"times_seen"`
-	UsersSeen    int64  `json:"users_seen"`
-	FirstSeen    string `json:"first_seen"`
-	LastSeen     string `json:"last_seen"`
-	FirstRelease string `json:"first_release,omitempty"`
-	LastRelease  string `json:"last_release,omitempty"`
+	ID                string `json:"id"`
+	ShortID           int64  `json:"short_id"`
+	Title             string `json:"title"`
+	Type              string `json:"type"`
+	Value             string `json:"value"`
+	Culprit           string `json:"culprit"`
+	Level             string `json:"level"`
+	Priority          string `json:"priority"`
+	Platform          string `json:"platform,omitempty"`
+	Status            string `json:"status"`
+	Substatus         string `json:"substatus,omitempty"`
+	ArchiveUntilCount int64  `json:"archive_until_count,omitempty"`
+	IsMuted           bool   `json:"is_muted"`
+	AssigneeID        string `json:"assignee_id,omitempty"`
+	TimesSeen         int64  `json:"times_seen"`
+	UsersSeen         int64  `json:"users_seen"`
+	FirstSeen         string `json:"first_seen"`
+	LastSeen          string `json:"last_seen"`
+	FirstRelease      string `json:"first_release,omitempty"`
+	LastRelease       string `json:"last_release,omitempty"`
 }
 
 func toIssueView(i issues.Issue) issueView {
 	return issueView{
 		ID: i.ID, ShortID: i.ShortID, Title: i.Title(), Type: i.Type, Value: i.Value,
 		Culprit: i.Culprit, Level: i.Level, Priority: i.Priority, Platform: i.Platform,
-		Status: i.Status, IsMuted: i.IsMuted,
+		Status: i.Status, Substatus: i.Substatus, ArchiveUntilCount: i.ArchiveUntilCount, IsMuted: i.IsMuted,
 		AssigneeID: i.AssigneeID, TimesSeen: i.TimesSeen, UsersSeen: i.UsersSeen,
 		FirstSeen: i.FirstSeen.UTC().Format(time.RFC3339), LastSeen: i.LastSeen.UTC().Format(time.RFC3339),
 		FirstRelease: i.FirstRelease, LastRelease: i.LastRelease,
@@ -61,6 +63,7 @@ func (s *Server) handleListIssues(c *fiber.Ctx) error {
 	minUsers, _ := strconv.ParseInt(c.Query("min_users"), 10, 64)
 	list, next, err := s.issues.List(c.UserContext(), c.Params("id"), issues.ListFilter{
 		Status:             c.Query("status"),
+		Substatus:          c.Query("substatus"),
 		Query:              c.Query("query"),
 		Environment:        c.Query("environment"),
 		Priority:           c.Query("priority"),
@@ -183,6 +186,45 @@ func (s *Server) handleMuteIssue(c *fiber.Ctx) error {
 
 func (s *Server) handleUnmuteIssue(c *fiber.Ctx) error {
 	i, err := s.issues.Unmute(c.UserContext(), c.Params("id"), issueUserID(c))
+	if err != nil {
+		return mapIssueError(err)
+	}
+	return ok(c, toIssueView(*i))
+}
+
+// handleArchiveIssue archives an issue under a reopen condition. Body (all
+// optional): {"until":"<RFC3339>"} | {"until_count":N} | {"forever":true};
+// the default (empty body) archives until the issue escalates.
+func (s *Server) handleArchiveIssue(c *fiber.Ctx) error {
+	var body struct {
+		Until      *string `json:"until"`
+		UntilCount *int64  `json:"until_count"`
+		Forever    bool    `json:"forever"`
+	}
+	_ = c.BodyParser(&body)
+	var opts issues.ArchiveOpts
+	switch {
+	case body.Forever:
+		opts.Forever = true
+	case body.Until != nil && *body.Until != "":
+		if t, err := time.Parse(time.RFC3339, *body.Until); err == nil {
+			opts.Until = &t
+		} else {
+			return apiErr(fiber.StatusBadRequest, "bad_request", "invalid until timestamp")
+		}
+	case body.UntilCount != nil && *body.UntilCount > 0:
+		opts.UntilCount = body.UntilCount
+	}
+	i, err := s.issues.Archive(c.UserContext(), c.Params("id"), issueUserID(c), opts)
+	if err != nil {
+		return mapIssueError(err)
+	}
+	return ok(c, toIssueView(*i))
+}
+
+// handleReviewIssue matures a new issue to ongoing (manual triage).
+func (s *Server) handleReviewIssue(c *fiber.Ctx) error {
+	i, err := s.issues.MarkReviewed(c.UserContext(), c.Params("id"))
 	if err != nil {
 		return mapIssueError(err)
 	}

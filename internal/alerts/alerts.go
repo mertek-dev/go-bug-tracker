@@ -120,6 +120,7 @@ func (s *Service) IssueAlert(ctx context.Context, a notify.Alert) {
 	trigger := map[string]string{
 		notify.KindNew:        TriggerNewIssue,
 		notify.KindRegression: TriggerRegression,
+		notify.KindUnmute:     TriggerUnmute,
 	}[a.Kind]
 	if trigger == "" {
 		return

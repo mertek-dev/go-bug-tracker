@@ -66,6 +66,7 @@ type Result struct {
 	ShortID      int64
 	IssueCreated bool
 	Regressed    bool // a resolved issue was reopened by this event
+	Escalated    bool // an archived issue auto-reopened (escalation / condition met)
 	Duplicate    bool // event_id already stored for this project (idempotent no-op)
 }
 
@@ -102,7 +103,8 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 	// Find the grouping, or create issue + grouping.
 	var issueID, groupingID string
 	var shortID int64
-	var existingStatus string
+	var existingStatus, existingSubstatus string
+	var archiveUntilCount, escalationThreshold sql.NullInt64
 	issueCreated := false
 	err = tx.QueryRowContext(ctx,
 		`SELECT id, issue_id FROM groupings WHERE project_id = ? AND grouping_key_hash = ?`,
@@ -123,9 +125,9 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 		issueID = ids.New()
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO issues (id, project_id, short_id, calculated_type, calculated_value, culprit,
-				level, priority, platform, status, times_seen, stored_event_count, first_seen, last_seen,
+				level, priority, platform, status, substatus, times_seen, stored_event_count, first_seen, last_seen,
 				first_release, last_release, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unresolved', 0, 0, ?, ?, ?, ?, ?)`,
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unresolved', 'new', 0, 0, ?, ?, ?, ?, ?)`,
 			issueID, in.ProjectID, shortID, in.Grouping.Type, in.Grouping.Value, in.Grouping.Transaction,
 			levelOf(e), priorityForLevel(levelOf(e)), nullStr(derivePlatform(e)), tsMS, tsMS, nullStr(e.Release), nullStr(e.Release), recvMS); err != nil {
 			return Result{}, err
@@ -145,7 +147,10 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 	case err != nil:
 		return Result{}, err
 	default:
-		_ = tx.QueryRowContext(ctx, `SELECT short_id, status FROM issues WHERE id = ?`, issueID).Scan(&shortID, &existingStatus)
+		_ = tx.QueryRowContext(ctx,
+			`SELECT short_id, status, COALESCE(substatus, ''), archive_until_count, escalation_threshold
+			 FROM issues WHERE id = ?`, issueID).
+			Scan(&shortID, &existingStatus, &existingSubstatus, &archiveUntilCount, &escalationThreshold)
 	}
 
 	// Insert the event with denormalized columns.
@@ -260,18 +265,21 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 		}
 	}
 
-	// First-seen / regression milestones.
+	// First-seen / regression / escalation milestones.
 	regressed := false
-	if issueCreated {
+	escalated := false
+	switch {
+	case issueCreated:
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO turning_points (id, issue_id, event_id, kind, release, at)
 			 VALUES (?, ?, ?, 'first_seen', ?, ?)`,
 			ids.New(), issueID, eventULID, nullStr(e.Release), recvMS); err != nil {
 			return Result{}, err
 		}
-	} else if existingStatus == "resolved" {
+	case existingStatus == "resolved":
 		// A new event on a resolved issue is a regression — reopen it.
-		if _, err := tx.ExecContext(ctx, `UPDATE issues SET status = 'unresolved' WHERE id = ?`, issueID); err != nil {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE issues SET status = 'unresolved', substatus = 'regressed' WHERE id = ?`, issueID); err != nil {
 			return Result{}, err
 		}
 		if _, err := tx.ExecContext(ctx,
@@ -286,12 +294,60 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 			return Result{}, err
 		}
 		regressed = true
+	case existingStatus == "ignored":
+		// An archived issue auto-reopens when its reopen condition is met.
+		reopenAs, tpKind := "", ""
+		switch existingSubstatus {
+		case issues.SubstatusArchivedUntilConditionMet:
+			// times_seen was just bumped; reopen once it reaches the target.
+			if archiveUntilCount.Valid && archiveUntilCount.Int64 > 0 {
+				var seen int64
+				_ = tx.QueryRowContext(ctx, `SELECT times_seen FROM issues WHERE id = ?`, issueID).Scan(&seen)
+				if seen >= archiveUntilCount.Int64 {
+					reopenAs, tpKind = issues.SubstatusOngoing, "unmuted"
+				}
+			}
+		case issues.SubstatusArchivedUntilEscalating:
+			// Honor the forecast stored at archive time; fall back to the floor
+			// only when none was recorded.
+			threshold := escalationThreshold.Int64
+			if threshold <= 0 {
+				threshold = issues.EscalationFloor
+			}
+			var hourCount int64
+			_ = tx.QueryRowContext(ctx,
+				`SELECT count FROM event_buckets WHERE scope = 'issue' AND scope_id = ? AND bucket_ts = ?`,
+				issueID, bucket).Scan(&hourCount)
+			if hourCount >= threshold {
+				reopenAs, tpKind = issues.SubstatusEscalating, "escalating"
+			}
+		}
+		if reopenAs != "" {
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE issues SET status = 'unresolved', substatus = ?, is_muted = 0,
+					mute_until = NULL, archive_until_count = NULL, escalation_threshold = NULL WHERE id = ?`,
+				reopenAs, issueID); err != nil {
+				return Result{}, err
+			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO turning_points (id, issue_id, event_id, kind, release, at)
+				 VALUES (?, ?, ?, ?, ?, ?)`,
+				ids.New(), issueID, eventULID, tpKind, nullStr(e.Release), recvMS); err != nil {
+				return Result{}, err
+			}
+			if _, err := tx.ExecContext(ctx,
+				`UPDATE events SET never_evict = 1 WHERE id = ?`, eventULID); err != nil {
+				return Result{}, err
+			}
+			escalated = true
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
 		return Result{}, err
 	}
-	return Result{IssueID: issueID, EventID: eventULID, ShortID: shortID, IssueCreated: issueCreated, Regressed: regressed}, nil
+	return Result{IssueID: issueID, EventID: eventULID, ShortID: shortID,
+		IssueCreated: issueCreated, Regressed: regressed, Escalated: escalated}, nil
 }
 
 func levelOf(e *sentry.Event) string {

@@ -6,9 +6,11 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { api } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import {
 	findSearchKey,
+	isDataKey,
 	SEARCH_KEYS,
 	type SearchGroup,
 	type SearchKey,
@@ -30,9 +32,32 @@ const GROUP_LABEL: Record<SearchGroup, () => string> = {
 	trace: () => m.search_group_trace(),
 };
 
+// Short descriptions for the non-obvious filter keys (shown in the dropdown).
+const KEY_DESC: Record<string, () => string> = {
+	is: () => m.searchdesc_is(),
+	has: () => m.searchdesc_has(),
+	assigned: () => m.searchdesc_assigned(),
+	age: () => m.searchdesc_age(),
+	firstSeen: () => m.searchdesc_firstSeen(),
+	lastSeen: () => m.searchdesc_lastSeen(),
+	timesSeen: () => m.searchdesc_timesSeen(),
+	userCount: () => m.searchdesc_userCount(),
+	transaction: () => m.searchdesc_transaction(),
+	environment: () => m.searchdesc_environment(),
+	release: () => m.searchdesc_release(),
+	level: () => m.searchdesc_level(),
+};
+
 type Suggestion =
 	| { kind: "key"; sk: SearchKey }
-	| { kind: "value"; token: string; key: string; value: string };
+	| { kind: "value"; token: string; key: string; value: string }
+	| { kind: "text"; value: string };
+
+// keyOf returns the key part of a "key:value" token ("" for a free word).
+function keyOf(token: string): string {
+	const i = token.indexOf(":");
+	return i > 0 ? token.slice(0, i) : "";
+}
 
 // The search query as removable token chips + a free-text input with Sentry-style
 // autosuggest. Tokens are "key:value" (is:unresolved, browser:chrome, …) or free
@@ -42,37 +67,120 @@ type Suggestion =
 export function QueryInput({
 	tokens,
 	onChange,
+	projectId,
 }: {
 	tokens: string[];
 	onChange: (tokens: string[]) => void;
+	projectId?: string;
 }) {
 	const [text, setText] = useState("");
+	const [caret, setCaret] = useState(0);
 	const [open, setOpen] = useState(false);
 	const [active, setActive] = useState(0);
+	// Real tag values fetched for the current `key:` (data-backed completion).
+	const [dynamic, setDynamic] = useState<{ key: string; values: string[] }>({
+		key: "",
+		values: [],
+	});
 	const ref = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 
+	// The token under the caret (bounded by spaces/parens) so suggestions are
+	// caret-aware in a multi-term boolean query, not just for the trailing text.
+	const word = useMemo(() => {
+		const c = Math.min(caret, text.length);
+		const isDelim = (ch: string) => ch === " " || ch === "(" || ch === ")";
+		let start = c;
+		while (start > 0 && !isDelim(text[start - 1])) start--;
+		let end = c;
+		while (end < text.length && !isDelim(text[end])) end++;
+		return {
+			start,
+			end,
+			full: text.slice(start, end),
+			before: text.slice(start, c),
+		};
+	}, [text, caret]);
+
+	// Negation-aware: a leading !/- is an operator, stripped for matching and
+	// re-applied on accept.
+	const negChar =
+		word.before.startsWith("!") || word.before.startsWith("-")
+			? word.before[0]
+			: "";
+	const bare = negChar ? word.before.slice(1) : word.before;
+	const colon = bare.indexOf(":");
+	const curKey = colon >= 0 ? bare.slice(0, colon) : "";
+	const valPrefix = colon >= 0 ? bare.slice(colon + 1) : "";
+
+	// Debounced fetch of real values for the key being typed.
+	useEffect(() => {
+		if (!projectId || colon < 0 || !isDataKey(curKey)) return;
+		const t = setTimeout(() => {
+			api
+				.tagValues(projectId, curKey, valPrefix)
+				.then((vals) => setDynamic({ key: curKey, values: vals ?? [] }))
+				.catch(() => {});
+		}, 180);
+		return () => clearTimeout(t);
+	}, [projectId, colon, curKey, valPrefix]);
+
 	const suggestions = useMemo<Suggestion[]>(() => {
-		const colon = text.indexOf(":");
 		if (colon < 0) {
-			const q = text.trim().toLowerCase();
-			return SEARCH_KEYS.filter((sk) => sk.key.toLowerCase().includes(q))
+			const q = bare.trim().toLowerCase();
+			// Contextually skip keys already used as a chip (a second is:/level: etc.
+			// would just AND to nothing).
+			const used = new Set(tokens.map((t) => keyOf(t)).filter(Boolean));
+			const keys: Suggestion[] = SEARCH_KEYS.filter(
+				(sk) => !used.has(sk.key) && sk.key.toLowerCase().includes(q),
+			)
 				.slice(0, 60)
 				.map((sk) => ({ kind: "key", sk }));
+			// Offer a free-text/message search of the whole input.
+			return text.trim()
+				? [{ kind: "text", value: text.trim() }, ...keys]
+				: keys;
 		}
-		const key = text.slice(0, colon);
-		const v = text.slice(colon + 1).toLowerCase();
-		const sk = findSearchKey(key);
-		if (!sk?.values) return [];
-		return sk.values
+		const v = valPrefix.toLowerCase();
+		// `has:` takes a filter key as its value.
+		if (curKey === "has") {
+			return SEARCH_KEYS.filter((sk) => sk.key.toLowerCase().includes(v))
+				.slice(0, 40)
+				.map((sk) => ({
+					kind: "value",
+					token: `has:${sk.key}`,
+					key: "has",
+					value: sk.key,
+				}));
+		}
+		const sk = findSearchKey(curKey);
+		// Static enum values + real tag values (when fetched for this key), deduped.
+		const seen = new Set<string>();
+		const vals: string[] = [];
+		for (const val of sk?.values ?? []) {
+			if (!seen.has(val.toLowerCase())) {
+				seen.add(val.toLowerCase());
+				vals.push(val);
+			}
+		}
+		if (dynamic.key === curKey) {
+			for (const val of dynamic.values) {
+				if (!seen.has(val.toLowerCase())) {
+					seen.add(val.toLowerCase());
+					vals.push(val);
+				}
+			}
+		}
+		return vals
 			.filter((val) => val.toLowerCase().includes(v))
+			.slice(0, 30)
 			.map((val) => ({
 				kind: "value",
-				token: `${sk.key}:${val}`,
-				key: sk.key,
+				token: `${curKey}:${val}`,
+				key: curKey,
 				value: val,
 			}));
-	}, [text]);
+	}, [bare, colon, curKey, valPrefix, dynamic, tokens, text]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -88,19 +196,57 @@ export function QueryInput({
 		const t = raw.trim();
 		if (t) onChange([...tokens, t]);
 		setText("");
+		setCaret(0);
 		setActive(0);
+	}
+
+	// replaceWord swaps the token under the caret with replacement (keeping the
+	// negation prefix + the rest of the input), and restores the caret after it.
+	function replaceWord(replacement: string) {
+		const insert = negChar + replacement;
+		const next = text.slice(0, word.start) + insert + text.slice(word.end);
+		const pos = word.start + insert.length;
+		setText(next);
+		setCaret(pos);
+		setActive(0);
+		setOpen(true);
+		requestAnimationFrame(() => {
+			const ta = inputRef.current;
+			if (ta) {
+				ta.focus();
+				ta.setSelectionRange(pos, pos);
+			}
+		});
 	}
 
 	function accept(s: Suggestion) {
 		if (s.kind === "key") {
-			setText(`${s.sk.key}:`);
-			setActive(0);
-			setOpen(true);
-			inputRef.current?.focus();
-		} else {
-			commit(s.token);
-			setOpen(true);
+			replaceWord(`${s.sk.key}:`);
+			return;
 		}
+		if (s.kind === "text") {
+			commit(s.value);
+			setOpen(true);
+			return;
+		}
+		// value: commit a chip when the word is the whole input (simple filter),
+		// else edit in place within a larger boolean expression.
+		if (text.trim() === word.full) {
+			commit(negChar + s.token);
+			setOpen(true);
+		} else {
+			replaceWord(`${s.token} `);
+		}
+	}
+
+	// editChip pulls a committed chip back into the input for editing.
+	function editChip(i: number) {
+		setText(tokens[i]);
+		setCaret(tokens[i].length);
+		onChange(tokens.filter((_, j) => j !== i));
+		setActive(0);
+		setOpen(true);
+		inputRef.current?.focus();
 	}
 
 	function onKey(e: KeyboardEvent<HTMLInputElement>) {
@@ -135,6 +281,7 @@ export function QueryInput({
 							// biome-ignore lint/suspicious/noArrayIndexKey: tokens may repeat; position is the identity
 							key={`${tok}-${i}`}
 							token={tok}
+							onEdit={() => editChip(i)}
 							onRemove={() => onChange(tokens.filter((_, j) => j !== i))}
 						/>
 					))}
@@ -143,9 +290,13 @@ export function QueryInput({
 						value={text}
 						onChange={(e) => {
 							setText(e.target.value);
+							setCaret(e.target.selectionStart ?? e.target.value.length);
 							setActive(0);
 							setOpen(true);
 						}}
+						onSelect={(e) =>
+							setCaret((e.target as HTMLInputElement).selectionStart ?? 0)
+						}
 						onFocus={() => setOpen(true)}
 						onKeyDown={onKey}
 						placeholder={tokens.length ? "" : m.query_placeholder()}
@@ -169,53 +320,96 @@ export function QueryInput({
 
 			{open && suggestions.length > 0 ? (
 				<ul className="absolute top-full left-0 z-30 mt-1 max-h-80 w-full min-w-[18rem] overflow-auto rounded-md border border-border bg-surface p-1 shadow-lg">
-					{suggestions.map((s, i) => (
-						<li key={s.kind === "key" ? s.sk.key : s.token}>
-							<button
-								type="button"
-								// onMouseDown (not onClick) so the input keeps focus through the accept.
-								onMouseDown={(e) => {
-									e.preventDefault();
-									accept(s);
-								}}
-								onMouseEnter={() => setActive(i)}
-								className={cn(
-									"flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-sm",
-									i === active ? "bg-elevated" : "hover:bg-elevated/60",
-								)}
-							>
-								{s.kind === "key" ? (
-									<>
-										<span className="font-mono text-fg text-xs">
-											{s.sk.key}
+					{suggestions.map((s, i) => {
+						// Section header before the first key of each group.
+						const header =
+							s.kind === "key" &&
+							(i === 0 ||
+								suggestions[i - 1].kind !== "key" ||
+								(suggestions[i - 1] as { sk: SearchKey }).sk.group !==
+									s.sk.group)
+								? GROUP_LABEL[s.sk.group]()
+								: null;
+						const liKey =
+							s.kind === "key"
+								? `k:${s.sk.key}`
+								: s.kind === "text"
+									? "freetext"
+									: s.token;
+						return (
+							<li key={liKey}>
+								{header ? (
+									<div className="px-2 pt-2 pb-1 font-medium text-[10px] text-muted uppercase tracking-wide">
+										{header}
+									</div>
+								) : null}
+								<button
+									type="button"
+									// onMouseDown (not onClick) so the input keeps focus through the accept.
+									onMouseDown={(e) => {
+										e.preventDefault();
+										accept(s);
+									}}
+									onMouseEnter={() => setActive(i)}
+									className={cn(
+										"flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-sm",
+										i === active ? "bg-elevated" : "hover:bg-elevated/60",
+									)}
+								>
+									{s.kind === "key" ? (
+										<>
+											<span className="font-mono text-fg text-xs">
+												{s.sk.key}
+											</span>
+											{KEY_DESC[s.sk.key] ? (
+												<span className="ml-3 shrink truncate text-[11px] text-muted">
+													{KEY_DESC[s.sk.key]()}
+												</span>
+											) : null}
+										</>
+									) : s.kind === "text" ? (
+										<span className="text-fg text-xs">
+											{m.search_freetext({ text: s.value })}
 										</span>
-										<span className="shrink-0 text-[10px] text-muted uppercase tracking-wide">
-											{GROUP_LABEL[s.sk.group]()}
+									) : (
+										<span className="font-mono text-xs">
+											<span className="text-muted">{s.key}:</span>
+											<span className="text-accent">{s.value}</span>
 										</span>
-									</>
-								) : (
-									<span className="font-mono text-xs">
-										<span className="text-muted">{s.key}:</span>
-										<span className="text-accent">{s.value}</span>
-									</span>
-								)}
-							</button>
-						</li>
-					))}
+									)}
+								</button>
+							</li>
+						);
+					})}
 				</ul>
 			) : null}
 		</div>
 	);
 }
 
-function Chip({ token, onRemove }: { token: string; onRemove: () => void }) {
+function Chip({
+	token,
+	onEdit,
+	onRemove,
+}: {
+	token: string;
+	onEdit: () => void;
+	onRemove: () => void;
+}) {
 	const i = token.indexOf(":");
 	const key = i > 0 ? token.slice(0, i) : "";
 	const val = i > 0 ? token.slice(i + 1) : token;
 	return (
 		<span className="inline-flex items-center gap-1 rounded bg-elevated px-1.5 py-0.5 font-mono text-xs">
-			{key ? <span className="text-muted">{key}</span> : null}
-			<span className="text-accent">{val}</span>
+			<button
+				type="button"
+				onClick={onEdit}
+				aria-label={m.query_edit_token()}
+				className="inline-flex cursor-pointer items-center gap-1"
+			>
+				{key ? <span className="text-muted">{key}:</span> : null}
+				<span className="text-accent">{val}</span>
+			</button>
 			<button
 				type="button"
 				onClick={onRemove}

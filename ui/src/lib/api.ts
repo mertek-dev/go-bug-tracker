@@ -1071,6 +1071,13 @@ export const api = {
 		request<Comment[]>("GET", `/issues/${id}/comments`),
 	addComment: (id: string, body: string) =>
 		request<Comment>("POST", `/issues/${id}/comments`, { body }),
+	tagValues: (projectID: string, key: string, q = "") =>
+		request<string[]>(
+			"GET",
+			`/projects/${projectID}/tags/${encodeURIComponent(key)}/values${
+				q ? `?q=${encodeURIComponent(q)}` : ""
+			}`,
+		),
 	issuePeople: (id: string) =>
 		request<IssuePeople>("GET", `/issues/${id}/participants`),
 	markIssueSeen: (id: string) =>

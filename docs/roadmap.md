@@ -268,8 +268,18 @@ These phases close the feature gap between our issue experience and Sentry's. Th
 triage (Phase 13) in particular is a natural follow-on to Phase 2. Numbered for tracking, not strict
 ordering.
 
-## Phase 13 — Issue triage & workflow depth ☐
+## Phase 13 — Issue triage & workflow depth ☑
 **Goal:** triage at scale the way Sentry does — priority, escalation, user impact, fast event nav.
+**Done:** priority (level-default + auto-derive from volume/users/escalation, manual override locks it)
+with sort+filter; substatus `new|ongoing|escalating|regressed` + Archive-until (escalating / N events /
+time) with digest + sweeper auto-reopen + escalation detection; per-issue user impact (distinct
+users-affected, sort/filter); event-to-event navigation; tag value distribution; per-issue
+events+users time-series; saved searches; **advanced search grammar** (`is:`/`assigned:`/`!`negation +
+boolean `OR`/`AND`/parentheses + date/numeric key filters) with full autosuggest (dynamic values from
+`GET /projects/:id/tags/:key/values`, grouped headers, `has:`→keys, date templates, chip-edit,
+caret/negation-aware, key descriptions); seen-by / participants / subscriptions + `@mention`. Deferred
+niceties: Sentry's "recommended" event heuristic, a separate Tags page, per-issue env-dimensioned
+series, richer in-input boolean UI.
 - **Priority** (`high|medium|low`): auto-derived (level + volume + user impact + trend) with manual
   override; filter + sort by priority.
 - **Substatus & escalation**: `new | ongoing | escalating | regressed`; generalize mute into

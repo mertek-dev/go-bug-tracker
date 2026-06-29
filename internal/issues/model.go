@@ -173,6 +173,7 @@ type ListFilter struct {
 	SinceMS            int64  // optional date range: only issues with last_seen >= this (0 = all time)
 	UntilMS            int64  // optional date range: only issues with last_seen <= this (0 = now/open-ended)
 	TrendWindowMS      int64  // window start for the "trend" sort's event count (set by the service)
+	NowMS              int64  // "now" anchor for relative date predicates (set by the service)
 	Sort               string // last_seen | first_seen | events | users | trend (default last_seen)
 	Limit              int    // capped server-side
 	Cursor             string // opaque offset cursor; empty for the first page

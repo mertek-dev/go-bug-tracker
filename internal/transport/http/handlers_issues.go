@@ -3,6 +3,7 @@ package http
 import (
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -334,6 +335,24 @@ func (s *Server) handleListEnvironments(c *fiber.Ctx) error {
 		envs = []string{}
 	}
 	return ok(c, envs)
+}
+
+// handleListTagValues returns a project's distinct values for a tag key
+// (search-box value completion). Optional ?q= prefix-filters; ?limit= caps.
+func (s *Server) handleListTagValues(c *fiber.Ctx) error {
+	key, err := url.PathUnescape(c.Params("key"))
+	if err != nil {
+		key = c.Params("key")
+	}
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	vals, err := s.issues.TagValues(c.UserContext(), c.Params("id"), key, c.Query("q"), limit)
+	if err != nil {
+		return err
+	}
+	if vals == nil {
+		vals = []string{}
+	}
+	return ok(c, vals)
 }
 
 func (s *Server) handleSetPriority(c *fiber.Ctx) error {

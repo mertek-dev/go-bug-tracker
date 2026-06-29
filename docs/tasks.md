@@ -288,15 +288,18 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
   buckets)._
 - [x] **Sentry-style issues toolbar** — project selector (w/ platform brand icon), environment filter (`GET /projects/:id/environments`), **date-range filter** (relative presets incl. *Last hour* + absolute custom-range calendar w/ start/end time → `since`/`until` epoch-ms), token-chip query builder w/ autosuggest, **sort** (Last Seen / Age / Trends / Events / Users; offset pagination + windowed-trend sort in the repo), and **Save as**. Only the project switcher carries a button icon. — **headless-verified**
 - [x] **date-range filter (absolute + sub-day)**: `since`/`until` epoch-ms params on `GET /issues` (`ListFilter.UntilMS`); dependency-free two-month range calendar (`ui/.../calendar-range.tsx`) + relative presets in `lib/timerange.ts`; saved searches persist the window in minutes (`period_minutes`, migration 0021). — **headless-verified**
-- [◐] **search autosuggest**: focusing the query input suggests filter keys (Sentry's catalog minus AI/Seer keys, `lib/searchKeys.ts`, grouped + value completions); `key:` → value suggestions; keyboard (↑/↓/Enter/Tab/Esc) + mouse. — **headless-verified**. _Pending polish:_
-  - [ ] keep suggesting after a value is committed — re-open contextually (suggest the **next** filter key, not just re-show the whole list) and after selecting a key chip mid-query.
-  - [ ] **dynamic value completion** from real data: `environment:` (use `GET /environments`), `release:`, `user.email:`/`user.id:`, `transaction:`, `dist:`, `server_name:` — fetch distinct tag values (needs a `GET /projects/:id/tags/:key/values` endpoint).
-  - [ ] `has:` should suggest filter keys as its value; date keys (`age`/`firstSeen`/`lastSeen`/`timestamp`) should suggest relative-date values (`-24h`, `+14d`) and operators (`>`, `<`, `>=`).
-  - [ ] grouped section headers in the dropdown + key descriptions (currently only a right-aligned group tag); free-text/`message` hinting.
-  - [ ] edit an existing chip (click to re-open it in the input) and caret-aware suggestion (suggest for the token under the cursor, not only the trailing text).
+- [x] **search autosuggest**: focusing the query input suggests filter keys (Sentry's catalog minus AI/Seer keys, `lib/searchKeys.ts`, grouped + value completions); `key:` → value suggestions; keyboard (↑/↓/Enter/Tab/Esc) + mouse. — **headless-verified**. _Core complete; two niche items below remain deferred (date-key grammar, caret-aware)._
+  - [x] **dynamic value completion from real data**: `GET /projects/:id/tags/:key/values` (`issues.TagValues` over the durable `issue_tags` rollup, most-frequent first, prefix-filtered, LIKE-wildcards escaped, project-scoped). `QueryInput` debounce-fetches real values for any data-backed `key:` (`isDataKey` excludes structural/numeric keys), merged with static enums + deduped. So `environment:`/`release:`/`browser:`/custom-tags all complete from real data. Repo test (frequency order, prefix, wildcard-escape) + OpenAPI. — **live-verified** (browser dropdown showed `environment:production/staging/development`).
+  - [x] **grouped section headers** in the key dropdown (group label header rows, group-ordered) + **`has:`** suggests filter keys as its value.
+  - [x] **contextual key suggestions** (keys already used as a chip are dropped — a second `is:`/`level:` would just AND to nothing) + the value-commit keeps the dropdown open so the next key is suggested. — **live-verified**
+  - [x] **free-text/message hinting**: a leading `Search for "<text>"` row commits the typed words as a free-text search. — **live-verified**
+  - [x] **edit an existing chip**: clicking a chip pulls its `key:value` back into the input (chip removed) for editing. — **live-verified**
+  - [x] **date / numeric key filtering + value hints**: the boolean parser now resolves `age`/`firstSeen`/`lastSeen`/`timestamp` (relative `-24h`/`+7d` + operators `>`/`<`/`>=`/`<=`, anchored at a `nowMS` the service injects) and `timesSeen`/`userCount` (numeric comparisons, bare → `>=`); the autosuggest offers `-24h`/`>7d`/`>100`-style templates for those keys. Tests (`TestDateAndNumberPredicates` exact SQL/args + `TestDateNumberList` over seeded data). — **live-verified**.
+  - [x] per-key **descriptions** in the dropdown for the non-obvious keys (`is`/`has`/`assigned`/`age`/`firstSeen`/`lastSeen`/`timesSeen`/`userCount`/`transaction`/`environment`/`release`/`level`), i18n en+vi. _(Trivial keys self-describe by name + group header.)_
+  - [x] **caret-aware + negation-aware suggestion**: completions are computed for the token under the caret (bounded by spaces/parens), so a mid-expression term in a boolean query completes correctly; a leading `!`/`-` is stripped for matching and re-applied on accept (`!browser:` suggests values → `!browser:chrome`).
 - [x] **saved searches / custom views**: `saved_searches` table (0020 + 0021 `period_minutes`) + `internal/savedsearch` CRUD (`GET`/`POST /projects/:id/saved-searches`, `DELETE /saved-searches/:id`); Save-as popover stores query+status+environment+period+sort and re-applies on click.
 - [x] sort by last_seen / first_seen(age) / events / users / trend(windowed); date-range + environment filters on the issue list.
-- [◐] **advanced search grammar**: `is:<status>` + free-text + `key:value` tag tokens as chips +
+- [x] **advanced search grammar**: `is:<status>` + free-text + `key:value` tag tokens as chips +
   autosuggest done. **Now also**: `is:` covers substatus (`new`/`ongoing`/`escalating`/`regressed`)
   + `archived`/`muted` aliases + `assigned`/`unassigned`; **`!key:value` / `-key:value` tag
   exclusion** (`NOT EXISTS`); **`assigned:<me|none|user>`** resolved in the transport layer
@@ -305,7 +308,13 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
   Repo parses to a structured `queryParts`; `ListFilter` gains `AssignedTo`/`AssignedNot`/
   `Unassigned`/`AssignedAny`. Autosuggest `is:`/`assigned:` value lists updated. Tests (SplitAssigned
   table + repo grammar matrix: is:status/substatus, +/- tags, assigned variants). OpenAPI query-param
-  doc. _Pending: boolean `OR` / parentheses (default is implicit AND); negation-aware autosuggest._
+  doc. **Boolean `OR` / `AND` / parentheses now done**: a recursive-descent parser (`internal/issues/
+  search.go`, OR looser than implicit AND, `(...)` grouping, `!`/`-` negation, quoted values) compiles
+  the query to a nested SQL `WHERE` fragment over tag/`is:`/free-text predicates — e.g.
+  `(browser:chrome OR browser:firefox) is:unresolved`. Replaced the old flat parser. Tests (parser
+  structure + precedence/parens/negation + a List integration matrix). `assigned:` stays
+  transport-resolved as an outer AND (not supported inside OR/parens — rare). — **live-verified**.
+  _Pending: negation-aware autosuggest; richer in-input boolean UI (typed `OR`/parens already work)._
 - [x] **read/unread indicator**: client-side seen-tracking (localStorage, keyed on `last_seen`); unread dot in the select column; small per-level bar in front of the description line (red=error/fatal, orange=warning, none for info/debug — `levelBarColor`). — **headless-verified**
 - [x] **app navigation**: per-project sub-nav in the sidebar (Issues / Performance / Releases / Settings under the active project, replacing the in-page header buttons; cached `useProject`); **breadcrumb trail that doubles as the page `<h1>`** (`components/Breadcrumbs` — last crumb is the current page; no separate title heading); **per-page document titles** as `"<page> — <project> — Go Bug Tracker"` (`useDocumentTitle` + `PageHeader`); tightened page padding to `p-3`. The sidebar remembers the
 **last-visited project** (`lib/lastProject.ts`, localStorage `{id,name}`) and renders its sub-nav
@@ -348,7 +357,7 @@ away from a project. — **headless-verified**
   precedence, manual (un)subscribe; `ParseMentions` table; `mentions` vitest). OpenAPI + i18n en+vi.
   — **live-verified** (seen-by, @bob→participant `mentioned`, subscribe toggle, mention render +
   screenshot).
-- [ ] tests + i18n + OpenAPI
+- [x] tests + i18n + OpenAPI — shipped per-feature throughout Phase 13 (Go + vitest tests, `docs/openapi.yaml` updates, and en+vi i18n accompany every item above).
 
 ## Phase 14 — Grouping intelligence & noise control (Sentry gap)
 - [ ] **grouping-info UI** ("why grouped": config, hash, fingerprint values + variants)

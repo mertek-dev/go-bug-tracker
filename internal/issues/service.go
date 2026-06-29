@@ -20,6 +20,9 @@ func NewService(repo Repository) *Service { return &Service{repo: repo, now: tim
 // List returns a page of issues + the next cursor. The trend-sort window
 // defaults to the date filter, or the last 14 days when no date filter is set.
 func (s *Service) List(ctx context.Context, projectID string, f ListFilter) ([]Issue, string, error) {
+	if f.NowMS == 0 {
+		f.NowMS = s.now().UnixMilli() // anchor for relative date predicates (age:-24h)
+	}
 	if f.Sort == SortTrend {
 		f.TrendWindowMS = f.SinceMS
 		if f.TrendWindowMS == 0 {
@@ -32,6 +35,12 @@ func (s *Service) List(ctx context.Context, projectID string, f ListFilter) ([]I
 // Environments lists the distinct environments seen for a project.
 func (s *Service) Environments(ctx context.Context, projectID string) ([]string, error) {
 	return s.repo.EnvironmentsFor(ctx, projectID)
+}
+
+// TagValues lists a project's distinct values for a tag key (search-box value
+// completion), most-frequent first, optionally prefix-filtered.
+func (s *Service) TagValues(ctx context.Context, projectID, key, prefix string, limit int) ([]string, error) {
+	return s.repo.TagValues(ctx, projectID, key, prefix, limit)
 }
 
 // Get returns one issue, or ErrIssueNotFound.

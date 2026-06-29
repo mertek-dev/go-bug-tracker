@@ -34,6 +34,7 @@ type Repository interface {
 	Assign(ctx context.Context, id, assigneeID string) error
 	SetPriority(ctx context.Context, id, priority string) error
 	EnvironmentsFor(ctx context.Context, projectID string) ([]string, error)
+	TagValues(ctx context.Context, projectID, key, prefix string, limit int) ([]string, error)
 	TagDistribution(ctx context.Context, issueID string, top int) ([]TagKey, error)
 	Series(ctx context.Context, issueID string, sinceMS, untilMS, stepMS int64) ([]SeriesPoint, error)
 }
@@ -132,36 +133,11 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 		where = append(where, "assignee_id IS NOT NULL")
 	}
 	if f.Query != "" {
-		p := parseQuery(f.Query)
-		if p.fts != "" {
-			where = append(where, "issues.id IN (SELECT issue_id FROM issues_fts WHERE issues_fts MATCH ?)")
-			args = append(args, p.fts)
-		}
-		for _, tp := range p.includeTags {
-			where = append(where, "EXISTS (SELECT 1 FROM issue_tags it WHERE it.issue_id = issues.id AND it.key = ? AND it.value = ?)")
-			args = append(args, tp[0], tp[1])
-		}
-		for _, tp := range p.excludeTags {
-			where = append(where, "NOT EXISTS (SELECT 1 FROM issue_tags it WHERE it.issue_id = issues.id AND it.key = ? AND it.value = ?)")
-			args = append(args, tp[0], tp[1])
-		}
-		if len(p.statuses) > 0 {
-			where = append(where, "status IN ("+placeholders(len(p.statuses))+")")
-			for _, s := range p.statuses {
-				args = append(args, s)
-			}
-		}
-		if len(p.substatuses) > 0 {
-			where = append(where, "substatus IN ("+placeholders(len(p.substatuses))+")")
-			for _, s := range p.substatuses {
-				args = append(args, s)
-			}
-		}
-		if p.unassigned {
-			where = append(where, "assignee_id IS NULL")
-		}
-		if p.assignedAny {
-			where = append(where, "assignee_id IS NOT NULL")
+		// Boolean expression over tag / is: / free-text predicates (AND/OR/NOT,
+		// parentheses). assigned: is resolved by the transport layer above.
+		if frag, fargs := parseSearchSQL(f.Query, f.NowMS); frag != "" {
+			where = append(where, frag)
+			args = append(args, fargs...)
 		}
 	}
 
@@ -219,6 +195,43 @@ func (r *repo) EnvironmentsFor(ctx context.Context, projectID string) ([]string,
 		out = append(out, v)
 	}
 	return out, rows.Err()
+}
+
+// TagValues returns a project's distinct values for one tag key, most-frequent
+// first, optionally filtered by a value prefix — the data-backed completions for
+// the search box (e.g. environment:, release:, browser:). Capped at limit.
+func (r *repo) TagValues(ctx context.Context, projectID, key, prefix string, limit int) ([]string, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 25
+	}
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT it.value, SUM(it.times_seen) AS n FROM issue_tags it
+		 JOIN issues i ON i.id = it.issue_id
+		 WHERE i.project_id = ? AND it.key = ? AND it.value != ''
+		   AND (? = '' OR it.value LIKE ? ESCAPE '\')
+		 GROUP BY it.value ORDER BY n DESC, it.value ASC LIMIT ?`,
+		projectID, key, prefix, likePrefix(prefix), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var v string
+		var n int64
+		if err := rows.Scan(&v, &n); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// likePrefix builds a LIKE pattern matching values starting with prefix, with
+// LIKE wildcards in the prefix escaped.
+func likePrefix(prefix string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(prefix) + "%"
 }
 
 // TagDistribution returns each tag key's value distribution for an issue,
@@ -527,14 +540,6 @@ func (r *repo) BatchStats(ctx context.Context, issueIDs []string, sinceMS int64)
 	return out, rows.Err()
 }
 
-// placeholders returns "?,?,…" with n slots for an IN (…) clause.
-func placeholders(n int) string {
-	if n <= 0 {
-		return ""
-	}
-	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
-}
-
 // nullStr maps "" to a SQL NULL so optional text columns stay NULL rather than empty.
 func nullStr(s string) any {
 	if s == "" {
@@ -570,9 +575,9 @@ type AssignToken struct {
 }
 
 // SplitAssigned extracts `assigned:`/`!assigned:` tokens from a query, returning
-// the remaining query (for parseQuery) and the parsed tokens. The transport
-// layer resolves the tokens to user ids (it owns the user lookup) and sets the
-// ListFilter assignee fields.
+// the remaining query (for the boolean search parser) and the parsed tokens. The
+// transport layer resolves the tokens to user ids (it owns the user lookup) and
+// sets the ListFilter assignee fields.
 func SplitAssigned(q string) (rest string, toks []AssignToken) {
 	var keep []string
 	for _, tok := range strings.Fields(q) {
@@ -589,73 +594,6 @@ func SplitAssigned(q string) (rest string, toks []AssignToken) {
 		keep = append(keep, tok)
 	}
 	return strings.Join(keep, " "), toks
-}
-
-// queryParts is the structured form of a search string.
-type queryParts struct {
-	fts         string      // FTS5 MATCH expression (prefix-matched free words)
-	includeTags [][2]string // key:value tag filters (must match)
-	excludeTags [][2]string // !key:value tag filters (must not match)
-	statuses    []string    // is:<status>
-	substatuses []string    // is:<substatus>
-	unassigned  bool        // is:unassigned
-	assignedAny bool        // is:assigned
-}
-
-var isStatusValues = map[string]string{
-	"unresolved": StatusUnresolved,
-	"resolved":   StatusResolved,
-	"ignored":    StatusIgnored,
-	"archived":   StatusIgnored, // Sentry alias
-	"muted":      StatusIgnored,
-}
-
-var isSubstatusValues = map[string]bool{
-	SubstatusNew: true, SubstatusOngoing: true,
-	SubstatusRegressed: true, SubstatusEscalating: true,
-}
-
-// parseQuery splits a search string into an FTS5 MATCH expression, key:value tag
-// filters (with `!` negation), and `is:` status/substatus/assignee predicates.
-// `assigned:<user>` tokens are resolved by the transport layer (they need a user
-// lookup) and stripped before this sees them.
-func parseQuery(q string) queryParts {
-	var p queryParts
-	var words []string
-	for _, tok := range strings.Fields(q) {
-		neg := false
-		if strings.HasPrefix(tok, "!") || strings.HasPrefix(tok, "-") {
-			neg = true
-			tok = tok[1:]
-		}
-		if i := strings.Index(tok, ":"); i > 0 && i < len(tok)-1 {
-			key, val := tok[:i], tok[i+1:]
-			if key == "is" {
-				switch {
-				case val == "unassigned":
-					p.unassigned = true
-				case val == "assigned":
-					p.assignedAny = true
-				case isStatusValues[val] != "":
-					p.statuses = append(p.statuses, isStatusValues[val])
-				case isSubstatusValues[val]:
-					p.substatuses = append(p.substatuses, val)
-				}
-				continue
-			}
-			if neg {
-				p.excludeTags = append(p.excludeTags, [2]string{key, val})
-			} else {
-				p.includeTags = append(p.includeTags, [2]string{key, val})
-			}
-			continue
-		}
-		if w := sanitizeFTS(tok); w != "" {
-			words = append(words, w+"*")
-		}
-	}
-	p.fts = strings.Join(words, " ")
-	return p
 }
 
 // sanitizeFTS keeps only alphanumerics/underscore so the term is safe inside an

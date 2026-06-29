@@ -151,6 +151,7 @@ export function IssuesToolbar({
 			<QueryInput
 				tokens={state.tokens}
 				onChange={(tokens) => onChange({ tokens })}
+				projectId={projectId}
 			/>
 
 			{/* Sort */}

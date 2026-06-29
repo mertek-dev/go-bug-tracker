@@ -25,6 +25,10 @@ export interface SearchKey {
 }
 
 const BOOL = ["true", "false"];
+// Relative-date templates (`-` = within the last, `+`/`>` = older than).
+const DATE = ["-1h", "-24h", "-7d", "-14d", "-30d", ">24h", "<24h", "+7d"];
+// Numeric comparison templates.
+const NUM = [">10", ">100", ">=5", "<10"];
 
 export const SEARCH_KEYS: SearchKey[] = [
 	// Issue
@@ -61,11 +65,11 @@ export const SEARCH_KEYS: SearchKey[] = [
 	{ key: "title", group: "issue" },
 	{ key: "message", group: "issue" },
 	{ key: "location", group: "issue" },
-	{ key: "timesSeen", group: "issue" },
-	{ key: "userCount", group: "issue" },
-	{ key: "age", group: "issue" },
-	{ key: "firstSeen", group: "issue" },
-	{ key: "lastSeen", group: "issue" },
+	{ key: "timesSeen", group: "issue", values: NUM },
+	{ key: "userCount", group: "issue", values: NUM },
+	{ key: "age", group: "issue", values: DATE },
+	{ key: "firstSeen", group: "issue", values: DATE },
+	{ key: "lastSeen", group: "issue", values: DATE },
 
 	// Event
 	{
@@ -73,8 +77,8 @@ export const SEARCH_KEYS: SearchKey[] = [
 		group: "event",
 		values: ["error", "transaction", "default", "csp"],
 	},
-	{ key: "event.timestamp", group: "event" },
-	{ key: "timestamp", group: "event" },
+	{ key: "event.timestamp", group: "event", values: DATE },
+	{ key: "timestamp", group: "event", values: DATE },
 	{ key: "id", group: "event" },
 	{ key: "platform.name", group: "event" },
 	{ key: "transaction", group: "event" },
@@ -175,4 +179,31 @@ export const SEARCH_KEYS: SearchKey[] = [
 export function findSearchKey(key: string): SearchKey | undefined {
 	const k = key.toLowerCase();
 	return SEARCH_KEYS.find((s) => s.key.toLowerCase() === k);
+}
+
+// Structural / numeric / date keys that are NOT backed by tag values, so the
+// query input shouldn't fetch dynamic value completions for them.
+const NON_DATA_KEYS = new Set([
+	"is",
+	"assigned",
+	"assigned_or_suggested",
+	"bookmarks",
+	"has",
+	"issue",
+	"issue.category",
+	"issue.type",
+	"timesSeen",
+	"userCount",
+	"age",
+	"firstSeen",
+	"lastSeen",
+	"timestamp",
+	"event.timestamp",
+	"id",
+]);
+
+// isDataKey reports whether `key:` values can be completed from real tag data
+// (via GET /projects/:id/tags/:key/values).
+export function isDataKey(key: string): boolean {
+	return key !== "" && !NON_DATA_KEYS.has(key);
 }

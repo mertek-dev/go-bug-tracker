@@ -86,6 +86,7 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Get("/:id/issues", s.handleListIssues)
 	proj.Get("/:id/issue-stats", s.handleBatchIssueStats)
 	proj.Get("/:id/environments", s.handleListEnvironments)
+	proj.Get("/:id/tags/:key/values", s.handleListTagValues)
 	proj.Get("/:id/saved-searches", s.handleListSavedSearches)
 	proj.Post("/:id/saved-searches", s.handleCreateSavedSearch)
 	proj.Get("/:id/performance", s.handleListPerformance)

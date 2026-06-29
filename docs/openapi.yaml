@@ -745,7 +745,7 @@ paths:
         - { in: query, name: level, schema: { type: string } }
         - { in: query, name: environment, schema: { type: string } }
         - { in: query, name: release, schema: { type: string } }
-        - { in: query, name: query, schema: { type: string }, description: "free-text + key:value tags; supports `!key:value` exclusion, `is:<status|substatus|assigned|unassigned>`, and `assigned:<me|none|user>` (user = id, email, or display name)" }
+        - { in: query, name: query, schema: { type: string }, description: "Boolean search: free-text + key:value tags, `!key:value` exclusion, `is:<status|substatus|assigned|unassigned>`, `assigned:<me|none|user>`. Terms AND by default; supports `OR`, `AND` and parentheses, e.g. `(browser:chrome OR browser:firefox) is:unresolved`." }
         - { in: query, name: regressed_in, schema: { type: string }, description: "only issues that regressed in this release version" }
         - { in: query, name: period_days, schema: { type: integer }, description: "relative date range: only issues with last_seen within N days (ignored if since is set)" }
         - { in: query, name: since, schema: { type: integer, format: int64 }, description: "absolute date range start (epoch ms): only issues with last_seen >= this" }
@@ -802,6 +802,26 @@ paths:
       summary: Distinct environments seen for a project
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { type: array, items: { type: string } } }
+
+  /api/_/projects/{id}/tags/{key}/values:
+    get:
+      tags: [issues]
+      summary: Distinct values for a tag key (search-box value completion)
+      description: "Most-frequent first. Use for dynamic `key:value` completion (environment, release, browser, …)."
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { in: path, name: key, required: true, schema: { type: string }, description: "tag key, e.g. environment, release, browser" }
+        - { in: query, name: q, schema: { type: string }, description: "value prefix filter" }
+        - { in: query, name: limit, schema: { type: integer, default: 25, maximum: 100 } }
       responses:
         "200":
           description: OK

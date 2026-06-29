@@ -57,13 +57,62 @@ func (s *Sweeper) Run(ctx context.Context) {
 	}
 }
 
-// Tick performs one sweep: time-based unarchive, then new→ongoing aging.
-// Returns the first error encountered.
+// Tick performs one sweep: time-based unarchive, new→ongoing aging, then
+// priority auto-derivation. Returns the first error encountered.
 func (s *Sweeper) Tick(ctx context.Context, now time.Time) error {
 	if err := s.unarchiveDue(ctx, now); err != nil {
 		return err
 	}
-	return s.ageNewIssues(ctx, now)
+	if err := s.ageNewIssues(ctx, now); err != nil {
+		return err
+	}
+	return s.derivePriorities(ctx, now)
+}
+
+// derivePriorities recomputes priority from the trailing-7d volume + distinct
+// users + substatus for every unresolved, unlocked issue, updating those whose
+// tier changed. Issues whose priority was set by hand (priority_locked) are
+// left alone.
+func (s *Sweeper) derivePriorities(ctx context.Context, now time.Time) error {
+	since := now.Add(-7 * 24 * time.Hour).UnixMilli()
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT i.id, i.level, i.priority, COALESCE(i.substatus, ''), i.users_seen,
+			COALESCE((SELECT SUM(count) FROM event_buckets eb
+				WHERE eb.scope = 'issue' AND eb.scope_id = i.id AND eb.bucket_ts >= ?), 0)
+		 FROM issues i
+		 WHERE i.status = 'unresolved' AND i.priority_locked = 0`, since)
+	if err != nil {
+		return err
+	}
+	type change struct {
+		id, priority string
+	}
+	var changes []change
+	for rows.Next() {
+		var id, level, priority, substatus string
+		var users, events int64
+		if err := rows.Scan(&id, &level, &priority, &substatus, &users, &events); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if want := DerivePriority(level, events, users, substatus); want != priority {
+			changes = append(changes, change{id, want})
+		}
+	}
+	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, c := range changes {
+		if _, err := s.db.ExecContext(ctx,
+			`UPDATE issues SET priority = ? WHERE id = ? AND priority_locked = 0`, c.priority, c.id); err != nil {
+			return err
+		}
+	}
+	if len(changes) > 0 {
+		s.log.Info("issues: auto-derived priorities", "count", len(changes))
+	}
+	return nil
 }
 
 // unarchiveDue reopens archived issues whose mute_until has passed.

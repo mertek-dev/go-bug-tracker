@@ -46,6 +46,43 @@ func ValidPriority(p string) bool {
 	return p == PriorityHigh || p == PriorityMedium || p == PriorityLow
 }
 
+// Auto-derive thresholds (events over the trailing window / distinct users).
+// Tuned for a self-hosted tracker; deliberately conservative so a busy issue
+// rises to high and a quiet one settles to low.
+const (
+	priorityHighEvents   = 500
+	priorityHighUsers    = 50
+	priorityMediumEvents = 50
+	priorityMediumUsers  = 5
+)
+
+// DerivePriority computes an issue's priority from its recent volume, distinct
+// affected users, log level and substatus. Escalating/regressed issues are
+// always high; otherwise volume/users drive the tier, floored by level (fatal
+// never below high, error never below medium). Pure + deterministic for tests.
+func DerivePriority(level string, events, users int64, substatus string) string {
+	if substatus == SubstatusEscalating || substatus == SubstatusRegressed {
+		return PriorityHigh
+	}
+	p := PriorityLow
+	switch {
+	case events >= priorityHighEvents || users >= priorityHighUsers:
+		p = PriorityHigh
+	case events >= priorityMediumEvents || users >= priorityMediumUsers:
+		p = PriorityMedium
+	}
+	// Level floor: fatal is at least high, error at least medium.
+	switch level {
+	case "fatal":
+		p = PriorityHigh
+	case "error":
+		if p == PriorityLow {
+			p = PriorityMedium
+		}
+	}
+	return p
+}
+
 // Issue is a group of similar events.
 type Issue struct {
 	ID                string

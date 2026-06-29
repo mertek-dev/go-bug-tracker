@@ -385,9 +385,10 @@ func (r *repo) Assign(ctx context.Context, id, assigneeID string) error {
 	return nil
 }
 
-// SetPriority changes an issue's priority. Callers validate the value.
+// SetPriority changes an issue's priority and locks it against auto-derivation
+// (a manual choice wins). Callers validate the value.
 func (r *repo) SetPriority(ctx context.Context, id, priority string) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE issues SET priority = ? WHERE id = ?`, priority, id)
+	res, err := r.db.ExecContext(ctx, `UPDATE issues SET priority = ?, priority_locked = 1 WHERE id = ?`, priority, id)
 	if err != nil {
 		return err
 	}

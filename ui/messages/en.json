@@ -576,5 +576,9 @@
   "issue_event_position": "Event {index} of {total}",
   "issue_tag_values": "{n} values",
   "issue_tag_empty_value": "(none)",
-  "issue_tag_more": "+{n} more"
+  "issue_tag_more": "+{n} more",
+  "issue_series_title": "Events & affected users",
+  "issue_series_events": "Events",
+  "issue_series_users": "Users affected",
+  "issue_series_user_count": "{count} users"
 }

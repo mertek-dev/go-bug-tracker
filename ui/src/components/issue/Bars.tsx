@@ -17,12 +17,15 @@ export function Bars({
 	heightPx = 22,
 	barClassName = "bg-accent/60",
 	className,
+	countLabel,
 }: {
 	slots: Slot[];
 	daily: boolean;
 	heightPx?: number;
 	barClassName?: string;
 	className?: string;
+	// Tooltip count label; defaults to the event count. Override for other series.
+	countLabel?: (n: number) => string;
 }) {
 	const [hover, setHover] = useState<number | null>(null);
 	const max = Math.max(1, ...slots.map((s) => s.count));
@@ -69,9 +72,11 @@ export function Bars({
 						{formatBucketLabel(slots[hover].startMs, daily)}
 					</div>
 					<div className="font-medium text-fg">
-						{slots[hover].count === 1
-							? m.trend_event_one()
-							: m.trend_events_other({ count: slots[hover].count })}
+						{countLabel
+							? countLabel(slots[hover].count)
+							: slots[hover].count === 1
+								? m.trend_event_one()
+								: m.trend_events_other({ count: slots[hover].count })}
 					</div>
 				</div>
 			) : null}

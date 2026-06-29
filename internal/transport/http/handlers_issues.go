@@ -296,6 +296,28 @@ func (s *Server) handleIssueTags(c *fiber.Ctx) error {
 	return ok(c, out)
 }
 
+type seriesPointView struct {
+	StartMS int64 `json:"start_ms"`
+	Events  int64 `json:"events"`
+	Users   int64 `json:"users"`
+}
+
+// handleIssueSeries returns the per-issue events + distinct-users time series
+// over a selectable window (defaults to the last 14 days; hourly buckets for
+// short windows, daily for long ones).
+func (s *Server) handleIssueSeries(c *fiber.Ctx) error {
+	since, until, step, gran := resolveWindow(c)
+	pts, err := s.issues.Series(c.UserContext(), c.Params("id"), since, until, step)
+	if err != nil {
+		return err
+	}
+	out := make([]seriesPointView, 0, len(pts))
+	for _, p := range pts {
+		out = append(out, seriesPointView{StartMS: p.StartMS, Events: p.Events, Users: p.Users})
+	}
+	return ok(c, fiber.Map{"granularity": gran, "points": out})
+}
+
 type turningPointView struct {
 	Kind    string `json:"kind"`
 	Release string `json:"release,omitempty"`

@@ -61,6 +61,13 @@ type Bucket struct {
 	Count int64
 }
 
+// SeriesPoint is one time bucket of the per-issue events + distinct-users chart.
+type SeriesPoint struct {
+	StartMS int64
+	Events  int64
+	Users   int64
+}
+
 // TagKey is the value distribution of one tag key across an issue's events.
 type TagKey struct {
 	Key    string     // e.g. "browser"

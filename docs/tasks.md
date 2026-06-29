@@ -261,7 +261,15 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
   (per key: value label · proportional bar · %), `+N more` when truncated. Test (totals, pct math,
   top-truncation, cross-issue scoping). OpenAPI + i18n en+vi. — **live-verified** (browser 60/20/20,
   env 100%). _Deferred: the All/Custom/Application/Client/Other category tabs + a separate Tags page._
-- [ ] per-issue events+users **time-series chart** w/ environment + date-range filters (upgrade 24h sparkline)
+- [x] per-issue events+users **time-series chart** w/ date-range: new durable `issue_user_buckets`
+  hourly distinct-user rollup (migration 0029, written in the digest alongside event_buckets);
+  `issues.Series(since,until,step)` returns dense events (from event_buckets) + COUNT(DISTINCT
+  user_key)/bucket; `GET /issues/:id/series` (hourly ≤2d, daily beyond). Issue-detail
+  `IssueSeriesChart`: dual Events/Users bar rows (shared `Bars`, new `countLabel` prop so the Users
+  row hover reads "N users") + a 24h/7d/14d/30d period toggle. Test (per-bucket events + distinct
+  users, daily collapse, cross-issue scoping). i18n en+vi. — **live-verified** (10 events/5 days →
+  daily series, 10 distinct users). _Deferred: per-issue environment filter (needs env-dimensioned
+  buckets)._
 - [x] **Sentry-style issues toolbar** — project selector (w/ platform brand icon), environment filter (`GET /projects/:id/environments`), **date-range filter** (relative presets incl. *Last hour* + absolute custom-range calendar w/ start/end time → `since`/`until` epoch-ms), token-chip query builder w/ autosuggest, **sort** (Last Seen / Age / Trends / Events / Users; offset pagination + windowed-trend sort in the repo), and **Save as**. Only the project switcher carries a button icon. — **headless-verified**
 - [x] **date-range filter (absolute + sub-day)**: `since`/`until` epoch-ms params on `GET /issues` (`ListFilter.UntilMS`); dependency-free two-month range calendar (`ui/.../calendar-range.tsx`) + relative presets in `lib/timerange.ts`; saved searches persist the window in minutes (`period_minutes`, migration 0021). — **headless-verified**
 - [◐] **search autosuggest**: focusing the query input suggests filter keys (Sentry's catalog minus AI/Seer keys, `lib/searchKeys.ts`, grouped + value completions); `key:` → value suggestions; keyboard (↑/↓/Enter/Tab/Esc) + mouse. — **headless-verified**. _Pending polish:_
@@ -291,7 +299,15 @@ away from a project. — **headless-verified**
   (per key: value label · proportional bar · %), `+N more` when truncated. Test (totals, pct math,
   top-truncation, cross-issue scoping). OpenAPI + i18n en+vi. — **live-verified** (browser 60/20/20,
   env 100%). _Deferred: the All/Custom/Application/Client/Other category tabs + a separate Tags page._
-- [ ] per-issue events+users **time-series chart** w/ environment + date-range filters (upgrade 24h sparkline)
+- [x] per-issue events+users **time-series chart** w/ date-range: new durable `issue_user_buckets`
+  hourly distinct-user rollup (migration 0029, written in the digest alongside event_buckets);
+  `issues.Series(since,until,step)` returns dense events (from event_buckets) + COUNT(DISTINCT
+  user_key)/bucket; `GET /issues/:id/series` (hourly ≤2d, daily beyond). Issue-detail
+  `IssueSeriesChart`: dual Events/Users bar rows (shared `Bars`, new `countLabel` prop so the Users
+  row hover reads "N users") + a 24h/7d/14d/30d period toggle. Test (per-bucket events + distinct
+  users, daily collapse, cross-issue scoping). i18n en+vi. — **live-verified** (10 events/5 days →
+  daily series, 10 distinct users). _Deferred: per-issue environment filter (needs env-dimensioned
+  buckets)._
 - [ ] **seen-by / participants / subscriptions** + `@mention` in comments
 - [ ] tests + i18n + OpenAPI
 

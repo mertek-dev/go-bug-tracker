@@ -576,5 +576,9 @@
   "issue_event_position": "Sự kiện {index} / {total}",
   "issue_tag_values": "{n} giá trị",
   "issue_tag_empty_value": "(trống)",
-  "issue_tag_more": "+{n} nữa"
+  "issue_tag_more": "+{n} nữa",
+  "issue_series_title": "Sự kiện & người dùng bị ảnh hưởng",
+  "issue_series_events": "Sự kiện",
+  "issue_series_users": "Người dùng bị ảnh hưởng",
+  "issue_series_user_count": "{count} người dùng"
 }

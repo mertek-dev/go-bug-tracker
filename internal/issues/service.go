@@ -50,6 +50,11 @@ func (s *Service) TagDistribution(ctx context.Context, id string, top int) ([]Ta
 	return s.repo.TagDistribution(ctx, id, top)
 }
 
+// Series returns the per-issue events + distinct-users time series for a window.
+func (s *Service) Series(ctx context.Context, id string, sinceMS, untilMS, stepMS int64) ([]SeriesPoint, error) {
+	return s.repo.Series(ctx, id, sinceMS, untilMS, stepMS)
+}
+
 // Stats returns hourly event-count buckets for the last `hours` hours,
 // oldest first. Hours is clamped to a sane window.
 func (s *Service) Stats(ctx context.Context, id string, hours int) ([]Bucket, error) {

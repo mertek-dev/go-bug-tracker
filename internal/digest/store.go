@@ -251,6 +251,14 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 			return Result{}, err
 		}
 	}
+	// Per-hour distinct-user rollup → the affected-users time series.
+	if userKey != "" {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO issue_user_buckets (issue_id, bucket_ts, user_key) VALUES (?, ?, ?)`,
+			issueID, bucket, userKey); err != nil {
+			return Result{}, err
+		}
+	}
 
 	// First-seen / regression milestones.
 	regressed := false

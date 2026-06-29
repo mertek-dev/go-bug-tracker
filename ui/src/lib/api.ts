@@ -510,6 +510,17 @@ export interface TurningPoint {
 	at: string;
 }
 
+export interface IssueSeriesPoint {
+	start_ms: number;
+	events: number;
+	users: number;
+}
+
+export interface IssueSeries {
+	granularity: "hour" | "day";
+	points: IssueSeriesPoint[];
+}
+
 export interface IssueTagValue {
 	value: string;
 	count: number;
@@ -1008,6 +1019,16 @@ export const api = {
 			"GET",
 			`/issues/${issueID}/tags${top ? `?top=${top}` : ""}`,
 		),
+	issueSeries: (issueID: string, opts?: { since?: number; until?: number }) => {
+		const q = new URLSearchParams();
+		if (opts?.since) q.set("since", String(Math.round(opts.since)));
+		if (opts?.until) q.set("until", String(Math.round(opts.until)));
+		const qs = q.toString();
+		return request<IssueSeries>(
+			"GET",
+			`/issues/${issueID}/series${qs ? `?${qs}` : ""}`,
+		);
+	},
 	issueActivity: (id: string) =>
 		request<TurningPoint[]>("GET", `/issues/${id}/activity`),
 	issueStats: (id: string, hours = 24) =>

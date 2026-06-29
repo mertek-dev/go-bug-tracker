@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { IssueComments } from "#/components/issue/IssueComments";
+import { IssueSeriesChart } from "#/components/issue/IssueSeriesChart";
 import { SeverityDot } from "#/components/issue/SeverityDot";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
@@ -268,6 +269,8 @@ function IssueDetailPage() {
 					</div>
 				) : null}
 			</Card>
+
+			<IssueSeriesChart issueId={issueId} />
 
 			<section className="mt-6">
 				<div className="mb-3 flex items-center justify-between gap-3">

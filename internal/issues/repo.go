@@ -32,6 +32,7 @@ type Repository interface {
 	SetPriority(ctx context.Context, id, priority string) error
 	EnvironmentsFor(ctx context.Context, projectID string) ([]string, error)
 	TagDistribution(ctx context.Context, issueID string, top int) ([]TagKey, error)
+	Series(ctx context.Context, issueID string, sinceMS, untilMS, stepMS int64) ([]SeriesPoint, error)
 }
 
 type repo struct{ db *sql.DB }
@@ -229,6 +230,63 @@ func (r *repo) TagDistribution(ctx context.Context, issueID string, top int) ([]
 		}
 		return out[a].Key < out[b].Key
 	})
+	return out, nil
+}
+
+// Series returns the per-issue events + distinct-users time series over
+// [sinceMS, untilMS), bucketed at stepMS resolution (dense; empty buckets = 0).
+// Events come from event_buckets (durable); distinct users from
+// issue_user_buckets (COUNT(DISTINCT user_key) per step).
+func (r *repo) Series(ctx context.Context, issueID string, sinceMS, untilMS, stepMS int64) ([]SeriesPoint, error) {
+	if stepMS <= 0 {
+		stepMS = 3_600_000
+	}
+	events := map[int64]int64{}
+	erows, err := r.db.QueryContext(ctx,
+		`SELECT (bucket_ts - bucket_ts % ?) AS step, COALESCE(SUM(count),0)
+		 FROM event_buckets WHERE scope = 'issue' AND scope_id = ? AND bucket_ts >= ? AND bucket_ts < ?
+		 GROUP BY step`, stepMS, issueID, sinceMS, untilMS)
+	if err != nil {
+		return nil, err
+	}
+	for erows.Next() {
+		var step, n int64
+		if err := erows.Scan(&step, &n); err != nil {
+			_ = erows.Close()
+			return nil, err
+		}
+		events[step] = n
+	}
+	_ = erows.Close()
+	if err := erows.Err(); err != nil {
+		return nil, err
+	}
+
+	users := map[int64]int64{}
+	urows, err := r.db.QueryContext(ctx,
+		`SELECT (bucket_ts - bucket_ts % ?) AS step, COUNT(DISTINCT user_key)
+		 FROM issue_user_buckets WHERE issue_id = ? AND bucket_ts >= ? AND bucket_ts < ?
+		 GROUP BY step`, stepMS, issueID, sinceMS, untilMS)
+	if err != nil {
+		return nil, err
+	}
+	for urows.Next() {
+		var step, n int64
+		if err := urows.Scan(&step, &n); err != nil {
+			_ = urows.Close()
+			return nil, err
+		}
+		users[step] = n
+	}
+	_ = urows.Close()
+	if err := urows.Err(); err != nil {
+		return nil, err
+	}
+
+	out := []SeriesPoint{}
+	for start := sinceMS - sinceMS%stepMS; start < untilMS; start += stepMS {
+		out = append(out, SeriesPoint{StartMS: start, Events: events[start], Users: users[start]})
+	}
 	return out, nil
 }
 

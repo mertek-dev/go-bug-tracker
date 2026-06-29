@@ -23,7 +23,9 @@ import (
 	"go-bug-tracker/internal/ingeststats"
 	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/monitors"
+	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/org"
+	"go-bug-tracker/internal/participants"
 	"go-bug-tracker/internal/perf"
 	"go-bug-tracker/internal/profiles"
 	"go-bug-tracker/internal/projects"
@@ -45,6 +47,8 @@ type Params struct {
 	Issues        *issues.Service
 	Events        *events.Service
 	Comments      *comments.Service
+	Participants  *participants.Service
+	Notify        *notify.Service
 	Ingest        *ingest.Service
 	Quota         *quota.Service
 	Stats         *ingeststats.Recorder
@@ -73,6 +77,8 @@ type Server struct {
 	issues        *issues.Service
 	events        *events.Service
 	comments      *comments.Service
+	participants  *participants.Service
+	notify        *notify.Service
 	ingest        *ingest.Service
 	quota         *quota.Service
 	stats         *ingeststats.Recorder
@@ -102,6 +108,8 @@ func New(p Params) *Server {
 		issues:        p.Issues,
 		events:        p.Events,
 		comments:      p.Comments,
+		participants:  p.Participants,
+		notify:        p.Notify,
 		ingest:        p.Ingest,
 		quota:         p.Quota,
 		stats:         p.Stats,

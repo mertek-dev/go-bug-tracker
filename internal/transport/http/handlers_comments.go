@@ -7,6 +7,8 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"go-bug-tracker/internal/comments"
+	"go-bug-tracker/internal/notify"
+	"go-bug-tracker/internal/participants"
 )
 
 type commentView struct {
@@ -44,12 +46,45 @@ func (s *Server) handleCreateComment(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
 	}
-	cm, err := s.comments.Add(c.UserContext(), c.Params("id"), issueUserID(c), body.Body)
+	issueID := c.Params("id")
+	author := issueUserID(c)
+	cm, err := s.comments.Add(c.UserContext(), issueID, author, body.Body)
 	if err != nil {
 		if errors.Is(err, comments.ErrEmptyBody) {
 			return apiErr(fiber.StatusUnprocessableEntity, "empty_comment", "comment body must not be empty")
 		}
 		return err
 	}
+	s.onComment(c, issueID, author, body.Body)
 	return created(c, toCommentView(*cm))
+}
+
+// onComment subscribes the comment author and anyone @mentioned, and emails the
+// mentioned users. Best-effort: failures are swallowed so the comment still
+// succeeds.
+func (s *Server) onComment(c *fiber.Ctx, issueID, author, body string) {
+	ctx := c.UserContext()
+	_ = s.participants.Subscribe(ctx, issueID, author, participants.ReasonCommented)
+	mentioned := s.resolveMentions(c, participants.ParseMentions(body))
+	var emails []string
+	for _, u := range mentioned {
+		_ = s.participants.Subscribe(ctx, issueID, u.ID, participants.ReasonMentioned)
+		if u.ID != author {
+			emails = append(emails, u.Email)
+		}
+	}
+	if len(emails) == 0 || s.notify == nil {
+		return
+	}
+	iss, err := s.issues.Get(ctx, issueID)
+	if err != nil {
+		return
+	}
+	byName := ""
+	if cu := currentUser(c); cu != nil {
+		byName = cu.DisplayName
+	}
+	s.notify.MentionAlert(ctx, emails, notify.Alert{
+		ProjectID: iss.ProjectID, IssueID: iss.ID, ShortID: iss.ShortID, Title: iss.Title(),
+	}, byName)
 }

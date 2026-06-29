@@ -117,15 +117,51 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 		where = append(where, "EXISTS (SELECT 1 FROM turning_points tp WHERE tp.issue_id = issues.id AND tp.kind = 'regressed' AND tp.release = ?)")
 		args = append(args, f.RegressedInRelease)
 	}
+	if f.AssignedTo != "" {
+		where = append(where, "assignee_id = ?")
+		args = append(args, f.AssignedTo)
+	}
+	if f.AssignedNot != "" {
+		where = append(where, "(assignee_id IS NULL OR assignee_id <> ?)")
+		args = append(args, f.AssignedNot)
+	}
+	if f.Unassigned {
+		where = append(where, "assignee_id IS NULL")
+	}
+	if f.AssignedAny {
+		where = append(where, "assignee_id IS NOT NULL")
+	}
 	if f.Query != "" {
-		fts, tagPairs := parseQuery(f.Query)
-		if fts != "" {
+		p := parseQuery(f.Query)
+		if p.fts != "" {
 			where = append(where, "issues.id IN (SELECT issue_id FROM issues_fts WHERE issues_fts MATCH ?)")
-			args = append(args, fts)
+			args = append(args, p.fts)
 		}
-		for _, tp := range tagPairs {
+		for _, tp := range p.includeTags {
 			where = append(where, "EXISTS (SELECT 1 FROM issue_tags it WHERE it.issue_id = issues.id AND it.key = ? AND it.value = ?)")
 			args = append(args, tp[0], tp[1])
+		}
+		for _, tp := range p.excludeTags {
+			where = append(where, "NOT EXISTS (SELECT 1 FROM issue_tags it WHERE it.issue_id = issues.id AND it.key = ? AND it.value = ?)")
+			args = append(args, tp[0], tp[1])
+		}
+		if len(p.statuses) > 0 {
+			where = append(where, "status IN ("+placeholders(len(p.statuses))+")")
+			for _, s := range p.statuses {
+				args = append(args, s)
+			}
+		}
+		if len(p.substatuses) > 0 {
+			where = append(where, "substatus IN ("+placeholders(len(p.substatuses))+")")
+			for _, s := range p.substatuses {
+				args = append(args, s)
+			}
+		}
+		if p.unassigned {
+			where = append(where, "assignee_id IS NULL")
+		}
+		if p.assignedAny {
+			where = append(where, "assignee_id IS NOT NULL")
 		}
 	}
 
@@ -491,6 +527,14 @@ func (r *repo) BatchStats(ctx context.Context, issueIDs []string, sinceMS int64)
 	return out, rows.Err()
 }
 
+// placeholders returns "?,?,…" with n slots for an IN (…) clause.
+func placeholders(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return strings.TrimSuffix(strings.Repeat("?,", n), ",")
+}
+
 // nullStr maps "" to a SQL NULL so optional text columns stay NULL rather than empty.
 func nullStr(s string) any {
 	if s == "" {
@@ -517,20 +561,101 @@ func scanIssue(s scanner) (*Issue, error) {
 	return &i, nil
 }
 
-// parseQuery splits a search string into an FTS5 MATCH expression (free words,
-// prefix-matched) and key:value tag filters.
-func parseQuery(q string) (fts string, tags [][2]string) {
+// AssignToken is an `assigned:` filter parsed from a query, before user
+// resolution. Value is lower-cased; "me", "none"/"unassigned", or a user
+// id/email/display-name.
+type AssignToken struct {
+	Value  string
+	Negate bool
+}
+
+// SplitAssigned extracts `assigned:`/`!assigned:` tokens from a query, returning
+// the remaining query (for parseQuery) and the parsed tokens. The transport
+// layer resolves the tokens to user ids (it owns the user lookup) and sets the
+// ListFilter assignee fields.
+func SplitAssigned(q string) (rest string, toks []AssignToken) {
+	var keep []string
+	for _, tok := range strings.Fields(q) {
+		neg := false
+		raw := tok
+		if strings.HasPrefix(raw, "!") || strings.HasPrefix(raw, "-") {
+			neg = true
+			raw = raw[1:]
+		}
+		if v, ok := strings.CutPrefix(raw, "assigned:"); ok && v != "" {
+			toks = append(toks, AssignToken{Value: strings.ToLower(v), Negate: neg})
+			continue
+		}
+		keep = append(keep, tok)
+	}
+	return strings.Join(keep, " "), toks
+}
+
+// queryParts is the structured form of a search string.
+type queryParts struct {
+	fts         string      // FTS5 MATCH expression (prefix-matched free words)
+	includeTags [][2]string // key:value tag filters (must match)
+	excludeTags [][2]string // !key:value tag filters (must not match)
+	statuses    []string    // is:<status>
+	substatuses []string    // is:<substatus>
+	unassigned  bool        // is:unassigned
+	assignedAny bool        // is:assigned
+}
+
+var isStatusValues = map[string]string{
+	"unresolved": StatusUnresolved,
+	"resolved":   StatusResolved,
+	"ignored":    StatusIgnored,
+	"archived":   StatusIgnored, // Sentry alias
+	"muted":      StatusIgnored,
+}
+
+var isSubstatusValues = map[string]bool{
+	SubstatusNew: true, SubstatusOngoing: true,
+	SubstatusRegressed: true, SubstatusEscalating: true,
+}
+
+// parseQuery splits a search string into an FTS5 MATCH expression, key:value tag
+// filters (with `!` negation), and `is:` status/substatus/assignee predicates.
+// `assigned:<user>` tokens are resolved by the transport layer (they need a user
+// lookup) and stripped before this sees them.
+func parseQuery(q string) queryParts {
+	var p queryParts
 	var words []string
 	for _, tok := range strings.Fields(q) {
+		neg := false
+		if strings.HasPrefix(tok, "!") || strings.HasPrefix(tok, "-") {
+			neg = true
+			tok = tok[1:]
+		}
 		if i := strings.Index(tok, ":"); i > 0 && i < len(tok)-1 {
-			tags = append(tags, [2]string{tok[:i], tok[i+1:]})
+			key, val := tok[:i], tok[i+1:]
+			if key == "is" {
+				switch {
+				case val == "unassigned":
+					p.unassigned = true
+				case val == "assigned":
+					p.assignedAny = true
+				case isStatusValues[val] != "":
+					p.statuses = append(p.statuses, isStatusValues[val])
+				case isSubstatusValues[val]:
+					p.substatuses = append(p.substatuses, val)
+				}
+				continue
+			}
+			if neg {
+				p.excludeTags = append(p.excludeTags, [2]string{key, val})
+			} else {
+				p.includeTags = append(p.includeTags, [2]string{key, val})
+			}
 			continue
 		}
 		if w := sanitizeFTS(tok); w != "" {
 			words = append(words, w+"*")
 		}
 	}
-	return strings.Join(words, " "), tags
+	p.fts = strings.Join(words, " ")
+	return p
 }
 
 // sanitizeFTS keeps only alphanumerics/underscore so the term is safe inside an

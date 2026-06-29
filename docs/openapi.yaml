@@ -745,7 +745,7 @@ paths:
         - { in: query, name: level, schema: { type: string } }
         - { in: query, name: environment, schema: { type: string } }
         - { in: query, name: release, schema: { type: string } }
-        - { in: query, name: query, schema: { type: string }, description: "free-text + key:value tags" }
+        - { in: query, name: query, schema: { type: string }, description: "free-text + key:value tags; supports `!key:value` exclusion, `is:<status|substatus|assigned|unassigned>`, and `assigned:<me|none|user>` (user = id, email, or display name)" }
         - { in: query, name: regressed_in, schema: { type: string }, description: "only issues that regressed in this release version" }
         - { in: query, name: period_days, schema: { type: integer }, description: "relative date range: only issues with last_seen within N days (ignored if since is set)" }
         - { in: query, name: since, schema: { type: integer, format: int64 }, description: "absolute date range start (epoch ms): only issues with last_seen >= this" }
@@ -1913,6 +1913,57 @@ paths:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Comment" } }
         "422": { $ref: "#/components/responses/Error" }
+      description: >
+        `@mentions` in the body (by handle, email, or display name) subscribe the
+        named users to the issue and email them; the author is auto-subscribed.
+
+  /api/_/issues/{id}/participants:
+    get:
+      tags: [issues]
+      summary: Issue viewers (seen-by), participants (subscribers), and my subscription state
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      viewers: { type: array, items: { $ref: "#/components/schemas/Person" } }
+                      participants: { type: array, items: { $ref: "#/components/schemas/Person" } }
+                      subscribed: { type: boolean }
+
+  /api/_/issues/{id}/seen:
+    post:
+      tags: [issues]
+      summary: Mark the issue as seen by the current user (seen-by avatars)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: OK }
+
+  /api/_/issues/{id}/subscription:
+    post:
+      tags: [issues]
+      summary: Subscribe or unsubscribe the current user from the issue
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subscribed]
+              properties:
+                subscribed: { type: boolean }
+      responses:
+        "200": { description: OK }
 
   # ---------------- App API: users ----------------
   /api/_/users:
@@ -2531,6 +2582,15 @@ components:
         author_name: { type: string }
         body: { type: string }
         created_at: { type: string, format: date-time }
+    Person:
+      type: object
+      description: "A viewer (seen-by) or participant (subscriber) on an issue."
+      properties:
+        user_id: { type: string }
+        display_name: { type: string }
+        email: { type: string }
+        reason: { type: string, enum: [assigned, commented, mentioned, manual], description: "participants only: why they are subscribed" }
+        last_seen: { type: string, format: date-time, description: "viewers only: when they last opened the issue" }
     QuotaUsage:
       type: object
       properties:

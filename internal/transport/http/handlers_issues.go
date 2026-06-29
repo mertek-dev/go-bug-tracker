@@ -9,8 +9,10 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
+	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/issues"
+	"go-bug-tracker/internal/participants"
 )
 
 type issueView struct {
@@ -61,10 +63,18 @@ func (s *Server) handleListIssues(c *fiber.Ctx) error {
 		untilMS = v
 	}
 	minUsers, _ := strconv.ParseInt(c.Query("min_users"), 10, 64)
+	// `assigned:<user>` needs a user lookup, so resolve it here (transport owns
+	// the auth seam) and strip it from the free-text query the repo parses.
+	query, assignTokens := issues.SplitAssigned(c.Query("query"))
+	af := s.resolveAssigned(c, assignTokens)
 	list, next, err := s.issues.List(c.UserContext(), c.Params("id"), issues.ListFilter{
 		Status:             c.Query("status"),
 		Substatus:          c.Query("substatus"),
-		Query:              c.Query("query"),
+		Query:              query,
+		AssignedTo:         af.AssignedTo,
+		AssignedNot:        af.AssignedNot,
+		Unassigned:         af.Unassigned,
+		AssignedAny:        af.AssignedAny,
 		Environment:        c.Query("environment"),
 		Priority:           c.Query("priority"),
 		MinUsers:           minUsers,
@@ -156,6 +166,64 @@ func issueUserID(c *fiber.Ctx) string {
 		return u.ID
 	}
 	return ""
+}
+
+// assignedFilter is the resolved assignee narrowing from `assigned:` tokens.
+type assignedFilter struct {
+	AssignedTo  string
+	AssignedNot string
+	Unassigned  bool
+	AssignedAny bool
+}
+
+// resolveAssigned turns parsed `assigned:` tokens into id-based filters. "me" is
+// the current user; "none"/"unassigned" means no assignee; anything else is
+// matched against users by id, email, or display name (an unresolved name yields
+// a non-matching id so the result is empty, which is the intuitive outcome).
+func (s *Server) resolveAssigned(c *fiber.Ctx, toks []issues.AssignToken) assignedFilter {
+	var af assignedFilter
+	if len(toks) == 0 {
+		return af
+	}
+	var users []auth.User
+	usersLoaded := false
+	resolve := func(v string) string {
+		if !usersLoaded {
+			users, _ = s.auth.ListUsers(c.UserContext())
+			usersLoaded = true
+		}
+		for _, u := range users {
+			if u.ID == v || strings.EqualFold(u.Email, v) || strings.EqualFold(u.DisplayName, v) {
+				return u.ID
+			}
+		}
+		return "\x00none\x00" // sentinel: matches no real id → empty result
+	}
+	for _, t := range toks {
+		switch t.Value {
+		case "none", "unassigned", "nobody":
+			if t.Negate {
+				af.AssignedAny = true
+			} else {
+				af.Unassigned = true
+			}
+		case "me":
+			id := issueUserID(c)
+			if t.Negate {
+				af.AssignedNot = id
+			} else {
+				af.AssignedTo = id
+			}
+		default:
+			id := resolve(t.Value)
+			if t.Negate {
+				af.AssignedNot = id
+			} else {
+				af.AssignedTo = id
+			}
+		}
+	}
+	return af
 }
 
 func (s *Server) handleResolveIssue(c *fiber.Ctx) error {
@@ -250,6 +318,9 @@ func (s *Server) handleAssignIssue(c *fiber.Ctx) error {
 	i, err := s.issues.Assign(c.UserContext(), c.Params("id"), assignee)
 	if err != nil {
 		return mapIssueError(err)
+	}
+	if assignee != "" {
+		_ = s.participants.Subscribe(c.UserContext(), c.Params("id"), assignee, participants.ReasonAssigned)
 	}
 	return ok(c, toIssueView(*i))
 }

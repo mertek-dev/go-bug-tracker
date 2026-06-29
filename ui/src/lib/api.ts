@@ -567,6 +567,21 @@ export interface Comment {
 	created_at: string;
 }
 
+// A viewer (seen-by) or participant (subscriber) on an issue.
+export interface Person {
+	user_id: string;
+	display_name: string;
+	email: string;
+	reason?: "assigned" | "commented" | "mentioned" | "manual";
+	last_seen?: string;
+}
+
+export interface IssuePeople {
+	viewers: Person[];
+	participants: Person[];
+	subscribed: boolean;
+}
+
 export interface Member {
 	id: string;
 	email: string;
@@ -1056,6 +1071,14 @@ export const api = {
 		request<Comment[]>("GET", `/issues/${id}/comments`),
 	addComment: (id: string, body: string) =>
 		request<Comment>("POST", `/issues/${id}/comments`, { body }),
+	issuePeople: (id: string) =>
+		request<IssuePeople>("GET", `/issues/${id}/participants`),
+	markIssueSeen: (id: string) =>
+		request<{ ok: boolean }>("POST", `/issues/${id}/seen`, {}),
+	setIssueSubscription: (id: string, subscribed: boolean) =>
+		request<{ subscribed: boolean }>("POST", `/issues/${id}/subscription`, {
+			subscribed,
+		}),
 	assignIssue: (id: string, userID: string | null) =>
 		request<Issue>("POST", `/issues/${id}/assign`, { user_id: userID }),
 	setPriority: (id: string, priority: "high" | "medium" | "low") =>

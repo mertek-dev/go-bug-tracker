@@ -32,6 +32,7 @@ import (
 	"go-bug-tracker/internal/monitors"
 	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/org"
+	"go-bug-tracker/internal/participants"
 	"go-bug-tracker/internal/perf"
 	"go-bug-tracker/internal/profiles"
 	"go-bug-tracker/internal/projects"
@@ -99,6 +100,7 @@ func run(args []string) error {
 	issuesSvc := issues.NewService(issues.NewRepository(db))
 	eventsSvc := events.NewService(events.NewRepository(db))
 	commentsSvc := comments.NewService(comments.NewRepository(db))
+	participantsSvc := participants.NewService(db)
 	orgSvc := org.NewService(db)
 	releasesSvc := releases.NewService(db)
 	savedSearchSvc := savedsearch.NewService(db)
@@ -142,6 +144,14 @@ func run(args []string) error {
 		}
 		return p.Name, nil
 	}
+	// Direct notifier for @mention emails (targets specific recipients, not all
+	// project members like the alert pipeline).
+	notifySvc := notify.NewService(notify.Config{
+		Sender:      alertSender,
+		BaseURL:     cfg.BaseURL,
+		ProjectName: alertProjectName,
+		Logger:      logger,
+	})
 
 	// Quota enforcement + ingest outcome accounting.
 	quotaSvc := quota.NewService(db,
@@ -245,6 +255,8 @@ func run(args []string) error {
 		Issues:        issuesSvc,
 		Events:        eventsSvc,
 		Comments:      commentsSvc,
+		Participants:  participantsSvc,
+		Notify:        notifySvc,
 		Ingest:        ingestSvc,
 		Quota:         quotaSvc,
 		Stats:         statsRec,

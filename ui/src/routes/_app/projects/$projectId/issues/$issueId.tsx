@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { IssueComments } from "#/components/issue/IssueComments";
+import { IssuePeople } from "#/components/issue/IssuePeople";
 import { IssueSeriesChart } from "#/components/issue/IssueSeriesChart";
 import { SeverityDot } from "#/components/issue/SeverityDot";
 import { Sparkline } from "#/components/issue/Sparkline";
@@ -306,6 +307,8 @@ function IssueDetailPage() {
 					</Select>
 				</div>
 			</div>
+
+			<IssuePeople issueId={issueId} />
 
 			<Card className="mt-6 flex divide-x divide-border">
 				<Stat

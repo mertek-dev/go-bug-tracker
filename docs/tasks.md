@@ -296,7 +296,16 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
   - [ ] edit an existing chip (click to re-open it in the input) and caret-aware suggestion (suggest for the token under the cursor, not only the trailing text).
 - [x] **saved searches / custom views**: `saved_searches` table (0020 + 0021 `period_minutes`) + `internal/savedsearch` CRUD (`GET`/`POST /projects/:id/saved-searches`, `DELETE /saved-searches/:id`); Save-as popover stores query+status+environment+period+sort and re-applies on click.
 - [x] sort by last_seen / first_seen(age) / events / users / trend(windowed); date-range + environment filters on the issue list.
-- [◐] **advanced search grammar**: `is:<status>` + free-text + `key:value` tag tokens as chips + autosuggest done; `assigned:` resolution / boolean operators pending.
+- [◐] **advanced search grammar**: `is:<status>` + free-text + `key:value` tag tokens as chips +
+  autosuggest done. **Now also**: `is:` covers substatus (`new`/`ongoing`/`escalating`/`regressed`)
+  + `archived`/`muted` aliases + `assigned`/`unassigned`; **`!key:value` / `-key:value` tag
+  exclusion** (`NOT EXISTS`); **`assigned:<me|none|user>`** resolved in the transport layer
+  (`issues.SplitAssigned` strips the token, the handler matches `me`→current user and a bare value
+  against users by id/email/display-name → `assignee_id` filter, `none`→unassigned) + `!assigned:`.
+  Repo parses to a structured `queryParts`; `ListFilter` gains `AssignedTo`/`AssignedNot`/
+  `Unassigned`/`AssignedAny`. Autosuggest `is:`/`assigned:` value lists updated. Tests (SplitAssigned
+  table + repo grammar matrix: is:status/substatus, +/- tags, assigned variants). OpenAPI query-param
+  doc. _Pending: boolean `OR` / parentheses (default is implicit AND); negation-aware autosuggest._
 - [x] **read/unread indicator**: client-side seen-tracking (localStorage, keyed on `last_seen`); unread dot in the select column; small per-level bar in front of the description line (red=error/fatal, orange=warning, none for info/debug — `levelBarColor`). — **headless-verified**
 - [x] **app navigation**: per-project sub-nav in the sidebar (Issues / Performance / Releases / Settings under the active project, replacing the in-page header buttons; cached `useProject`); **breadcrumb trail that doubles as the page `<h1>`** (`components/Breadcrumbs` — last crumb is the current page; no separate title heading); **per-page document titles** as `"<page> — <project> — Go Bug Tracker"` (`useDocumentTitle` + `PageHeader`); tightened page padding to `p-3`. The sidebar remembers the
 **last-visited project** (`lib/lastProject.ts`, localStorage `{id,name}`) and renders its sub-nav
@@ -324,7 +333,21 @@ away from a project. — **headless-verified**
   users, daily collapse, cross-issue scoping). i18n en+vi. — **live-verified** (10 events/5 days →
   daily series, 10 distinct users). _Deferred: per-issue environment filter (needs env-dimensioned
   buckets)._
-- [ ] **seen-by / participants / subscriptions** + `@mention` in comments
+- [x] **seen-by / participants / subscriptions** + `@mention` in comments. New `participants`
+  package (migration 0032: `issue_seen` + `issue_subscriptions`): **seen-by** (`Seen`/`Viewers`,
+  marked on issue open, most-recent-first avatars); **subscriptions/participants** (`Subscribe` with
+  reason `assigned|commented|mentioned|manual` — first reason wins, explicit unsubscribe survives
+  implicit reasons; `SetSubscribed`/`Subscribed`/`Participants`). Auto-subscribe on comment +
+  assign; **`@mention`** (`ParseMentions` + handler resolves a handle/email/display-name against
+  users → subscribes them `mentioned` + emails them via new `notify.MentionAlert`, which targets
+  the named recipients not all project members). Endpoints: `GET /issues/:id/participants`
+  (viewers+participants+my-subscription), `POST /:id/seen`, `POST /:id/subscription`. UI:
+  `IssuePeople` (participants + seen-by avatar stacks + Subscribe/Subscribed bell toggle on the
+  detail header), comment box `@`-autocomplete (caret-aware user picker, ↑/↓/Enter/Tab/Esc) +
+  mention highlighting (`lib/mentions`). Tests (participants service: seen dedup/order, reason
+  precedence, manual (un)subscribe; `ParseMentions` table; `mentions` vitest). OpenAPI + i18n en+vi.
+  — **live-verified** (seen-by, @bob→participant `mentioned`, subscribe toggle, mention render +
+  screenshot).
 - [ ] tests + i18n + OpenAPI
 
 ## Phase 14 — Grouping intelligence & noise control (Sentry gap)

@@ -162,6 +162,10 @@ type ListFilter struct {
 	Status             string // optional: unresolved | resolved | ignored
 	Substatus          string // optional: new | ongoing | regressed | escalating | archived_*
 	Query              string // optional: free-text + key:value tag tokens (e.g. "undefined browser:chrome")
+	AssignedTo         string // optional: only issues assigned to this user id (from assigned:<user>)
+	AssignedNot        string // optional: exclude issues assigned to this user id (from !assigned:<user>)
+	Unassigned         bool   // optional: only unassigned issues (from assigned:none / is:unassigned)
+	AssignedAny        bool   // optional: only assigned issues (from is:assigned)
 	Environment        string // optional: filter by the environment tag
 	Priority           string // optional: high | medium | low
 	MinUsers           int64  // optional: only issues affecting >= this many distinct users

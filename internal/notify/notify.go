@@ -122,6 +122,40 @@ func (s *Service) IssueAlert(ctx context.Context, a Alert) {
 	s.log.Info("notify: issue alert sent", "kind", a.Kind, "issue_id", a.IssueID, "recipients", len(to))
 }
 
+// MentionAlert emails the specific users named in `to` that they were mentioned
+// in a comment on an issue. Unlike IssueAlert it targets explicit recipients
+// (the mentioned users) rather than all project members. Errors are logged.
+func (s *Service) MentionAlert(ctx context.Context, to []string, a Alert, byName string) {
+	if s.sender == nil || len(to) == 0 {
+		return
+	}
+	project := a.ProjectID
+	if s.projectName != nil {
+		if name, err := s.projectName(ctx, a.ProjectID); err == nil && name != "" {
+			project = name
+		}
+	}
+	title := a.Title
+	if title == "" {
+		title = "(no title)"
+	}
+	who := byName
+	if who == "" {
+		who = "Someone"
+	}
+	subject := fmt.Sprintf("[%s] %s mentioned you: %s", project, who, title)
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s mentioned you on an issue in %s\n\n%s\n", who, project, title)
+	if a.IssueID != "" && s.baseURL != "" {
+		fmt.Fprintf(&b, "\n%s/projects/%s/issues/%s\n", s.baseURL, a.ProjectID, a.IssueID)
+	}
+	if err := s.sender.Send(ctx, to, subject, b.String()); err != nil {
+		s.log.Warn("notify: mention send failed", "err", err, "issue_id", a.IssueID)
+		return
+	}
+	s.log.Info("notify: mention sent", "issue_id", a.IssueID, "recipients", len(to))
+}
+
 // MonitorAlert formats and sends a monitor notification. Errors are logged, not returned.
 func (s *Service) MonitorAlert(ctx context.Context, a MonitorAlert) {
 	if s.sender == nil || s.recipients == nil {

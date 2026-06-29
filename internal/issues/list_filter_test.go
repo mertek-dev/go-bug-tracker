@@ -111,3 +111,43 @@ func TestEnvironmentsFor(t *testing.T) {
 		t.Fatalf("envs = %v, want [production staging]", envs)
 	}
 }
+
+func TestListPriorityAndMinUsers(t *testing.T) {
+	repo, db := newRepo(t)
+	ctx := context.Background()
+	// A: last 300, 2 users; B: last 200, 1 user; C: last 100, 9 users.
+	a := seedFull(t, db, 1, 300, 5, 2, "")
+	b := seedFull(t, db, 2, 200, 50, 1, "")
+	c := seedFull(t, db, 3, 100, 10, 9, "")
+	for id, p := range map[string]string{a: "high", b: "low", c: "medium"} {
+		if err := repo.SetPriority(ctx, id, p); err != nil {
+			t.Fatalf("set priority: %v", err)
+		}
+	}
+
+	// sort by priority: high(A) → medium(C) → low(B)
+	list, _, err := repo.List(ctx, testProject, ListFilter{Sort: SortPriority})
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if got := shortIDsOf(list); len(got) != 3 || got[0] != 1 || got[1] != 3 || got[2] != 2 {
+		t.Errorf("priority sort = %v, want [1 3 2]", got)
+	}
+
+	// filter by priority
+	high, _, _ := repo.List(ctx, testProject, ListFilter{Priority: "high"})
+	if got := shortIDsOf(high); len(got) != 1 || got[0] != 1 {
+		t.Errorf("priority=high = %v, want [1]", got)
+	}
+
+	// filter by min users (>=5) → only C
+	mu, _, _ := repo.List(ctx, testProject, ListFilter{MinUsers: 5})
+	if got := shortIDsOf(mu); len(got) != 1 || got[0] != 3 {
+		t.Errorf("min_users=5 = %v, want [3]", got)
+	}
+	// min users (>=2) → A,C ordered by last_seen desc
+	mu2, _, _ := repo.List(ctx, testProject, ListFilter{MinUsers: 2})
+	if got := shortIDsOf(mu2); len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Errorf("min_users=2 = %v, want [1 3]", got)
+	}
+}

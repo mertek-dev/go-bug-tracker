@@ -42,6 +42,7 @@ function IssueListPage() {
 	const { projectId } = Route.useParams();
 	const [tokens, setTokens] = useState<string[]>(["is:unresolved"]);
 	const [environment, setEnvironment] = useState("");
+	const [priorityFilter, setPriorityFilter] = useState("");
 	const [timeRange, setTimeRange] = useState<TimeRange>(DEFAULT_RANGE);
 	const [sort, setSort] = useState("last_seen");
 	const [projects, setProjects] = useState<Project[]>([]);
@@ -68,6 +69,7 @@ function IssueListPage() {
 		status: status || undefined,
 		query: query || undefined,
 		environment: environment || undefined,
+		priority: priorityFilter || undefined,
 		...toRangeParams(timeRange),
 		sort: sort || undefined,
 	});
@@ -123,7 +125,16 @@ function IssueListPage() {
 		return () => {
 			active = false;
 		};
-	}, [projectId, status, query, environment, trKey, sort, refreshTick]);
+	}, [
+		projectId,
+		status,
+		query,
+		environment,
+		priorityFilter,
+		trKey,
+		sort,
+		refreshTick,
+	]);
 
 	// Batch-fetch sparkline buckets for the visible issues. Keyed by the id set
 	// (not the array identity) so optimistic priority/assignee edits don't refetch.
@@ -237,6 +248,7 @@ function IssueListPage() {
 		if (s.query) t.push(...s.query.split(" ").filter(Boolean));
 		setTokens(t);
 		setEnvironment(s.environment ?? "");
+		setPriorityFilter("");
 		const minutes = s.period_minutes ?? (s.period_days ?? 0) * 1440;
 		setTimeRange({ kind: "period", minutes });
 		setSort(s.sort || "last_seen");
@@ -278,10 +290,17 @@ function IssueListPage() {
 				projects={projects}
 				project={project}
 				environments={environments}
-				state={{ tokens, environment, timeRange, sort }}
+				state={{
+					tokens,
+					environment,
+					priority: priorityFilter,
+					timeRange,
+					sort,
+				}}
 				onChange={(next) => {
 					if (next.tokens !== undefined) setTokens(next.tokens);
 					if (next.environment !== undefined) setEnvironment(next.environment);
+					if (next.priority !== undefined) setPriorityFilter(next.priority);
 					if (next.timeRange !== undefined) setTimeRange(next.timeRange);
 					if (next.sort !== undefined) setSort(next.sort);
 				}}

@@ -58,10 +58,13 @@ func (s *Server) handleListIssues(c *fiber.Ctx) error {
 	if v, _ := strconv.ParseInt(c.Query("until"), 10, 64); v > 0 {
 		untilMS = v
 	}
+	minUsers, _ := strconv.ParseInt(c.Query("min_users"), 10, 64)
 	list, next, err := s.issues.List(c.UserContext(), c.Params("id"), issues.ListFilter{
 		Status:             c.Query("status"),
 		Query:              c.Query("query"),
 		Environment:        c.Query("environment"),
+		Priority:           c.Query("priority"),
+		MinUsers:           minUsers,
 		RegressedInRelease: c.Query("regressed_in"),
 		SinceMS:            sinceMS,
 		UntilMS:            untilMS,

@@ -210,6 +210,8 @@
   "sort_trends": "Xu hướng",
   "sort_events": "Sự kiện",
   "sort_users": "Người dùng",
+  "sort_priority": "Ưu tiên",
+  "priority_all": "Mọi mức ưu tiên",
   "query_placeholder": "Tìm vấn đề… (vd: is:unresolved level:error)",
   "query_clear": "Xóa tìm kiếm",
   "query_remove_token": "Bỏ",

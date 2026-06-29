@@ -22,11 +22,19 @@ const SORTS = [
 	{ value: "trend", label: () => m.sort_trends() },
 	{ value: "events", label: () => m.sort_events() },
 	{ value: "users", label: () => m.sort_users() },
+	{ value: "priority", label: () => m.sort_priority() },
+];
+
+const PRIORITIES = [
+	{ value: "high", label: () => m.priority_high() },
+	{ value: "medium", label: () => m.priority_medium() },
+	{ value: "low", label: () => m.priority_low() },
 ];
 
 export interface ToolbarState {
 	tokens: string[];
 	environment: string;
+	priority: string;
 	timeRange: TimeRange;
 	sort: string;
 }
@@ -104,6 +112,31 @@ export function IssuesToolbar({
 						onSelect={() => onChange({ environment: e })}
 					>
 						{e}
+					</DropdownMenuItem>
+				))}
+			</Menu>
+
+			{/* Priority */}
+			<Menu
+				trigger={
+					<Trigger
+						label={
+							PRIORITIES.find((p) => p.value === state.priority)?.label() ??
+							m.priority_all()
+						}
+					/>
+				}
+			>
+				<DropdownMenuItem onSelect={() => onChange({ priority: "" })}>
+					{m.priority_all()}
+				</DropdownMenuItem>
+				{PRIORITIES.map((p) => (
+					<DropdownMenuItem
+						key={p.value}
+						onSelect={() => onChange({ priority: p.value })}
+						className={p.value === state.priority ? "text-fg" : "text-muted"}
+					>
+						{p.label()}
 					</DropdownMenuItem>
 				))}
 			</Menu>

@@ -210,6 +210,8 @@
   "sort_trends": "Trends",
   "sort_events": "Events",
   "sort_users": "Users",
+  "sort_priority": "Priority",
+  "priority_all": "Any priority",
   "query_placeholder": "Search issues… (e.g. is:unresolved level:error)",
   "query_clear": "Clear search",
   "query_remove_token": "Remove",

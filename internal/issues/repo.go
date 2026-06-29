@@ -55,6 +55,8 @@ func orderBy(sort string) string {
 		return "users_seen DESC, id DESC"
 	case SortTrend:
 		return "(SELECT COALESCE(SUM(eb.count),0) FROM event_buckets eb WHERE eb.scope = 'issue' AND eb.scope_id = issues.id AND eb.bucket_ts >= ?) DESC, id DESC"
+	case SortPriority:
+		return "CASE priority WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END DESC, last_seen DESC, id DESC"
 	default:
 		return "last_seen DESC, id DESC"
 	}
@@ -93,6 +95,14 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 	if f.Environment != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM issue_tags it WHERE it.issue_id = issues.id AND it.key = 'environment' AND it.value = ?)")
 		args = append(args, f.Environment)
+	}
+	if f.Priority != "" {
+		where = append(where, "priority = ?")
+		args = append(args, f.Priority)
+	}
+	if f.MinUsers > 0 {
+		where = append(where, "users_seen >= ?")
+		args = append(args, f.MinUsers)
 	}
 	if f.RegressedInRelease != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM turning_points tp WHERE tp.issue_id = issues.id AND tp.kind = 'regressed' AND tp.release = ?)")

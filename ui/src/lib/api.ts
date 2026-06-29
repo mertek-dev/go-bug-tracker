@@ -761,6 +761,8 @@ export const api = {
 			cursor?: string;
 			regressed_in?: string;
 			environment?: string;
+			priority?: string;
+			min_users?: number;
 			period_days?: number;
 			since?: number;
 			until?: number;
@@ -773,6 +775,8 @@ export const api = {
 		if (params?.cursor) q.set("cursor", params.cursor);
 		if (params?.regressed_in) q.set("regressed_in", params.regressed_in);
 		if (params?.environment) q.set("environment", params.environment);
+		if (params?.priority) q.set("priority", params.priority);
+		if (params?.min_users) q.set("min_users", String(params.min_users));
 		if (params?.period_days) q.set("period_days", String(params.period_days));
 		if (params?.since) q.set("since", String(params.since));
 		if (params?.until) q.set("until", String(params.until));

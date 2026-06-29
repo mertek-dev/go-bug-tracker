@@ -566,5 +566,13 @@
   "scrub_off": "Bộ lọc dữ liệu đang tắt.",
   "settings_nav_audit": "Nhật ký kiểm toán",
   "audit_desc": "Các hành động liên quan đến bảo mật trong tổ chức, mới nhất trước.",
-  "audit_empty": "Chưa có mục kiểm toán nào."
+  "audit_empty": "Chưa có mục kiểm toán nào.",
+  "issue_event_oldest": "Sự kiện cũ nhất",
+  "issue_event_older": "Sự kiện cũ hơn",
+  "issue_event_newer": "Sự kiện mới hơn",
+  "issue_event_latest": "Sự kiện mới nhất",
+  "issue_event_position": "Sự kiện {index} / {total}",
+  "issue_tag_values": "{n} giá trị",
+  "issue_tag_empty_value": "(trống)",
+  "issue_tag_more": "+{n} nữa"
 }

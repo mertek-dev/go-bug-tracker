@@ -44,6 +44,12 @@ func (s *Service) Activity(ctx context.Context, id string) ([]TurningPoint, erro
 	return s.repo.Activity(ctx, id)
 }
 
+// TagDistribution returns each tag key's value breakdown for an issue (top
+// values per key with their percentage share).
+func (s *Service) TagDistribution(ctx context.Context, id string, top int) ([]TagKey, error) {
+	return s.repo.TagDistribution(ctx, id, top)
+}
+
 // Stats returns hourly event-count buckets for the last `hours` hours,
 // oldest first. Hours is clamped to a sane window.
 func (s *Service) Stats(ctx context.Context, id string, hours int) ([]Bucket, error) {

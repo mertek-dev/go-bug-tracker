@@ -482,6 +482,15 @@ export interface SentryEventData {
 	server_name?: string;
 	[k: string]: unknown;
 }
+export interface EventNeighbors {
+	older_id?: string;
+	newer_id?: string;
+	oldest_id?: string;
+	latest_id?: string;
+	index: number;
+	total: number;
+}
+
 export interface EventDetail {
 	id: string;
 	event_id: string;
@@ -492,12 +501,26 @@ export interface EventDetail {
 	environment?: string;
 	release?: string;
 	data: SentryEventData;
+	neighbors?: EventNeighbors;
 }
 
 export interface TurningPoint {
 	kind: string;
 	release?: string;
 	at: string;
+}
+
+export interface IssueTagValue {
+	value: string;
+	count: number;
+	pct: number;
+}
+
+export interface IssueTagKey {
+	key: string;
+	total: number;
+	unique: number;
+	values: IssueTagValue[];
 }
 
 export interface Bucket {
@@ -974,6 +997,13 @@ export const api = {
 	getIssue: (id: string) => request<Issue>("GET", `/issues/${id}`),
 	latestEvent: (issueID: string) =>
 		request<EventDetail>("GET", `/issues/${issueID}/events/latest`),
+	getEvent: (issueID: string, eventID: string) =>
+		request<EventDetail>("GET", `/issues/${issueID}/events/${eventID}`),
+	issueTags: (issueID: string, top?: number) =>
+		request<IssueTagKey[]>(
+			"GET",
+			`/issues/${issueID}/tags${top ? `?top=${top}` : ""}`,
+		),
 	issueActivity: (id: string) =>
 		request<TurningPoint[]>("GET", `/issues/${id}/activity`),
 	issueStats: (id: string, hours = 24) =>

@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ type Repository interface {
 	Assign(ctx context.Context, id, assigneeID string) error
 	SetPriority(ctx context.Context, id, priority string) error
 	EnvironmentsFor(ctx context.Context, projectID string) ([]string, error)
+	TagDistribution(ctx context.Context, issueID string, top int) ([]TagKey, error)
 }
 
 type repo struct{ db *sql.DB }
@@ -162,6 +164,62 @@ func (r *repo) EnvironmentsFor(ctx context.Context, projectID string) ([]string,
 		out = append(out, v)
 	}
 	return out, rows.Err()
+}
+
+// TagDistribution returns each tag key's value distribution for an issue,
+// computed from the durable issue_tags rollup (survives event eviction). Values
+// are sorted by count desc and truncated to `top` per key; Pct is each value's
+// share of that key's total.
+func (r *repo) TagDistribution(ctx context.Context, issueID string, top int) ([]TagKey, error) {
+	if top <= 0 {
+		top = 10
+	}
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT key, value, times_seen FROM issue_tags WHERE issue_id = ?
+		 ORDER BY key ASC, times_seen DESC, value ASC`, issueID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []TagKey{}
+	idx := map[string]int{} // key → position in out
+	for rows.Next() {
+		var key, value string
+		var seen int64
+		if err := rows.Scan(&key, &value, &seen); err != nil {
+			return nil, err
+		}
+		i, ok := idx[key]
+		if !ok {
+			idx[key] = len(out)
+			i = len(out)
+			out = append(out, TagKey{Key: key})
+		}
+		out[i].Total += seen
+		out[i].Unique++
+		if len(out[i].Values) < top {
+			out[i].Values = append(out[i].Values, TagValue{Value: value, Count: seen})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Fill percentages now that each key's total is known; order keys by volume.
+	for i := range out {
+		for j := range out[i].Values {
+			if out[i].Total > 0 {
+				out[i].Values[j].Pct = float64(out[i].Values[j].Count) / float64(out[i].Total) * 100
+			}
+		}
+	}
+	sort.Slice(out, func(a, b int) bool {
+		if out[a].Total != out[b].Total {
+			return out[a].Total > out[b].Total
+		}
+		return out[a].Key < out[b].Key
+	})
+	return out, nil
 }
 
 func (r *repo) Get(ctx context.Context, id string) (*Issue, error) {

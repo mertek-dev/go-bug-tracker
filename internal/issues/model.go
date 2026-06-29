@@ -61,6 +61,21 @@ type Bucket struct {
 	Count int64
 }
 
+// TagKey is the value distribution of one tag key across an issue's events.
+type TagKey struct {
+	Key    string     // e.g. "browser"
+	Total  int64      // sum of times_seen across this key's values
+	Unique int        // distinct values seen
+	Values []TagValue // top values, highest count first
+}
+
+// TagValue is one value of a tag key with its share of the issue's events.
+type TagValue struct {
+	Value string
+	Count int64
+	Pct   float64 // count / key total * 100
+}
+
 // Sort options for the issue list.
 const (
 	SortLastSeen  = "last_seen"

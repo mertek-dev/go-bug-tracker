@@ -18,3 +18,13 @@ func (s *Service) LatestForIssue(ctx context.Context, issueID string) (*Event, e
 func (s *Service) Get(ctx context.Context, id string) (*Event, error) {
 	return s.repo.Get(ctx, id)
 }
+
+// GetForIssue returns one event by internal id, scoped to an issue.
+func (s *Service) GetForIssue(ctx context.Context, issueID, eventID string) (*Event, error) {
+	return s.repo.GetForIssue(ctx, issueID, eventID)
+}
+
+// Neighbors returns an event's older/newer/oldest/latest siblings + position.
+func (s *Service) Neighbors(ctx context.Context, issueID string, e *Event) (Neighbors, error) {
+	return s.repo.Neighbors(ctx, issueID, e.ReceivedAt.UnixMilli(), e.ID)
+}

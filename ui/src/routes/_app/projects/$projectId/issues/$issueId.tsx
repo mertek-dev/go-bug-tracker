@@ -1,5 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Eye, EyeOff } from "lucide-react";
+import {
+	Check,
+	ChevronLeft,
+	ChevronRight,
+	ChevronsLeft,
+	ChevronsRight,
+	Eye,
+	EyeOff,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { IssueComments } from "#/components/issue/IssueComments";
@@ -7,6 +15,7 @@ import { SeverityDot } from "#/components/issue/SeverityDot";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
 import { StatusBadge } from "#/components/issue/StatusBadge";
+import { TagDistribution } from "#/components/issue/TagDistribution";
 import { TraceWaterfall } from "#/components/issue/TraceWaterfall";
 import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
@@ -20,6 +29,7 @@ import {
 	type Bucket,
 	type EventDetail,
 	type Issue,
+	type IssueTagKey,
 	type SentryBreadcrumb,
 	type TurningPoint,
 	type User,
@@ -50,6 +60,7 @@ function IssueDetailPage() {
 	const [event, setEvent] = useState<EventDetail | null>(null);
 	const [activity, setActivity] = useState<TurningPoint[]>([]);
 	const [stats, setStats] = useState<Bucket[]>([]);
+	const [tagDist, setTagDist] = useState<IssueTagKey[]>([]);
 	const [users, setUsers] = useState<User[]>([]);
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -87,6 +98,10 @@ function IssueDetailPage() {
 			.then((s) => active && setStats(s ?? []))
 			.catch(() => {});
 		api
+			.issueTags(issueId)
+			.then((t) => active && setTagDist(t ?? []))
+			.catch(() => {});
+		api
 			.listUsers()
 			.then((u) => active && setUsers(u ?? []))
 			.catch(() => {});
@@ -117,12 +132,21 @@ function IssueDetailPage() {
 		}
 	}
 
+	// Event-to-event navigation: load a specific event of this issue.
+	async function goEvent(eventID?: string) {
+		if (!eventID) return;
+		try {
+			setEvent(await api.getEvent(issueId, eventID));
+		} catch {
+			/* keep current event */
+		}
+	}
+
 	if (error && !issue)
 		return <div className="p-3 sm:p-4 text-error text-sm">{error}</div>;
 	if (!issue) return <FullscreenSpinner />;
 
 	const exceptions = event?.data?.exception?.values ?? [];
-	const tags = event?.data?.tags ?? {};
 	const breadcrumbs = event?.data?.breadcrumbs?.values ?? [];
 	const contexts = event?.data?.contexts ?? {};
 	const request = event?.data?.request;
@@ -246,7 +270,47 @@ function IssueDetailPage() {
 			</Card>
 
 			<section className="mt-6">
-				<h2 className="mb-3 font-medium text-sm">{m.issue_stacktrace()}</h2>
+				<div className="mb-3 flex items-center justify-between gap-3">
+					<h2 className="font-medium text-sm">{m.issue_stacktrace()}</h2>
+					{event?.neighbors && event.neighbors.total > 1 ? (
+						<div className="flex items-center gap-1">
+							<EventNavButton
+								label={m.issue_event_oldest()}
+								disabled={!event.neighbors.older_id}
+								onClick={() => goEvent(event.neighbors?.oldest_id)}
+							>
+								<ChevronsLeft className="size-4" />
+							</EventNavButton>
+							<EventNavButton
+								label={m.issue_event_older()}
+								disabled={!event.neighbors.older_id}
+								onClick={() => goEvent(event.neighbors?.older_id)}
+							>
+								<ChevronLeft className="size-4" />
+							</EventNavButton>
+							<span className="px-1 text-muted text-xs tabular-nums">
+								{m.issue_event_position({
+									index: event.neighbors.index,
+									total: event.neighbors.total,
+								})}
+							</span>
+							<EventNavButton
+								label={m.issue_event_newer()}
+								disabled={!event.neighbors.newer_id}
+								onClick={() => goEvent(event.neighbors?.newer_id)}
+							>
+								<ChevronRight className="size-4" />
+							</EventNavButton>
+							<EventNavButton
+								label={m.issue_event_latest()}
+								disabled={!event.neighbors.newer_id}
+								onClick={() => goEvent(event.neighbors?.latest_id)}
+							>
+								<ChevronsRight className="size-4" />
+							</EventNavButton>
+						</div>
+					) : null}
+				</div>
 				{exceptions.length > 0 ? (
 					<Stacktrace exceptions={exceptions} />
 				) : (
@@ -254,19 +318,10 @@ function IssueDetailPage() {
 				)}
 			</section>
 
-			{Object.keys(tags).length > 0 ? (
+			{tagDist.length > 0 ? (
 				<section className="mt-6">
 					<h2 className="mb-2 font-medium text-sm">{m.issue_tags()}</h2>
-					<div className="flex flex-wrap gap-1.5">
-						{Object.entries(tags).map(([k, v]) => (
-							<span
-								key={k}
-								className="rounded border border-border bg-surface px-2 py-1 font-mono text-muted text-xs"
-							>
-								<span className="text-fg">{k}</span>: {String(v)}
-							</span>
-						))}
-					</div>
+					<TagDistribution tags={tagDist} />
 				</section>
 			) : null}
 
@@ -534,5 +589,30 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
 			<div className="text-muted text-xs">{label}</div>
 			<div className="mt-0.5 font-medium text-sm">{value}</div>
 		</div>
+	);
+}
+
+function EventNavButton({
+	label,
+	disabled,
+	onClick,
+	children,
+}: {
+	label: string;
+	disabled?: boolean;
+	onClick: () => void;
+	children: ReactNode;
+}) {
+	return (
+		<button
+			type="button"
+			aria-label={label}
+			title={label}
+			disabled={disabled}
+			onClick={onClick}
+			className="rounded p-1 text-muted hover:bg-elevated hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
+		>
+			{children}
+		</button>
 	);
 }

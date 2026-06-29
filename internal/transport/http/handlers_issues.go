@@ -97,6 +97,15 @@ func (s *Server) handleGetIssue(c *fiber.Ctx) error {
 	return ok(c, toIssueView(*i))
 }
 
+type neighborsView struct {
+	OlderID  string `json:"older_id,omitempty"`
+	NewerID  string `json:"newer_id,omitempty"`
+	OldestID string `json:"oldest_id,omitempty"`
+	LatestID string `json:"latest_id,omitempty"`
+	Index    int    `json:"index"`
+	Total    int    `json:"total"`
+}
+
 type eventView struct {
 	ID          string          `json:"id"`
 	EventID     string          `json:"event_id"`
@@ -107,6 +116,7 @@ type eventView struct {
 	Environment string          `json:"environment,omitempty"`
 	Release     string          `json:"release,omitempty"`
 	Data        json.RawMessage `json:"data"`
+	Neighbors   *neighborsView  `json:"neighbors,omitempty"`
 }
 
 func toEventView(e *events.Event) eventView {
@@ -119,6 +129,20 @@ func toEventView(e *events.Event) eventView {
 		Timestamp: e.Timestamp.UTC().Format(time.RFC3339), Level: e.Level, Platform: e.Platform,
 		Environment: e.Environment, Release: e.Release, Data: data,
 	}
+}
+
+// withNeighbors attaches event-to-event navigation to a view (best-effort: a
+// neighbor lookup failure just omits navigation rather than failing the read).
+func (s *Server) withNeighbors(c *fiber.Ctx, issueID string, e *events.Event, v eventView) eventView {
+	n, err := s.events.Neighbors(c.UserContext(), issueID, e)
+	if err != nil {
+		return v
+	}
+	v.Neighbors = &neighborsView{
+		OlderID: n.OlderID, NewerID: n.NewerID, OldestID: n.OldestID,
+		LatestID: n.LatestID, Index: n.Index, Total: n.Total,
+	}
+	return v
 }
 
 func issueUserID(c *fiber.Ctx) string {
@@ -237,6 +261,38 @@ func (s *Server) handleBatchIssueStats(c *fiber.Ctx) error {
 	return ok(c, out)
 }
 
+type tagValueView struct {
+	Value string  `json:"value"`
+	Count int64   `json:"count"`
+	Pct   float64 `json:"pct"`
+}
+
+type tagKeyView struct {
+	Key    string         `json:"key"`
+	Total  int64          `json:"total"`
+	Unique int            `json:"unique"`
+	Values []tagValueView `json:"values"`
+}
+
+// handleIssueTags returns the tag value distribution for an issue (percent
+// breakdown per key, top values first).
+func (s *Server) handleIssueTags(c *fiber.Ctx) error {
+	top, _ := strconv.Atoi(c.Query("top"))
+	keys, err := s.issues.TagDistribution(c.UserContext(), c.Params("id"), top)
+	if err != nil {
+		return err
+	}
+	out := make([]tagKeyView, 0, len(keys))
+	for _, k := range keys {
+		vals := make([]tagValueView, 0, len(k.Values))
+		for _, v := range k.Values {
+			vals = append(vals, tagValueView{Value: v.Value, Count: v.Count, Pct: v.Pct})
+		}
+		out = append(out, tagKeyView{Key: k.Key, Total: k.Total, Unique: k.Unique, Values: vals})
+	}
+	return ok(c, out)
+}
+
 type turningPointView struct {
 	Kind    string `json:"kind"`
 	Release string `json:"release,omitempty"`
@@ -286,12 +342,27 @@ func mapIssueError(err error) error {
 }
 
 func (s *Server) handleLatestEvent(c *fiber.Ctx) error {
-	e, err := s.events.LatestForIssue(c.UserContext(), c.Params("id"))
+	issueID := c.Params("id")
+	e, err := s.events.LatestForIssue(c.UserContext(), issueID)
 	if err != nil {
 		if errors.Is(err, events.ErrEventNotFound) {
 			return apiErr(fiber.StatusNotFound, "event_not_found", "no events for this issue")
 		}
 		return err
 	}
-	return ok(c, toEventView(e))
+	return ok(c, s.withNeighbors(c, issueID, e, toEventView(e)))
+}
+
+// handleIssueEvent returns a specific event of an issue (for event-to-event
+// navigation) with its neighbor ids.
+func (s *Server) handleIssueEvent(c *fiber.Ctx) error {
+	issueID := c.Params("id")
+	e, err := s.events.GetForIssue(c.UserContext(), issueID, c.Params("eventId"))
+	if err != nil {
+		if errors.Is(err, events.ErrEventNotFound) {
+			return apiErr(fiber.StatusNotFound, "event_not_found", "event not found")
+		}
+		return err
+	}
+	return ok(c, s.withNeighbors(c, issueID, e, toEventView(e)))
 }

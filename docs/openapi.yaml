@@ -1888,7 +1888,7 @@ paths:
   /api/_/issues/{id}/events/latest:
     get:
       tags: [events]
-      summary: Latest event for an issue (full payload)
+      summary: Latest event for an issue (full payload + event-to-event neighbors)
       security: [{ sessionCookie: [] }, { bearerToken: [] }]
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
@@ -1899,6 +1899,24 @@ paths:
               schema:
                 type: object
                 properties: { data: { $ref: "#/components/schemas/Event" } }
+
+  /api/_/issues/{id}/events/{eventId}:
+    get:
+      tags: [events]
+      summary: A specific event of an issue (event-to-event navigation), with neighbor ids
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: eventId, in: path, required: true, schema: { type: string }, description: "internal event id" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Event" } }
+        "404": { description: Not found }
 
 components:
   parameters:
@@ -2428,6 +2446,16 @@ components:
         environment: { type: string, nullable: true }
         release: { type: string, nullable: true }
         data: { type: object, additionalProperties: true, description: "raw Sentry v7 event JSON" }
+        neighbors:
+          type: object
+          description: "Event-to-event navigation within the issue (oldest→newest)."
+          properties:
+            older_id: { type: string }
+            newer_id: { type: string }
+            oldest_id: { type: string }
+            latest_id: { type: string }
+            index: { type: integer, description: "1-based position from oldest" }
+            total: { type: integer }
     TurningPoint:
       type: object
       description: "A milestone in an issue's lifecycle."

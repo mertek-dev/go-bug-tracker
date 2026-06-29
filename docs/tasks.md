@@ -248,8 +248,19 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] **Sentry-style issue list redesign**: columnar table (Issue · Last Seen · Age · Trend · Events · Users · Priority · Assignee) with centered columns + header separators, platform monogram badge, `SLUG-shortid` label, per-issue sparkline Trend with 24h/14d toggle + New/Ongoing, icon-only priority control, inline assignee picker, compact/short-age formatters, batch sparkline endpoint (`GET /projects/:id/issue-stats`). — **headless-verified**
 - [x] **hoverable trend tooltips**: shared `Bars` component (per-bucket hover → localized time + event count, hovered bar highlighted) used by both the list Trend column and the issue-detail volume sparkline. — **headless-verified**
 - [x] migration **0016** (`issues.platform`, `events.user_id`): split out of 0015 because 0015 had already shipped to dev DBs before those columns were added — keeps fresh + already-migrated DBs converging.
-- [ ] **event-to-event navigation** on detail (older/newer/first/latest/recommended)
-- [ ] **tag value distribution** (percent breakdown per tag) + dedicated Tags view (All/Custom/Application/Client/Other) + top-tags sidebar
+- [x] **event-to-event navigation** on detail (oldest/older/newer/latest): events repo `Neighbors`
+  (older/newer/oldest/latest ids + 1-based index/total over `(received_at, id)`) + `GetForIssue`
+  (issue-scoped fetch); `GET /issues/:id/events/:eventId` + `latest` now carry a `neighbors` block;
+  issue-detail nav bar (‹‹ ‹ "Event N of M" › ››) fetches the chosen event. Tests (neighbors incl.
+  same-ms tie-break, cross-issue scoping). OpenAPI + i18n en+vi. — **live-verified** (API + UI paging
+  3→2→1 with ends disabled). _Sentry's "recommended" event heuristic deferred._
+- [x] **tag value distribution** (percent breakdown per tag): `GET /issues/:id/tags` →
+  `issues.TagDistribution` over the durable `issue_tags` rollup (per-key total + unique count + top
+  values by `times_seen` with each value's % share; one query grouped in Go; survives event
+  eviction). Issue-detail **Tags** panel replaced the per-event chips with `TagDistribution` cards
+  (per key: value label · proportional bar · %), `+N more` when truncated. Test (totals, pct math,
+  top-truncation, cross-issue scoping). OpenAPI + i18n en+vi. — **live-verified** (browser 60/20/20,
+  env 100%). _Deferred: the All/Custom/Application/Client/Other category tabs + a separate Tags page._
 - [ ] per-issue events+users **time-series chart** w/ environment + date-range filters (upgrade 24h sparkline)
 - [x] **Sentry-style issues toolbar** — project selector (w/ platform brand icon), environment filter (`GET /projects/:id/environments`), **date-range filter** (relative presets incl. *Last hour* + absolute custom-range calendar w/ start/end time → `since`/`until` epoch-ms), token-chip query builder w/ autosuggest, **sort** (Last Seen / Age / Trends / Events / Users; offset pagination + windowed-trend sort in the repo), and **Save as**. Only the project switcher carries a button icon. — **headless-verified**
 - [x] **date-range filter (absolute + sub-day)**: `since`/`until` epoch-ms params on `GET /issues` (`ListFilter.UntilMS`); dependency-free two-month range calendar (`ui/.../calendar-range.tsx`) + relative presets in `lib/timerange.ts`; saved searches persist the window in minutes (`period_minutes`, migration 0021). — **headless-verified**
@@ -267,8 +278,19 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 **last-visited project** (`lib/lastProject.ts`, localStorage `{id,name}`) and renders its sub-nav
 on non-project routes (`/settings`, `/dashboard`) too, so it no longer collapses when you navigate
 away from a project. — **headless-verified**
-- [ ] **event-to-event navigation** on detail (older/newer/first/latest/recommended)
-- [ ] **tag value distribution** (percent breakdown per tag) + dedicated Tags view (All/Custom/Application/Client/Other) + top-tags sidebar
+- [x] **event-to-event navigation** on detail (oldest/older/newer/latest): events repo `Neighbors`
+  (older/newer/oldest/latest ids + 1-based index/total over `(received_at, id)`) + `GetForIssue`
+  (issue-scoped fetch); `GET /issues/:id/events/:eventId` + `latest` now carry a `neighbors` block;
+  issue-detail nav bar (‹‹ ‹ "Event N of M" › ››) fetches the chosen event. Tests (neighbors incl.
+  same-ms tie-break, cross-issue scoping). OpenAPI + i18n en+vi. — **live-verified** (API + UI paging
+  3→2→1 with ends disabled). _Sentry's "recommended" event heuristic deferred._
+- [x] **tag value distribution** (percent breakdown per tag): `GET /issues/:id/tags` →
+  `issues.TagDistribution` over the durable `issue_tags` rollup (per-key total + unique count + top
+  values by `times_seen` with each value's % share; one query grouped in Go; survives event
+  eviction). Issue-detail **Tags** panel replaced the per-event chips with `TagDistribution` cards
+  (per key: value label · proportional bar · %), `+N more` when truncated. Test (totals, pct math,
+  top-truncation, cross-issue scoping). OpenAPI + i18n en+vi. — **live-verified** (browser 60/20/20,
+  env 100%). _Deferred: the All/Custom/Application/Client/Other category tabs + a separate Tags page._
 - [ ] per-issue events+users **time-series chart** w/ environment + date-range filters (upgrade 24h sparkline)
 - [ ] **seen-by / participants / subscriptions** + `@mention` in comments
 - [ ] tests + i18n + OpenAPI

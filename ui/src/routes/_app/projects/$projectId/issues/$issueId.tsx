@@ -465,7 +465,10 @@ function IssueDetailPage() {
 							) : null}
 						</div>
 						{exceptions.length > 0 ? (
-							<Stacktrace exceptions={exceptions} />
+							<Stacktrace
+								exceptions={exceptions}
+								codeMapping={project?.code_mapping}
+							/>
 						) : (
 							<p className="text-muted text-sm">{m.issue_no_event()}</p>
 						)}

@@ -36,6 +36,7 @@ type projectView struct {
 	ScrubRegexes       []string        `json:"scrub_regexes"`
 	InboundFilters     json.RawMessage `json:"inbound_filters"`
 	GroupingConfig     json.RawMessage `json:"grouping_config"`
+	CodeMapping        json.RawMessage `json:"code_mapping"`
 	Keys               []keyView       `json:"keys,omitempty"`
 	CreatedAt          string          `json:"created_at"`
 }
@@ -55,6 +56,7 @@ func (s *Server) projectView(p *projects.Project) projectView {
 		ScrubRegexes:       emptyIfNil(p.ScrubRegexes),
 		InboundFilters:     rawJSONOrEmpty(p.InboundFilters),
 		GroupingConfig:     rawJSONOrEmpty(p.GroupingConfig),
+		CodeMapping:        rawJSONOrEmpty(p.CodeMapping),
 		CreatedAt:          p.CreatedAt.UTC().Format(time.RFC3339),
 	}
 	for _, k := range p.Keys {
@@ -144,8 +146,14 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 			Fields   []string `json:"fields"`
 			Regexes  []string `json:"regexes"`
 		} `json:"scrub"`
-		InboundFilters *inboundfilter.Config `json:"inbound_filters"`
+		InboundFilters *inboundfilter.Config  `json:"inbound_filters"`
 		GroupingConfig *issues.GroupingConfig `json:"grouping_config"`
+		CodeMapping    *struct {
+			Provider   string `json:"provider"`
+			RepoURL    string `json:"repo_url"`
+			Branch     string `json:"branch"`
+			PathPrefix string `json:"path_prefix"`
+		} `json:"code_mapping"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
@@ -153,7 +161,8 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	id := c.Params("id")
 	if body.Name == nil && body.Slug == nil && body.TeamID == nil && body.Platform == nil &&
-		body.Scrub == nil && body.InboundFilters == nil && body.GroupingConfig == nil {
+		body.Scrub == nil && body.InboundFilters == nil && body.GroupingConfig == nil &&
+		body.CodeMapping == nil {
 		return apiErr(fiber.StatusUnprocessableEntity, "no_op", "nothing to update")
 	}
 
@@ -209,6 +218,14 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 	if body.GroupingConfig != nil {
 		raw, _ := json.Marshal(body.GroupingConfig)
 		if p, err = s.projects.SetGroupingConfig(ctx, id, string(raw)); err != nil {
+			return mapProjectError(err)
+		}
+	}
+
+	// Code-mapping config (frame path → repo for "open in repo" links).
+	if body.CodeMapping != nil {
+		raw, _ := json.Marshal(body.CodeMapping)
+		if p, err = s.projects.SetCodeMapping(ctx, id, string(raw)); err != nil {
 			return mapProjectError(err)
 		}
 	}

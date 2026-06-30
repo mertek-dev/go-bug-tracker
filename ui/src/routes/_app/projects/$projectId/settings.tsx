@@ -109,7 +109,103 @@ function ProjectSettingsPage() {
 			<InboundFiltersSection project={project} onSaved={setProject} />
 
 			<GroupingSection project={project} onSaved={setProject} />
+
+			<CodeMappingSection project={project} onSaved={setProject} />
 		</div>
+	);
+}
+
+function CodeMappingSection({
+	project,
+	onSaved,
+}: {
+	project: Project;
+	onSaved: (p: Project) => void;
+}) {
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	const c = project.code_mapping ?? {};
+	const [provider, setProvider] = useState<string>(c.provider || "github");
+	const [repoUrl, setRepoUrl] = useState(c.repo_url ?? "");
+	const [branch, setBranch] = useState(c.branch ?? "");
+	const [pathPrefix, setPathPrefix] = useState(c.path_prefix ?? "");
+	const [busy, setBusy] = useState(false);
+	const [msg, setMsg] = useState("");
+
+	async function save() {
+		setBusy(true);
+		setMsg("");
+		try {
+			const updated = await api.updateProject(project.id, {
+				code_mapping: {
+					provider: provider as "github" | "gitlab",
+					repo_url: repoUrl.trim(),
+					branch: branch.trim(),
+					path_prefix: pathPrefix.trim(),
+				},
+			});
+			onSaved(updated);
+			setMsg(m.project_saved());
+		} catch {
+			setMsg(m.common_error_network());
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<section className="mt-8">
+			<h2 className="font-medium text-sm">{m.codemap_title()}</h2>
+			<p className="mt-1 text-muted text-sm">{m.codemap_desc()}</p>
+			{isAdmin ? (
+				<div className="mt-3 max-w-md space-y-4">
+					<Field id="cm-provider" label={m.codemap_provider()}>
+						<Select
+							id="cm-provider"
+							value={provider}
+							onChange={(e) => setProvider(e.target.value)}
+						>
+							<option value="github">GitHub</option>
+							<option value="gitlab">GitLab</option>
+						</Select>
+					</Field>
+					<Field id="cm-repo" label={m.codemap_repo_url()}>
+						<Input
+							id="cm-repo"
+							value={repoUrl}
+							onChange={(e) => setRepoUrl(e.target.value)}
+							placeholder="https://github.com/org/repo"
+						/>
+					</Field>
+					<Field id="cm-branch" label={m.codemap_branch()}>
+						<Input
+							id="cm-branch"
+							value={branch}
+							onChange={(e) => setBranch(e.target.value)}
+							placeholder="main"
+						/>
+					</Field>
+					<Field id="cm-prefix" label={m.codemap_path_prefix()}>
+						<Input
+							id="cm-prefix"
+							value={pathPrefix}
+							onChange={(e) => setPathPrefix(e.target.value)}
+							className="font-mono"
+							placeholder="/app/"
+						/>
+					</Field>
+					<div className="flex items-center gap-3">
+						<Button onClick={save} disabled={busy}>
+							{m.common_save()}
+						</Button>
+						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+					</div>
+				</div>
+			) : (
+				<Card className="mt-2 px-4 py-3 text-muted text-sm">
+					{project.code_mapping?.repo_url ? m.codemap_on() : m.codemap_off()}
+				</Card>
+			)}
+		</section>
 	);
 }
 

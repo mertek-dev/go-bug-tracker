@@ -416,6 +416,13 @@ export interface GroupingConfig {
 	parameterize_message?: boolean;
 }
 
+export interface CodeMapping {
+	provider?: "github" | "gitlab" | "";
+	repo_url?: string;
+	branch?: string;
+	path_prefix?: string;
+}
+
 export interface Project {
 	id: string;
 	project_number: number;
@@ -430,6 +437,7 @@ export interface Project {
 	scrub_regexes: string[];
 	inbound_filters: InboundFilters;
 	grouping_config: GroupingConfig;
+	code_mapping: CodeMapping;
 	keys?: ProjectKey[];
 	created_at: string;
 }
@@ -487,6 +495,8 @@ export interface SentryFrame {
 	pre_context?: string[];
 	post_context?: string[];
 	resolved?: boolean;
+	// Local variables captured at this frame (when the SDK sends them).
+	vars?: Record<string, unknown>;
 }
 export interface SentryException {
 	type?: string;
@@ -833,6 +843,7 @@ export const api = {
 			scrub?: { defaults: boolean; fields: string[]; regexes: string[] };
 			inbound_filters?: InboundFilters;
 			grouping_config?: GroupingConfig;
+			code_mapping?: CodeMapping;
 		},
 	) => request<Project>("PATCH", `/projects/${id}`, b),
 	listArtifacts: (projectID: string, release: string) =>

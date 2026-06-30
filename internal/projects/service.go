@@ -201,6 +201,14 @@ func (s *Service) SetGroupingConfig(ctx context.Context, id, configJSON string) 
 	return s.Get(ctx, id)
 }
 
+// SetCodeMapping updates a project's code-mapping config (raw JSON).
+func (s *Service) SetCodeMapping(ctx context.Context, id, configJSON string) (*Project, error) {
+	if err := s.repo.SetCodeMapping(ctx, id, configJSON); err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, id)
+}
+
 // DSN renders the Sentry DSN for a project key:
 // {scheme}://{sentry_key}@{host}/{project_number}
 func (s *Service) DSN(p Project, key ProjectKey) string {

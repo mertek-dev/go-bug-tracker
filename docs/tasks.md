@@ -402,9 +402,14 @@ away from a project. — **headless-verified**
 - [ ] tests + i18n + OpenAPI
 
 ## Phase 15 — Source context & integrations (Sentry gap)
-- [ ] **code mapping**: frame path → repo (GitHub/GitLab) + "open in repo" links on frames
+- [x] **code mapping**: per-project config (migration 0036 `projects.code_mapping` JSON — provider
+  github/gitlab + repo URL + branch + path-prefix strip) via project GET/PATCH + a **Code mapping**
+  settings section; `lib/codemap.repoFrameUrl` builds the blob URL and the `Stacktrace` renders an
+  **"open in repo"** link per frame. vitest (6 cases) + OpenAPI (CodeMapping schema) + i18n. — **headless-verified**
 - [ ] **suspect commits**: release commits → blame likely-causing commit/author (needs Phase 6)
-- [ ] **stack-frame local variables** (`vars`) rendering
+- [x] **stack-frame local variables** (`vars`) rendering — collapsible "Local variables (N)" panel per
+  frame in the `Stacktrace` (values rendered as text/compact-JSON); passed through from the raw event
+  payload (`SentryFrame.vars`). i18n. — **headless-verified**
 - [ ] **event attachments & screenshots** (store via blob store + view)
 - [ ] **external issue trackers** (GitHub/Jira/Linear create+link) — ⚠️ reverses a product-vision non-goal; confirm scope first
 - [ ] tests + i18n + OpenAPI
@@ -426,3 +431,4 @@ away from a project. — **headless-verified**
 - [ ] **geo/IP enrichment** of the user context
 - [ ] richer **breadcrumb rendering** (search + level/type filter + structured fetch/http/db)
 - [ ] **resolve-in-next-release**
+- [ ] **"View raw JSON"** link on an event — show/download the full raw event payload (the complete `data`)

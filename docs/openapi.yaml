@@ -758,6 +758,7 @@ paths:
                 team_id: { type: string, description: "owning team id" }
                 inbound_filters: { $ref: "#/components/schemas/InboundFilters" }
                 grouping_config: { $ref: "#/components/schemas/GroupingConfig" }
+                code_mapping: { $ref: "#/components/schemas/CodeMapping" }
       responses:
         "200":
           description: OK
@@ -2262,6 +2263,7 @@ components:
         retention_max_events: { type: integer }
         inbound_filters: { $ref: "#/components/schemas/InboundFilters" }
         grouping_config: { $ref: "#/components/schemas/GroupingConfig" }
+        code_mapping: { $ref: "#/components/schemas/CodeMapping" }
         keys:
           type: array
           items: { $ref: "#/components/schemas/ProjectKey" }
@@ -2281,6 +2283,14 @@ components:
               value: { type: string }
               transaction: { type: string }
               fingerprint: { type: array, items: { type: string } }
+    CodeMapping:
+      type: object
+      description: "Maps stack-frame paths to a source repo for \"open in repo\" links."
+      properties:
+        provider: { type: string, enum: [github, gitlab, ""] }
+        repo_url: { type: string, description: "e.g. https://github.com/org/repo" }
+        branch: { type: string, description: "default main" }
+        path_prefix: { type: string, description: "stripped from the frame path before linking" }
     InboundFilters:
       type: object
       description: "Per-project rules dropping known-noise events before storage."

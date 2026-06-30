@@ -22,6 +22,7 @@ type Project struct {
 	ScrubRegexes       []string // extra value regexes to redact
 	InboundFilters     string   // inbound-filter config as raw JSON ("{}" when unset)
 	GroupingConfig     string   // server-side grouping config as raw JSON ("{}" when unset)
+	CodeMapping        string   // code-mapping config as raw JSON ("{}" when unset)
 	CreatedAt          time.Time
 
 	Keys []ProjectKey // populated on detail reads

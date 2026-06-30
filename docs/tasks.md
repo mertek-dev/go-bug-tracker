@@ -406,7 +406,12 @@ away from a project. — **headless-verified**
   github/gitlab + repo URL + branch + path-prefix strip) via project GET/PATCH + a **Code mapping**
   settings section; `lib/codemap.repoFrameUrl` builds the blob URL and the `Stacktrace` renders an
   **"open in repo"** link per frame. vitest (6 cases) + OpenAPI (CodeMapping schema) + i18n. — **headless-verified**
-- [ ] **suspect commits**: release commits → blame likely-causing commit/author (needs Phase 6)
+- [x] **suspect commits**: commits pushed to a release (migration 0038 `release_commits` w/ changed
+  files as JSON) via `POST /releases/:id/commits`; `GET /issues/:id/suspect-commits` blames the issue's
+  first-release commits whose files match its in-app stack frames (basename match across path prefixes,
+  ranked by match count). UI: **Suspect commits** panel on the issue detail. Go tests (set/list/replace +
+  suspect ranking) + OpenAPI + i18n. — **end-to-end + headless-verified** (commit touching handler.go
+  blamed; unrelated commit excluded).
 - [x] **stack-frame local variables** (`vars`) rendering — collapsible "Local variables (N)" panel per
   frame in the `Stacktrace` (values rendered as text/compact-JSON); passed through from the raw event
   payload (`SentryFrame.vars`). i18n. — **headless-verified**

@@ -374,6 +374,8 @@
   "issue_grouping": "Nhóm",
   "issue_similar": "Vấn đề tương tự",
   "issue_attachments": "Tệp đính kèm",
+  "issue_suspect_commits": "Commit khả nghi",
+  "issue_suspect_files": "{count} tệp khớp",
   "grouping_method": "Nhóm theo",
   "grouping_method_default": "Mặc định",
   "grouping_method_custom": "Fingerprint tùy chỉnh",

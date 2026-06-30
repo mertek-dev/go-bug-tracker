@@ -25,6 +25,7 @@ import { PriorityControl } from "#/components/issue/PriorityControl";
 import { SimilarIssues } from "#/components/issue/SimilarIssues";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
+import { SuspectCommits } from "#/components/issue/SuspectCommits";
 import { TagDistribution } from "#/components/issue/TagDistribution";
 import { TraceWaterfall } from "#/components/issue/TraceWaterfall";
 import { Button } from "#/components/ui/button";
@@ -730,6 +731,8 @@ function IssueDetailPage() {
 								<IssuePeople people={people} />
 							</section>
 						) : null}
+
+						<SuspectCommits issueId={issueId} />
 
 						<SimilarIssues projectId={projectId} issueId={issueId} />
 					</div>

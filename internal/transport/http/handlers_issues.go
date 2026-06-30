@@ -523,6 +523,83 @@ func (s *Server) handleLatestEvent(c *fiber.Ctx) error {
 	return ok(c, s.withGrouping(c, e, s.withNeighbors(c, issueID, e, toEventView(e))))
 }
 
+type suspectCommitView struct {
+	SHA          string   `json:"sha"`
+	AuthorName   string   `json:"author_name"`
+	AuthorEmail  string   `json:"author_email"`
+	Message      string   `json:"message"`
+	MatchedFiles []string `json:"matched_files"`
+}
+
+// handleSuspectCommits blames the likely-causing commit(s): for the issue's
+// first-seen release, the commits whose changed files match the issue's in-app
+// stack frames.
+func (s *Server) handleSuspectCommits(c *fiber.Ctx) error {
+	iss, err := s.issues.Get(c.UserContext(), c.Params("id"))
+	if err != nil {
+		if errors.Is(err, issues.ErrIssueNotFound) {
+			return apiErr(fiber.StatusNotFound, "issue_not_found", "issue not found")
+		}
+		return err
+	}
+	empty := []suspectCommitView{}
+	if iss.FirstRelease == "" {
+		return ok(c, empty)
+	}
+	rel, err := s.releases.ByVersion(c.UserContext(), iss.ProjectID, iss.FirstRelease)
+	if err != nil {
+		return ok(c, empty) // unknown release → no suspects
+	}
+	// Collect the in-app frame files from the latest event.
+	var frameFiles []string
+	if e, err := s.events.LatestForIssue(c.UserContext(), iss.ID); err == nil {
+		if se, perr := sentry.ParseEvent([]byte(e.Data)); perr == nil {
+			frameFiles = inAppFrameFiles(se)
+		}
+	}
+	suspects, err := s.releases.SuspectCommits(c.UserContext(), rel.ID, frameFiles)
+	if err != nil {
+		return err
+	}
+	views := make([]suspectCommitView, 0, len(suspects))
+	for _, sc := range suspects {
+		views = append(views, suspectCommitView{
+			SHA: sc.SHA, AuthorName: sc.AuthorName, AuthorEmail: sc.AuthorEmail,
+			Message: sc.Message, MatchedFiles: sc.MatchedFiles,
+		})
+	}
+	return ok(c, views)
+}
+
+// inAppFrameFiles collects the filenames of in-app frames across an event's
+// exceptions (used to match suspect commits).
+func inAppFrameFiles(e *sentry.Event) []string {
+	var files []string
+	seen := map[string]bool{}
+	if e.Exception == nil {
+		return files
+	}
+	for _, ex := range e.Exception.Values {
+		if ex.Stacktrace == nil {
+			continue
+		}
+		for _, f := range ex.Stacktrace.Frames {
+			if f.InApp != nil && !*f.InApp {
+				continue
+			}
+			name := f.Filename
+			if name == "" {
+				name = f.AbsPath
+			}
+			if name != "" && !seen[name] {
+				seen[name] = true
+				files = append(files, name)
+			}
+		}
+	}
+	return files
+}
+
 // handleSimilarIssues returns issues that look related to this one (heuristic).
 func (s *Server) handleSimilarIssues(c *fiber.Ctx) error {
 	sims, err := s.issues.Similar(c.UserContext(), c.Params("id"), 5)

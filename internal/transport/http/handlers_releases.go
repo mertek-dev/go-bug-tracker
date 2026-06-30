@@ -146,6 +146,42 @@ func (s *Server) handleCreateDeploy(c *fiber.Ctx) error {
 	return ok(c, toDeployView(*d))
 }
 
+// handleSetReleaseCommits replaces a release's commit list (pushed by CI).
+func (s *Server) handleSetReleaseCommits(c *fiber.Ctx) error {
+	r, err := s.releases.Get(c.UserContext(), c.Params("id"))
+	if err != nil {
+		if errors.Is(err, releases.ErrNotFound) {
+			return apiErr(fiber.StatusNotFound, "release_not_found", "release not found")
+		}
+		return err
+	}
+	var body struct {
+		Commits []struct {
+			SHA         string   `json:"sha"`
+			AuthorName  string   `json:"author_name"`
+			AuthorEmail string   `json:"author_email"`
+			Message     string   `json:"message"`
+			Files       []string `json:"files"`
+			Timestamp   string   `json:"timestamp"`
+		} `json:"commits"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	in := make([]releases.CommitInput, 0, len(body.Commits))
+	for _, c := range body.Commits {
+		in = append(in, releases.CommitInput{
+			SHA: c.SHA, AuthorName: c.AuthorName, AuthorEmail: c.AuthorEmail,
+			Message: c.Message, Files: c.Files, CommittedAt: parseRFC3339Ptr(c.Timestamp),
+		})
+	}
+	if err := s.releases.SetCommits(c.UserContext(), r.ID, in); err != nil {
+		return err
+	}
+	s.recordAudit(c, "release.set_commits", "release", r.ID, r.Version)
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
 func parseRFC3339Ptr(s string) *time.Time {
 	if s == "" {
 		return nil

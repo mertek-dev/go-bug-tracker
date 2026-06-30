@@ -558,6 +558,14 @@ export interface GroupingInfo {
 	components: GroupingComponent[];
 }
 
+export interface SuspectCommit {
+	sha: string;
+	author_name: string;
+	author_email: string;
+	message: string;
+	matched_files: string[];
+}
+
 export interface EventAttachment {
 	id: string;
 	name: string;
@@ -1170,6 +1178,8 @@ export const api = {
 			"GET",
 			`/projects/${projectId}/events/${eventId}/attachments`,
 		),
+	suspectCommits: (issueId: string) =>
+		request<SuspectCommit[]>("GET", `/issues/${issueId}/suspect-commits`),
 	mergeIssues: (targetId: string, sourceIds: string[]) =>
 		request<Issue>("POST", `/issues/${targetId}/merge`, {
 			source_ids: sourceIds,

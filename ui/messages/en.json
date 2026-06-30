@@ -374,6 +374,8 @@
   "issue_grouping": "Grouping",
   "issue_similar": "Similar issues",
   "issue_attachments": "Attachments",
+  "issue_suspect_commits": "Suspect commits",
+  "issue_suspect_files": "{count} matching files",
   "grouping_method": "Grouped by",
   "grouping_method_default": "Default",
   "grouping_method_custom": "Custom fingerprint",

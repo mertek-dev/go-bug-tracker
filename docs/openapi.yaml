@@ -1581,6 +1581,35 @@ paths:
                 properties:
                   data: { type: array, items: { $ref: "#/components/schemas/UptimeResult" } }
 
+  /api/_/releases/{id}/commits:
+    post:
+      tags: [releases]
+      summary: Replace a release's commit list (pushed by CI) for suspect-commit blame
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commits]
+              properties:
+                commits:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      sha: { type: string }
+                      author_name: { type: string }
+                      author_email: { type: string }
+                      message: { type: string }
+                      files: { type: array, items: { type: string }, description: "changed file paths" }
+                      timestamp: { type: string, format: date-time }
+      responses:
+        "204": { description: Commits replaced }
+        "404": { $ref: "#/components/responses/Error" }
+
   /api/_/releases/{id}/deploys:
     get:
       tags: [releases]
@@ -1946,6 +1975,32 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/TurningPoint" }
+
+  /api/_/issues/{id}/suspect-commits:
+    get:
+      tags: [issues]
+      summary: Likely-causing commits — first-release commits touching the issue's in-app frames
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK (ranked by matched-file count; empty when no release/commits match)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sha: { type: string }
+                        author_name: { type: string }
+                        author_email: { type: string }
+                        message: { type: string }
+                        matched_files: { type: array, items: { type: string } }
+        "404": { $ref: "#/components/responses/Error" }
 
   /api/_/issues/{id}/similar:
     get:

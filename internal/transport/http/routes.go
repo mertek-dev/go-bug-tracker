@@ -130,6 +130,7 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	rel.Get("/:id", s.handleGetRelease)
 	rel.Get("/:id/deploys", s.handleListDeploys)
 	rel.Post("/:id/deploys", s.handleCreateDeploy)
+	rel.Post("/:id/commits", s.handleSetReleaseCommits)
 
 	iss := api.Group("/issues", s.requireAuth)
 	iss.Get("/:id", s.handleGetIssue)
@@ -137,6 +138,7 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	iss.Get("/:id/events/:eventId", s.handleIssueEvent)
 	iss.Get("/:id/activity", s.handleIssueActivity)
 	iss.Get("/:id/similar", s.handleSimilarIssues)
+	iss.Get("/:id/suspect-commits", s.handleSuspectCommits)
 	iss.Post("/:id/merge", s.requireAdmin, s.handleMergeIssues)
 	iss.Get("/:id/tags", s.handleIssueTags)
 	iss.Get("/:id/series", s.handleIssueSeries)

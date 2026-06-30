@@ -322,8 +322,12 @@ all shipped + verified. **Unmerge** is the remaining piece (needs per-grouping a
 **Exit:** an operator can see why events grouped, merge/split groups, tune fingerprinting, and filter
 out known-noise sources.
 
-## Phase 15 — Source context & integrations ☐
+## Phase 15 — Source context & integrations ◐
 **Goal:** connect frames to code and issues to the rest of the toolchain.
+**Status:** mostly done — **stack-frame local variables**, **code mapping** ("open in repo" links),
+**event attachments & screenshots**, and **suspect commits** (release commits → blame by frame-file
+match) all shipped + verified. Only **external issue trackers** remain — deferred (reverses a
+product-vision non-goal; needs a scope decision first).
 - **Code mapping**: map stack-frame paths → source repo (GitHub/GitLab); "open in repo" links on
   frames; the screenshot's "Set up Code Mapping".
 - **Suspect commits**: associate a release's commits → blame the likely-causing commit + author

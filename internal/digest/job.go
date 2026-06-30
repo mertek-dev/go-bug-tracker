@@ -56,7 +56,17 @@ func (s *Store) HandleJob(ctx context.Context, payload string) error {
 	if err != nil {
 		return fmt.Errorf("parse event: %w", err)
 	}
-	g := issues.ComputeGrouping(e)
+	// Inbound filters: drop known-noise events (crawlers/legacy browsers/localhost/
+	// denylisted release|message) before grouping + storage. A filter error is
+	// non-fatal — keep the event rather than lose it.
+	if s.filter != nil {
+		if drop, _, ferr := s.filter.ShouldDrop(ctx, p.ProjectID, e); ferr == nil && drop {
+			return nil
+		}
+	}
+	// Group under the project's server-side config (fingerprint rules + message
+	// parameterization); the Grouper falls back to defaults when unconfigured.
+	g := issues.NewGrouper(s.db).Result(ctx, p.ProjectID, e)
 	res, err := s.Persist(ctx, PersistInput{
 		ProjectID:  p.ProjectID,
 		Event:      e,

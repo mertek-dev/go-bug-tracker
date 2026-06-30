@@ -16,10 +16,12 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { AssigneePicker } from "#/components/issue/AssigneePicker";
+import { GroupingInfoPanel } from "#/components/issue/GroupingInfo";
 import { IssueComments } from "#/components/issue/IssueComments";
 import { IssuePeople } from "#/components/issue/IssuePeople";
 import { IssueSeriesChart } from "#/components/issue/IssueSeriesChart";
 import { PriorityControl } from "#/components/issue/PriorityControl";
+import { SimilarIssues } from "#/components/issue/SimilarIssues";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
 import { TagDistribution } from "#/components/issue/TagDistribution";
@@ -476,6 +478,13 @@ function IssueDetailPage() {
 						</section>
 					) : null}
 
+					{event?.grouping ? (
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">{m.issue_grouping()}</h2>
+							<GroupingInfoPanel grouping={event.grouping} />
+						</section>
+					) : null}
+
 					{breadcrumbs.length > 0 ? (
 						<section className="mt-6">
 							<h2 className="mb-2 font-medium text-sm">
@@ -713,6 +722,8 @@ function IssueDetailPage() {
 								<IssuePeople people={people} />
 							</section>
 						) : null}
+
+						<SimilarIssues projectId={projectId} issueId={issueId} />
 					</div>
 				</aside>
 				{/* Reopen handle: straddles the right edge of the screen when collapsed. */}

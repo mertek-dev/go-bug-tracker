@@ -756,6 +756,8 @@ paths:
                 slug: { type: string, description: "URL slug (lowercased, dashed); must be unique" }
                 platform: { type: string, description: "platform/SDK id (e.g. node, python, javascript-react)" }
                 team_id: { type: string, description: "owning team id" }
+                inbound_filters: { $ref: "#/components/schemas/InboundFilters" }
+                grouping_config: { $ref: "#/components/schemas/GroupingConfig" }
       responses:
         "200":
           description: OK
@@ -1908,6 +1910,51 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/TurningPoint" }
 
+  /api/_/issues/{id}/similar:
+    get:
+      tags: [issues]
+      summary: Issues that look related to this one (heuristic — same type/culprit)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Issue" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/issues/{id}/merge:
+    post:
+      tags: [issues]
+      summary: Merge source issues into this one (admin) — sources fold in and are deleted
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_ids]
+              properties:
+                source_ids: { type: array, items: { type: string }, description: "issue ids to fold into {id}; same project, excludes {id}" }
+      responses:
+        "200":
+          description: OK (the merged target issue)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Issue" } }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /api/_/issues/{id}/stats:
     get:
       tags: [issues]
@@ -2213,10 +2260,36 @@ components:
         platform: { type: string }
         issue_count: { type: integer }
         retention_max_events: { type: integer }
+        inbound_filters: { $ref: "#/components/schemas/InboundFilters" }
+        grouping_config: { $ref: "#/components/schemas/GroupingConfig" }
         keys:
           type: array
           items: { $ref: "#/components/schemas/ProjectKey" }
         created_at: { type: string, format: date-time }
+    GroupingConfig:
+      type: object
+      description: "Server-side grouping: fingerprint rules + message parameterization."
+      properties:
+        parameterize_message: { type: boolean, description: "normalize ids/numbers in the message before grouping" }
+        rules:
+          type: array
+          items:
+            type: object
+            description: "All non-empty matchers (case-insensitive glob) must match; first match's fingerprint wins."
+            properties:
+              type: { type: string }
+              value: { type: string }
+              transaction: { type: string }
+              fingerprint: { type: array, items: { type: string } }
+    InboundFilters:
+      type: object
+      description: "Per-project rules dropping known-noise events before storage."
+      properties:
+        crawlers: { type: boolean, description: "drop web-crawler / bot user-agents" }
+        legacy_browsers: { type: boolean, description: "drop IE / old Android browsers" }
+        localhost: { type: boolean, description: "drop events whose request URL is localhost" }
+        releases: { type: array, items: { type: string }, description: "exact release strings to drop" }
+        messages: { type: array, items: { type: string }, description: "regexes matched against the error type/value/message" }
     Release:
       type: object
       properties:
@@ -2622,6 +2695,24 @@ components:
             latest_id: { type: string }
             index: { type: integer, description: "1-based position from oldest" }
             total: { type: integer }
+        grouping:
+          type: object
+          description: "Why this event grouped: method, key components, and fingerprint hash."
+          properties:
+            method: { type: string, enum: [default, custom_fingerprint, synthetic] }
+            hash: { type: string }
+            key: { type: string }
+            type: { type: string }
+            value: { type: string }
+            transaction: { type: string }
+            fingerprint: { type: array, items: { type: string } }
+            components:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  value: { type: string }
     TurningPoint:
       type: object
       description: "A milestone in an issue's lifecycle."

@@ -11,6 +11,7 @@ import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
+import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
 import { ApiError, api, type Project, type Team } from "#/lib/api";
 import { sdkSamples } from "#/lib/sdkSamples";
@@ -104,7 +105,290 @@ function ProjectSettingsPage() {
 			<TeamSection project={project} onMoved={setProject} />
 
 			<DataScrubbingSection project={project} onSaved={setProject} />
+
+			<InboundFiltersSection project={project} onSaved={setProject} />
+
+			<GroupingSection project={project} onSaved={setProject} />
 		</div>
+	);
+}
+
+type RuleRow = {
+	type: string;
+	value: string;
+	transaction: string;
+	fingerprint: string;
+};
+
+function GroupingSection({
+	project,
+	onSaved,
+}: {
+	project: Project;
+	onSaved: (p: Project) => void;
+}) {
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	const g = project.grouping_config ?? {};
+	const [parameterize, setParameterize] = useState(
+		g.parameterize_message ?? false,
+	);
+	const [rules, setRules] = useState<RuleRow[]>(
+		(g.rules ?? []).map((r) => ({
+			type: r.type ?? "",
+			value: r.value ?? "",
+			transaction: r.transaction ?? "",
+			fingerprint: (r.fingerprint ?? []).join(", "),
+		})),
+	);
+	const [busy, setBusy] = useState(false);
+	const [msg, setMsg] = useState("");
+
+	const setRule = (i: number, patch: Partial<RuleRow>) =>
+		setRules((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+	const addRule = () =>
+		setRules((rs) => [
+			...rs,
+			{ type: "", value: "", transaction: "", fingerprint: "" },
+		]);
+	const removeRule = (i: number) =>
+		setRules((rs) => rs.filter((_, j) => j !== i));
+
+	async function save() {
+		setBusy(true);
+		setMsg("");
+		try {
+			const updated = await api.updateProject(project.id, {
+				grouping_config: {
+					parameterize_message: parameterize,
+					rules: rules
+						.map((r) => ({
+							type: r.type.trim(),
+							value: r.value.trim(),
+							transaction: r.transaction.trim(),
+							fingerprint: r.fingerprint
+								.split(",")
+								.map((x) => x.trim())
+								.filter(Boolean),
+						}))
+						.filter((r) => r.fingerprint.length > 0),
+				},
+			});
+			onSaved(updated);
+			setMsg(m.project_saved());
+		} catch {
+			setMsg(m.common_error_network());
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<section className="mt-8">
+			<h2 className="font-medium text-sm">{m.grouping_settings_title()}</h2>
+			<p className="mt-1 text-muted text-sm">{m.grouping_settings_desc()}</p>
+			{isAdmin ? (
+				<div className="mt-3 max-w-xl space-y-3">
+					<ToggleRow
+						label={m.grouping_parameterize()}
+						checked={parameterize}
+						onChange={setParameterize}
+					/>
+					<div>
+						<div className="mb-1.5 font-medium text-sm">
+							{m.grouping_rules_label()}
+						</div>
+						<p className="mb-2 text-muted text-xs">{m.grouping_rules_hint()}</p>
+						<div className="space-y-2">
+							{rules.map((r, i) => (
+								// biome-ignore lint/suspicious/noArrayIndexKey: rows are positional
+								<div key={i} className="rounded-md border border-border p-2">
+									<div className="grid grid-cols-3 gap-2">
+										<Input
+											value={r.type}
+											onChange={(e) => setRule(i, { type: e.target.value })}
+											placeholder={m.grouping_match_type()}
+											className="h-8"
+										/>
+										<Input
+											value={r.value}
+											onChange={(e) => setRule(i, { value: e.target.value })}
+											placeholder={m.grouping_match_value()}
+											className="h-8"
+										/>
+										<Input
+											value={r.transaction}
+											onChange={(e) =>
+												setRule(i, { transaction: e.target.value })
+											}
+											placeholder={m.grouping_match_transaction()}
+											className="h-8"
+										/>
+									</div>
+									<div className="mt-2 flex items-center gap-2">
+										<Input
+											value={r.fingerprint}
+											onChange={(e) =>
+												setRule(i, { fingerprint: e.target.value })
+											}
+											placeholder={m.grouping_fingerprint_placeholder()}
+											className="h-8 flex-1 font-mono"
+										/>
+										<Button
+											variant="ghost"
+											size="sm"
+											onClick={() => removeRule(i)}
+										>
+											{m.grouping_rule_remove()}
+										</Button>
+									</div>
+								</div>
+							))}
+						</div>
+						<Button
+							variant="secondary"
+							size="sm"
+							className="mt-2"
+							onClick={addRule}
+						>
+							{m.grouping_rule_add()}
+						</Button>
+					</div>
+					<div className="flex items-center gap-3">
+						<Button onClick={save} disabled={busy}>
+							{m.common_save()}
+						</Button>
+						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+					</div>
+				</div>
+			) : (
+				<Card className="mt-2 px-4 py-3 text-muted text-sm">
+					{parameterize || rules.length > 0
+						? m.grouping_settings_on()
+						: m.grouping_settings_off()}
+				</Card>
+			)}
+		</section>
+	);
+}
+
+function InboundFiltersSection({
+	project,
+	onSaved,
+}: {
+	project: Project;
+	onSaved: (p: Project) => void;
+}) {
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	const f = project.inbound_filters ?? {};
+	const [crawlers, setCrawlers] = useState(f.crawlers ?? false);
+	const [legacy, setLegacy] = useState(f.legacy_browsers ?? false);
+	const [localhost, setLocalhost] = useState(f.localhost ?? false);
+	const [releases, setReleases] = useState((f.releases ?? []).join("\n"));
+	const [messages, setMessages] = useState((f.messages ?? []).join("\n"));
+	const [busy, setBusy] = useState(false);
+	const [msg, setMsg] = useState("");
+
+	const lines = (s: string) =>
+		s
+			.split("\n")
+			.map((x) => x.trim())
+			.filter(Boolean);
+
+	async function save() {
+		setBusy(true);
+		setMsg("");
+		try {
+			const updated = await api.updateProject(project.id, {
+				inbound_filters: {
+					crawlers,
+					legacy_browsers: legacy,
+					localhost,
+					releases: lines(releases),
+					messages: lines(messages),
+				},
+			});
+			onSaved(updated);
+			setMsg(m.project_saved());
+		} catch {
+			setMsg(m.common_error_network());
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	const on = crawlers || legacy || localhost;
+
+	return (
+		<section className="mt-8">
+			<h2 className="font-medium text-sm">{m.filters_title()}</h2>
+			<p className="mt-1 text-muted text-sm">{m.filters_desc()}</p>
+			{isAdmin ? (
+				<div className="mt-3 max-w-md space-y-3">
+					<ToggleRow
+						label={m.filters_crawlers()}
+						checked={crawlers}
+						onChange={setCrawlers}
+					/>
+					<ToggleRow
+						label={m.filters_legacy()}
+						checked={legacy}
+						onChange={setLegacy}
+					/>
+					<ToggleRow
+						label={m.filters_localhost()}
+						checked={localhost}
+						onChange={setLocalhost}
+					/>
+					<Field id="filter-releases" label={m.filters_releases_label()}>
+						<Textarea
+							id="filter-releases"
+							value={releases}
+							onChange={(e) => setReleases(e.target.value)}
+							rows={2}
+							className="font-mono"
+							placeholder={"v1.2.3"}
+						/>
+					</Field>
+					<Field id="filter-messages" label={m.filters_messages_label()}>
+						<Textarea
+							id="filter-messages"
+							value={messages}
+							onChange={(e) => setMessages(e.target.value)}
+							rows={2}
+							className="font-mono"
+							placeholder={"chunk \\d+ failed"}
+						/>
+					</Field>
+					<div className="flex items-center gap-3">
+						<Button onClick={save} disabled={busy}>
+							{m.common_save()}
+						</Button>
+						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+					</div>
+				</div>
+			) : (
+				<Card className="mt-2 px-4 py-3 text-muted text-sm">
+					{on ? m.filters_on() : m.filters_off()}
+				</Card>
+			)}
+		</section>
+	);
+}
+
+function ToggleRow({
+	label,
+	checked,
+	onChange,
+}: {
+	label: string;
+	checked: boolean;
+	onChange: (v: boolean) => void;
+}) {
+	return (
+		<label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
+			<span>{label}</span>
+			<Switch checked={checked} onCheckedChange={onChange} />
+		</label>
 	);
 }
 

@@ -134,6 +134,8 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	iss.Get("/:id/events/latest", s.handleLatestEvent)
 	iss.Get("/:id/events/:eventId", s.handleIssueEvent)
 	iss.Get("/:id/activity", s.handleIssueActivity)
+	iss.Get("/:id/similar", s.handleSimilarIssues)
+	iss.Post("/:id/merge", s.requireAdmin, s.handleMergeIssues)
 	iss.Get("/:id/tags", s.handleIssueTags)
 	iss.Get("/:id/series", s.handleIssueSeries)
 	iss.Get("/:id/stats", s.handleIssueStats)

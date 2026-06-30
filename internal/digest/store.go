@@ -29,11 +29,18 @@ type Scrubber interface {
 	ScrubEventJSON(ctx context.Context, projectID string, raw []byte) ([]byte, error)
 }
 
+// EventFilter decides whether a parsed event is known noise that should be
+// dropped before grouping/storage (satisfied by inboundfilter.Service). Optional.
+type EventFilter interface {
+	ShouldDrop(ctx context.Context, projectID string, e *sentry.Event) (bool, string, error)
+}
+
 type Store struct {
 	db       *sql.DB
 	notifier notify.IssueNotifier
 	resolver FrameResolver
 	scrubber Scrubber
+	filter   EventFilter
 }
 
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
@@ -49,6 +56,10 @@ func (s *Store) SetResolver(r FrameResolver) { s.resolver = r }
 // SetScrubber attaches a data scrubber applied before grouping/storage.
 // Optional — when unset, events are stored as received.
 func (s *Store) SetScrubber(sc Scrubber) { s.scrubber = sc }
+
+// SetFilter attaches an inbound filter; matching events are dropped before
+// grouping/storage. Optional — when unset, all events are stored.
+func (s *Store) SetFilter(f EventFilter) { s.filter = f }
 
 // PersistInput carries everything needed to store one digested event.
 type PersistInput struct {

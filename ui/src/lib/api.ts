@@ -396,6 +396,26 @@ export interface OrgSettings {
 	updated_at: string;
 }
 
+export interface InboundFilters {
+	crawlers?: boolean;
+	legacy_browsers?: boolean;
+	localhost?: boolean;
+	releases?: string[];
+	messages?: string[];
+}
+
+export interface FingerprintRule {
+	type?: string;
+	value?: string;
+	transaction?: string;
+	fingerprint: string[];
+}
+
+export interface GroupingConfig {
+	rules?: FingerprintRule[];
+	parameterize_message?: boolean;
+}
+
 export interface Project {
 	id: string;
 	project_number: number;
@@ -408,6 +428,8 @@ export interface Project {
 	scrub_defaults: boolean;
 	scrub_fields: string[];
 	scrub_regexes: string[];
+	inbound_filters: InboundFilters;
+	grouping_config: GroupingConfig;
 	keys?: ProjectKey[];
 	created_at: string;
 }
@@ -510,6 +532,22 @@ export interface EventNeighbors {
 	total: number;
 }
 
+export interface GroupingComponent {
+	name: string;
+	value: string;
+}
+
+export interface GroupingInfo {
+	method: "default" | "custom_fingerprint" | "synthetic" | "fingerprint_rule";
+	hash: string;
+	key: string;
+	type: string;
+	value: string;
+	transaction: string;
+	fingerprint?: string[];
+	components: GroupingComponent[];
+}
+
 export interface EventDetail {
 	id: string;
 	event_id: string;
@@ -521,6 +559,7 @@ export interface EventDetail {
 	release?: string;
 	data: SentryEventData;
 	neighbors?: EventNeighbors;
+	grouping?: GroupingInfo;
 }
 
 export interface TurningPoint {
@@ -792,6 +831,8 @@ export const api = {
 			slug?: string;
 			platform?: string;
 			scrub?: { defaults: boolean; fields: string[]; regexes: string[] };
+			inbound_filters?: InboundFilters;
+			grouping_config?: GroupingConfig;
 		},
 	) => request<Project>("PATCH", `/projects/${id}`, b),
 	listArtifacts: (projectID: string, release: string) =>
@@ -1096,6 +1137,12 @@ export const api = {
 		request<Issue>("POST", `/issues/${id}/assign`, { user_id: userID }),
 	setPriority: (id: string, priority: "high" | "medium" | "low") =>
 		request<Issue>("POST", `/issues/${id}/priority`, { priority }),
+	similarIssues: (id: string) =>
+		request<Issue[]>("GET", `/issues/${id}/similar`),
+	mergeIssues: (targetId: string, sourceIds: string[]) =>
+		request<Issue>("POST", `/issues/${targetId}/merge`, {
+			source_ids: sourceIds,
+		}),
 	batchIssueStats: (projectID: string, ids: string[], hours = 24) =>
 		request<Record<string, Bucket[]>>(
 			"GET",

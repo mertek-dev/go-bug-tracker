@@ -27,6 +27,7 @@ import (
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/ingeststats"
 	"go-bug-tracker/internal/issues"
+	"go-bug-tracker/internal/inboundfilter"
 	"go-bug-tracker/internal/jobs"
 	applog "go-bug-tracker/internal/log"
 	"go-bug-tracker/internal/monitors"
@@ -236,6 +237,7 @@ func run(args []string) error {
 	}
 	// Data scrubbing: redact secrets/PII before grouping + storage.
 	digestStore.SetScrubber(scrub.NewService(db))
+	digestStore.SetFilter(inboundfilter.NewService(db))
 	profileStore := profiles.NewStore(db, blobStore)
 	monitorStore := monitors.NewStore(db)
 

@@ -306,8 +306,12 @@ series, richer in-input boolean UI.
 **Exit:** an on-call engineer can prioritize, archive-until-escalating, see user impact, page through
 events, and slice by tag distribution — all from the issue page.
 
-## Phase 14 — Grouping intelligence & noise control ☐
+## Phase 14 — Grouping intelligence & noise control ◐
 **Goal:** explain and control grouping; drop noise before it costs storage.
+**Status:** mostly done — **grouping-info "why grouped"** panel, **inbound filters** (crawler/legacy/
+localhost/release/message, dropped in the digest), **server-side fingerprint rules + message
+parameterization**, **issue merge** (transactional repoint + aggregate-merge) and **similar issues**
+all shipped + verified. **Unmerge** is the remaining piece (needs per-grouping aggregate recomputation).
 - **Grouping info UI** ("why was this grouped"): grouping config, hash, fingerprint values +
   variants (the screenshot's "Event Grouping Information" panel).
 - **Merge / unmerge** issues (manual) + **similar issues** surfacing (heuristic similarity).

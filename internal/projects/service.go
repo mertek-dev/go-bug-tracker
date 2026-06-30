@@ -185,6 +185,22 @@ func (s *Service) SetScrubConfig(ctx context.Context, id string, defaults bool, 
 	return s.Get(ctx, id)
 }
 
+// SetInboundFilters updates a project's inbound-filter config (raw JSON).
+func (s *Service) SetInboundFilters(ctx context.Context, id, configJSON string) (*Project, error) {
+	if err := s.repo.SetInboundFilters(ctx, id, configJSON); err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, id)
+}
+
+// SetGroupingConfig updates a project's server-side grouping config (raw JSON).
+func (s *Service) SetGroupingConfig(ctx context.Context, id, configJSON string) (*Project, error) {
+	if err := s.repo.SetGroupingConfig(ctx, id, configJSON); err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, id)
+}
+
 // DSN renders the Sentry DSN for a project key:
 // {scheme}://{sentry_key}@{host}/{project_number}
 func (s *Service) DSN(p Project, key ProjectKey) string {

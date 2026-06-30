@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, EyeOff, RotateCcw, X } from "lucide-react";
+import { Check, EyeOff, GitMerge, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AssigneePicker } from "#/components/issue/AssigneePicker";
 import { IssuesToolbar } from "#/components/issue/IssuesToolbar";
@@ -31,6 +31,7 @@ import {
 	type TimeRange,
 	toRangeParams,
 } from "#/lib/timerange";
+import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/projects/$projectId/")({
@@ -56,6 +57,7 @@ function IssueListPage() {
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const [bulkBusy, setBulkBusy] = useState(false);
 	const [refreshTick, setRefreshTick] = useState(0);
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
 	const [project, setProject] = useState<Project | null>(null);
 	const [users, setUsers] = useState<User[]>([]);
 	const [stats, setStats] = useState<Record<string, Bucket[]>>({});
@@ -226,6 +228,25 @@ function IssueListPage() {
 		}
 	}
 
+	// Merge the selected issues into the first-selected (target); the rest fold in
+	// and are deleted. Destructive → confirm first.
+	async function mergeSelected() {
+		if (selected.size < 2 || bulkBusy) return;
+		if (!window.confirm(m.issue_merge_confirm({ count: selected.size })))
+			return;
+		const [target, ...sources] = [...selected];
+		setBulkBusy(true);
+		try {
+			await api.mergeIssues(target, sources);
+			setSelected(new Set());
+			setRefreshTick((t) => t + 1);
+		} catch (e) {
+			setError(e instanceof ApiError ? e.message : m.common_error_generic());
+		} finally {
+			setBulkBusy(false);
+		}
+	}
+
 	async function saveSearch(name: string) {
 		try {
 			const minutes = rangeMinutes(timeRange);
@@ -377,6 +398,17 @@ function IssueListPage() {
 									<RotateCcw className="size-3.5" />
 									{m.issue_unresolve()}
 								</button>
+								{isAdmin && selected.size >= 2 ? (
+									<button
+										type="button"
+										className={bulkBtn}
+										disabled={bulkBusy}
+										onClick={mergeSelected}
+									>
+										<GitMerge className="size-3.5" />
+										{m.issue_merge()}
+									</button>
+								) : null}
 								<button
 									type="button"
 									className={bulkBtn}

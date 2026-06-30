@@ -20,6 +20,8 @@ type Project struct {
 	ScrubDefaults      bool     // apply built-in data scrubbers before storage
 	ScrubFields        []string // extra sensitive field-name substrings
 	ScrubRegexes       []string // extra value regexes to redact
+	InboundFilters     string   // inbound-filter config as raw JSON ("{}" when unset)
+	GroupingConfig     string   // server-side grouping config as raw JSON ("{}" when unset)
 	CreatedAt          time.Time
 
 	Keys []ProjectKey // populated on detail reads

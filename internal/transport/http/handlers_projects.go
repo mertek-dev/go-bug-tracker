@@ -1,12 +1,15 @@
 package http
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 
+	"go-bug-tracker/internal/inboundfilter"
+	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/teams"
 )
@@ -28,11 +31,13 @@ type projectView struct {
 	Platform           string    `json:"platform"`
 	IssueCount         int64     `json:"issue_count"`
 	RetentionMaxEvents int       `json:"retention_max_events"`
-	ScrubDefaults      bool      `json:"scrub_defaults"`
-	ScrubFields        []string  `json:"scrub_fields"`
-	ScrubRegexes       []string  `json:"scrub_regexes"`
-	Keys               []keyView `json:"keys,omitempty"`
-	CreatedAt          string    `json:"created_at"`
+	ScrubDefaults      bool            `json:"scrub_defaults"`
+	ScrubFields        []string        `json:"scrub_fields"`
+	ScrubRegexes       []string        `json:"scrub_regexes"`
+	InboundFilters     json.RawMessage `json:"inbound_filters"`
+	GroupingConfig     json.RawMessage `json:"grouping_config"`
+	Keys               []keyView       `json:"keys,omitempty"`
+	CreatedAt          string          `json:"created_at"`
 }
 
 func (s *Server) projectView(p *projects.Project) projectView {
@@ -48,6 +53,8 @@ func (s *Server) projectView(p *projects.Project) projectView {
 		ScrubDefaults:      p.ScrubDefaults,
 		ScrubFields:        emptyIfNil(p.ScrubFields),
 		ScrubRegexes:       emptyIfNil(p.ScrubRegexes),
+		InboundFilters:     rawJSONOrEmpty(p.InboundFilters),
+		GroupingConfig:     rawJSONOrEmpty(p.GroupingConfig),
 		CreatedAt:          p.CreatedAt.UTC().Format(time.RFC3339),
 	}
 	for _, k := range p.Keys {
@@ -137,13 +144,16 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 			Fields   []string `json:"fields"`
 			Regexes  []string `json:"regexes"`
 		} `json:"scrub"`
+		InboundFilters *inboundfilter.Config `json:"inbound_filters"`
+		GroupingConfig *issues.GroupingConfig `json:"grouping_config"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
 	}
 	ctx := c.UserContext()
 	id := c.Params("id")
-	if body.Name == nil && body.Slug == nil && body.TeamID == nil && body.Platform == nil && body.Scrub == nil {
+	if body.Name == nil && body.Slug == nil && body.TeamID == nil && body.Platform == nil &&
+		body.Scrub == nil && body.InboundFilters == nil && body.GroupingConfig == nil {
 		return apiErr(fiber.StatusUnprocessableEntity, "no_op", "nothing to update")
 	}
 
@@ -187,6 +197,22 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 		}
 	}
 
+	// Inbound-filter config (normalized to the known fields).
+	if body.InboundFilters != nil {
+		raw, _ := json.Marshal(body.InboundFilters)
+		if p, err = s.projects.SetInboundFilters(ctx, id, string(raw)); err != nil {
+			return mapProjectError(err)
+		}
+	}
+
+	// Server-side grouping config (fingerprint rules + message parameterization).
+	if body.GroupingConfig != nil {
+		raw, _ := json.Marshal(body.GroupingConfig)
+		if p, err = s.projects.SetGroupingConfig(ctx, id, string(raw)); err != nil {
+			return mapProjectError(err)
+		}
+	}
+
 	return ok(c, s.projectView(p))
 }
 
@@ -195,6 +221,15 @@ func emptyIfNil(s []string) []string {
 		return []string{}
 	}
 	return s
+}
+
+// rawJSONOrEmpty returns a stored JSON config string as a raw message, defaulting
+// to an empty object.
+func rawJSONOrEmpty(raw string) json.RawMessage {
+	if strings.TrimSpace(raw) == "" {
+		return json.RawMessage("{}")
+	}
+	return json.RawMessage(raw)
 }
 
 func mapProjectError(err error) error {

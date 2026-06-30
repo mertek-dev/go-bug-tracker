@@ -14,6 +14,7 @@ import (
 	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/participants"
+	"go-bug-tracker/internal/sentry"
 )
 
 type issueView struct {
@@ -132,8 +133,9 @@ type eventView struct {
 	Platform    string          `json:"platform"`
 	Environment string          `json:"environment,omitempty"`
 	Release     string          `json:"release,omitempty"`
-	Data        json.RawMessage `json:"data"`
-	Neighbors   *neighborsView  `json:"neighbors,omitempty"`
+	Data        json.RawMessage      `json:"data"`
+	Neighbors   *neighborsView       `json:"neighbors,omitempty"`
+	Grouping    *issues.GroupingInfo `json:"grouping,omitempty"`
 }
 
 func toEventView(e *events.Event) eventView {
@@ -146,6 +148,17 @@ func toEventView(e *events.Event) eventView {
 		Timestamp: e.Timestamp.UTC().Format(time.RFC3339), Level: e.Level, Platform: e.Platform,
 		Environment: e.Environment, Release: e.Release, Data: data,
 	}
+}
+
+// withGrouping attaches the "why grouped" breakdown, recomputed from the stored
+// payload under the project's server-side grouping config (so it matches how the
+// digest actually grouped). Best-effort: a parse failure just omits it.
+func (s *Server) withGrouping(c *fiber.Ctx, e *events.Event, v eventView) eventView {
+	if se, err := sentry.ParseEvent([]byte(e.Data)); err == nil {
+		g := issues.NewGrouper(s.db).Describe(c.UserContext(), e.ProjectID, se)
+		v.Grouping = &g
+	}
+	return v
 }
 
 // withNeighbors attaches event-to-event navigation to a view (best-effort: a
@@ -507,7 +520,45 @@ func (s *Server) handleLatestEvent(c *fiber.Ctx) error {
 		}
 		return err
 	}
-	return ok(c, s.withNeighbors(c, issueID, e, toEventView(e)))
+	return ok(c, s.withGrouping(c, e, s.withNeighbors(c, issueID, e, toEventView(e))))
+}
+
+// handleSimilarIssues returns issues that look related to this one (heuristic).
+func (s *Server) handleSimilarIssues(c *fiber.Ctx) error {
+	sims, err := s.issues.Similar(c.UserContext(), c.Params("id"), 5)
+	if err != nil {
+		if errors.Is(err, issues.ErrIssueNotFound) {
+			return apiErr(fiber.StatusNotFound, "issue_not_found", "issue not found")
+		}
+		return err
+	}
+	views := make([]issueView, 0, len(sims))
+	for _, i := range sims {
+		views = append(views, toIssueView(i))
+	}
+	return ok(c, views)
+}
+
+// handleMergeIssues folds the given source issues into this issue (admin).
+func (s *Server) handleMergeIssues(c *fiber.Ctx) error {
+	var body struct {
+		SourceIDs []string `json:"source_ids"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	merged, err := s.issues.Merge(c.UserContext(), c.Params("id"), body.SourceIDs)
+	if err != nil {
+		switch {
+		case errors.Is(err, issues.ErrIssueNotFound):
+			return apiErr(fiber.StatusNotFound, "issue_not_found", "issue not found")
+		case errors.Is(err, issues.ErrMergeInvalid):
+			return apiErr(fiber.StatusUnprocessableEntity, "merge_invalid", "issues must be distinct and in the same project")
+		}
+		return err
+	}
+	s.recordAudit(c, "issue.merge", "issue", c.Params("id"), "")
+	return ok(c, toIssueView(*merged))
 }
 
 // handleIssueEvent returns a specific event of an issue (for event-to-event
@@ -521,5 +572,5 @@ func (s *Server) handleIssueEvent(c *fiber.Ctx) error {
 		}
 		return err
 	}
-	return ok(c, s.withNeighbors(c, issueID, e, toEventView(e)))
+	return ok(c, s.withGrouping(c, e, s.withNeighbors(c, issueID, e, toEventView(e))))
 }

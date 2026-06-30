@@ -37,6 +37,8 @@ type Repository interface {
 	TagValues(ctx context.Context, projectID, key, prefix string, limit int) ([]string, error)
 	TagDistribution(ctx context.Context, issueID string, top int) ([]TagKey, error)
 	Series(ctx context.Context, issueID string, sinceMS, untilMS, stepMS int64) ([]SeriesPoint, error)
+	Similar(ctx context.Context, issueID string, limit int) ([]Issue, error)
+	Merge(ctx context.Context, targetID string, sourceIDs []string) error
 }
 
 type repo struct{ db *sql.DB }

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,10 @@ type Repository interface {
 	SetPlatform(ctx context.Context, id, platform string) error
 	// SetScrubConfig sets a project's data-scrubbing configuration.
 	SetScrubConfig(ctx context.Context, id string, defaults bool, fields, regexes []string) error
+	// SetInboundFilters sets a project's inbound-filter config (raw JSON).
+	SetInboundFilters(ctx context.Context, id, configJSON string) error
+	// SetGroupingConfig sets a project's server-side grouping config (raw JSON).
+	SetGroupingConfig(ctx context.Context, id, configJSON string) error
 	// UpdateNameSlug sets a project's display name + slug.
 	UpdateNameSlug(ctx context.Context, id, name, slug string) error
 	List(ctx context.Context) ([]Project, error)
@@ -42,7 +47,8 @@ func NewRepository(db *sql.DB) Repository { return &repo{db: db} }
 const projectColumns = `id, project_number, slug, name, platform, retention_max_events,
 	perf_retention_days, issue_count, stored_event_count, digested_event_count,
 	alert_on_new_issue, alert_on_regression, created_at, COALESCE(team_id, ''),
-	scrub_defaults, COALESCE(scrub_fields, '[]'), COALESCE(scrub_regexes, '[]')`
+	scrub_defaults, COALESCE(scrub_fields, '[]'), COALESCE(scrub_regexes, '[]'),
+	COALESCE(inbound_filters, '{}'), COALESCE(grouping_config, '{}')`
 
 func (r *repo) Create(ctx context.Context, p *Project, key *ProjectKey) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -202,10 +208,11 @@ func scanProject(s scanner) (*Project, error) {
 	var p Project
 	var alertNew, alertReg, scrubDefaults int
 	var createdMS int64
-	var scrubFields, scrubRegexes string
+	var scrubFields, scrubRegexes, inboundFilters, groupingConfig string
 	if err := s.Scan(&p.ID, &p.ProjectNumber, &p.Slug, &p.Name, &p.Platform, &p.RetentionMaxEvents,
 		&p.PerfRetentionDays, &p.IssueCount, &p.StoredEventCount, &p.DigestedEventCount,
-		&alertNew, &alertReg, &createdMS, &p.TeamID, &scrubDefaults, &scrubFields, &scrubRegexes); err != nil {
+		&alertNew, &alertReg, &createdMS, &p.TeamID, &scrubDefaults, &scrubFields, &scrubRegexes,
+		&inboundFilters, &groupingConfig); err != nil {
 		return nil, err
 	}
 	p.AlertOnNewIssue = alertNew != 0
@@ -213,8 +220,36 @@ func scanProject(s scanner) (*Project, error) {
 	p.ScrubDefaults = scrubDefaults != 0
 	_ = json.Unmarshal([]byte(scrubFields), &p.ScrubFields)
 	_ = json.Unmarshal([]byte(scrubRegexes), &p.ScrubRegexes)
+	p.InboundFilters = inboundFilters
+	if p.InboundFilters == "" {
+		p.InboundFilters = "{}"
+	}
+	p.GroupingConfig = groupingConfig
+	if p.GroupingConfig == "" {
+		p.GroupingConfig = "{}"
+	}
 	p.CreatedAt = time.UnixMilli(createdMS)
 	return &p, nil
+}
+
+// SetInboundFilters updates a project's inbound-filter config (raw JSON).
+func (r *repo) SetInboundFilters(ctx context.Context, id, configJSON string) error {
+	if strings.TrimSpace(configJSON) == "" {
+		configJSON = "{}"
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE projects SET inbound_filters = ? WHERE id = ?`, configJSON, id)
+	return err
+}
+
+// SetGroupingConfig updates a project's server-side grouping config (raw JSON).
+func (r *repo) SetGroupingConfig(ctx context.Context, id, configJSON string) error {
+	if strings.TrimSpace(configJSON) == "" {
+		configJSON = "{}"
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE projects SET grouping_config = ? WHERE id = ?`, configJSON, id)
+	return err
 }
 
 // SetScrubConfig updates a project's data-scrubbing configuration.

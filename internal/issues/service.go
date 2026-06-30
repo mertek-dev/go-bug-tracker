@@ -48,6 +48,46 @@ func (s *Service) Get(ctx context.Context, id string) (*Issue, error) {
 	return s.repo.Get(ctx, id)
 }
 
+// Similar returns up to limit issues that look related to the given one.
+func (s *Service) Similar(ctx context.Context, id string, limit int) ([]Issue, error) {
+	if limit <= 0 || limit > 25 {
+		limit = 5
+	}
+	return s.repo.Similar(ctx, id, limit)
+}
+
+// Merge folds source issues into the target. It validates that every issue
+// exists, shares the target's project, and that the target is not also a source.
+func (s *Service) Merge(ctx context.Context, targetID string, sourceIDs []string) (*Issue, error) {
+	target, err := s.repo.Get(ctx, targetID)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{targetID: true}
+	clean := make([]string, 0, len(sourceIDs))
+	for _, id := range sourceIDs {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		src, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if src.ProjectID != target.ProjectID {
+			return nil, ErrMergeInvalid
+		}
+		clean = append(clean, id)
+	}
+	if len(clean) == 0 {
+		return nil, ErrMergeInvalid
+	}
+	if err := s.repo.Merge(ctx, targetID, clean); err != nil {
+		return nil, err
+	}
+	return s.repo.Get(ctx, targetID)
+}
+
 // Activity returns the issue's lifecycle milestones, newest first.
 func (s *Service) Activity(ctx context.Context, id string) ([]TurningPoint, error) {
 	return s.repo.Activity(ctx, id)

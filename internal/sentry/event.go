@@ -6,6 +6,7 @@ package sentry
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -41,6 +42,7 @@ type Event struct {
 	Tags        Tags                `json:"tags"`
 	User        *User               `json:"user"`
 	Contexts    *Contexts           `json:"contexts"`
+	Request     *Request            `json:"request"`
 
 	// Performance (type == "transaction").
 	Type           string          `json:"type"`
@@ -48,6 +50,28 @@ type Event struct {
 	Spans          []Span          `json:"spans"`
 
 	SDK *SDK `json:"sdk"`
+}
+
+// Request is the HTTP request context of an event. Headers reuses the tolerant
+// Tags decoding (object or array-of-pairs). Used by inbound filters (user-agent
+// → crawler/legacy-browser; url → localhost).
+type Request struct {
+	URL     string `json:"url"`
+	Method  string `json:"method"`
+	Headers Tags   `json:"headers"`
+}
+
+// Header returns a request header by case-insensitive name ("" if absent).
+func (r *Request) Header(name string) string {
+	if r == nil {
+		return ""
+	}
+	for k, v := range r.Headers {
+		if strings.EqualFold(k, name) {
+			return v
+		}
+	}
+	return ""
 }
 
 // User is the event's affected-user context. Distinct users drive the "users

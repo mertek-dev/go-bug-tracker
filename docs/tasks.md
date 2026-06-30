@@ -370,10 +370,35 @@ away from a project. — **headless-verified**
 - [x] tests + i18n + OpenAPI — shipped per-feature throughout Phase 13 (Go + vitest tests, `docs/openapi.yaml` updates, and en+vi i18n accompany every item above).
 
 ## Phase 14 — Grouping intelligence & noise control (Sentry gap)
-- [ ] **grouping-info UI** ("why grouped": config, hash, fingerprint values + variants)
-- [ ] **merge / unmerge** issues + **similar issues** surfacing (heuristic)
-- [ ] **custom fingerprint rules** (server-side) + grouping tweaks (in-app frame selection, message parameterization)
-- [ ] **inbound filters** (drop crawlers / legacy browsers / localhost / denylisted message|release before storage)
+- [x] **grouping-info UI** ("why grouped"): `issues.DescribeGrouping` returns method (default /
+  custom_fingerprint / synthetic) + the key components + custom fingerprint + hash (ComputeGrouping
+  now delegates to it). Surfaced as a `grouping` field on the event view (recomputed from the stored
+  payload) and a **Grouping** panel on the issue detail. Go tests + OpenAPI + i18n. — **headless-verified**.
+- [~] **merge / unmerge** issues + **similar issues** surfacing (heuristic): **merge** + **similar** done;
+  **unmerge** deferred. `issues.Merge` (transactional) repoints groupings + events onto the target,
+  merges the denormalized aggregates (issue_tags sum, issue_users/issue_user_buckets dedup-union,
+  event_buckets sum, comments/turning_points/seen/subscriptions moved, FTS source rows dropped),
+  recomputes the target's counters (times_seen/stored/first/last + users_seen), and deletes the source
+  issues — so future events whose grouping matched a source land in the target. Bulk **Merge** action in
+  the issue list (admin, ≥2 selected → fold into the first). `issues.Similar` (same type/culprit heuristic)
+  → `GET /issues/:id/similar` + a **Similar issues** panel on the detail. Go tests (merge integration:
+  counters/dedup/tag-merge/repoint; similar) + OpenAPI + i18n. — **end-to-end + headless-verified** (4→1
+  via the UI; similar panel). _Unmerge needs per-grouping aggregate recomputation — follow-up._
+- [x] **custom fingerprint rules** (server-side) + **message parameterization**: `issues.GroupingConfig`
+  (fingerprint rules `matcher{type,value,transaction glob} → fingerprint`, first-match wins over the SDK
+  fingerprint; + a parameterize-message toggle that normalizes ids/uuids/ips/numbers so variants group
+  together and the issue title shows the parameterized form). Applied via a config-aware `issues.Grouper`
+  (loads `projects.grouping_config`, migration 0035) used by the digest **and** the grouping panel (so
+  "why grouped" stays accurate; new method `fingerprint_rule`). Project GET/PATCH + a **Grouping** settings
+  section (parameterize toggle + rules editor). Go tests (rules/parameterize/glob) + OpenAPI + i18n.
+  — **end-to-end + headless-verified** (rule merged 2 error types; "User 1/2 not found" → "User {int} not found").
+  In-app frame selection deferred.
+- [x] **inbound filters** (drop crawlers / legacy browsers / localhost / denylisted message|release before
+  storage): new `internal/inboundfilter` (pure `Match` + per-project `Service`) wired as a digest seam
+  (`Store.SetFilter`) that drops before grouping/storage; migration 0034 `projects.inbound_filters` JSON;
+  added `sentry.Request` (URL + tolerant headers) for UA/URL checks; project settings get/PATCH +
+  **Inbound filters** settings section (3 toggles + release/message denylists). Go tests + OpenAPI + i18n.
+  — **end-to-end + headless-verified** (crawler/localhost/denylisted dropped, real error kept).
 - [ ] tests + i18n + OpenAPI
 
 ## Phase 15 — Source context & integrations (Sentry gap)

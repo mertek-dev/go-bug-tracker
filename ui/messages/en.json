@@ -373,6 +373,7 @@
   "issue_tags": "Tags",
   "issue_grouping": "Grouping",
   "issue_similar": "Similar issues",
+  "issue_attachments": "Attachments",
   "grouping_method": "Grouped by",
   "grouping_method_default": "Default",
   "grouping_method_custom": "Custom fingerprint",

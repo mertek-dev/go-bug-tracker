@@ -410,7 +410,13 @@ away from a project. — **headless-verified**
 - [x] **stack-frame local variables** (`vars`) rendering — collapsible "Local variables (N)" panel per
   frame in the `Stacktrace` (values rendered as text/compact-JSON); passed through from the raw event
   payload (`SentryFrame.vars`). i18n. — **headless-verified**
-- [ ] **event attachments & screenshots** (store via blob store + view)
+- [x] **event attachments & screenshots**: `attachment` envelope items stored in the content-addressed
+  blob store + per-event metadata (migration 0037 `event_attachments`, new `internal/attachments` +
+  `ingest.AttachmentSaver` seam — saved best-effort at ingest, keyed by the envelope event_id). Endpoints:
+  `GET /projects/:id/events/:eventId/attachments` (list) + `GET /projects/:id/attachments/:attId`
+  (download — images inline w/ `nosniff`, else attachment disposition). UI: **Attachments** section on the
+  issue detail (screenshots inline, others as download links). Go round-trip test + OpenAPI + i18n.
+  — **end-to-end + headless-verified** (envelope w/ PNG → inline `<img>` loaded).
 - [ ] **external issue trackers** (GitHub/Jira/Linear create+link) — ⚠️ reverses a product-vision non-goal; confirm scope first
 - [ ] tests + i18n + OpenAPI
 

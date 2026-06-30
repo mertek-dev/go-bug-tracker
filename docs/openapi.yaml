@@ -1648,6 +1648,42 @@ paths:
                   data: { $ref: "#/components/schemas/IngestStats" }
         "404": { $ref: "#/components/responses/Error" }
 
+  /api/_/projects/{id}/events/{eventId}/attachments:
+    get:
+      tags: [projects]
+      summary: List the attachments stored for an event
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: eventId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/EventAttachment" }
+
+  /api/_/projects/{id}/attachments/{attId}:
+    get:
+      tags: [projects]
+      summary: Download an attachment's bytes (images served inline, else as a download)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { name: attId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The attachment bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+
   /api/_/projects/{id}/artifacts:
     get:
       tags: [projects]
@@ -2723,6 +2759,16 @@ components:
                 properties:
                   name: { type: string }
                   value: { type: string }
+    EventAttachment:
+      type: object
+      description: "Metadata for an event attachment (bytes fetched via the download path)."
+      properties:
+        id: { type: string }
+        name: { type: string }
+        content_type: { type: string }
+        attachment_type: { type: string }
+        size: { type: integer }
+        created_at: { type: string, format: date-time }
     TurningPoint:
       type: object
       description: "A milestone in an issue's lifecycle."

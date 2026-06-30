@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 
 	"go-bug-tracker/internal/alerts"
+	"go-bug-tracker/internal/attachments"
 	"go-bug-tracker/internal/audit"
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/comments"
@@ -64,6 +65,7 @@ type Params struct {
 	Dashboards    *dashboards.Store
 	Alerts        *alerts.Service
 	Audit         *audit.Recorder
+	Attachments   *attachments.Store
 }
 
 // Server wraps the Fiber app. This package is the only one that imports Fiber.
@@ -94,6 +96,7 @@ type Server struct {
 	dashboards    *dashboards.Store
 	alerts        *alerts.Service
 	audit         *audit.Recorder
+	attachments   *attachments.Store
 	secureCookies bool
 }
 
@@ -125,6 +128,7 @@ func New(p Params) *Server {
 		dashboards:    p.Dashboards,
 		alerts:        p.Alerts,
 		audit:         p.Audit,
+		attachments:   p.Attachments,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}
 

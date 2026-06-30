@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"go-bug-tracker/internal/alerts"
+	"go-bug-tracker/internal/attachments"
 	"go-bug-tracker/internal/audit"
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/comments"
@@ -215,22 +216,26 @@ func run(args []string) error {
 	}
 	digestStore := digest.NewStore(db)
 	digestStore.SetNotifier(alertsSvc)
+
+	// Source-map artifacts, profiles, and event attachments share the
+	// content-addressed blob store.
+	blobStore, err := blob.NewStore(filepath.Join(cfg.DataDir, "blobs"))
+	if err != nil {
+		return err
+	}
+	attachmentStore := attachments.NewStore(db, blobStore)
 	ingestSvc := ingest.NewService(ingest.Config{
 		Projects:         projectsSvc,
 		Queue:            queue,
 		Quota:            quotaSvc,
 		Stats:            statsRec,
 		Sessions:         sessionRec,
+		Attachments:      attachmentStore,
 		MaxEventBytes:    cfg.MaxEventBytes,
 		MaxProfileBytes:  cfg.MaxProfileBytes,
 		MaxEnvelopeBytes: cfg.MaxEnvelopeBytes,
 	})
 
-	// Source-map artifacts + profiles share the content-addressed blob store.
-	blobStore, err := blob.NewStore(filepath.Join(cfg.DataDir, "blobs"))
-	if err != nil {
-		return err
-	}
 	sourcemapsSvc := sourcemaps.NewService(sourcemaps.NewRepository(db), blobStore, cfg.MaxSourcemapBytes)
 	if cfg.SourcemapsEnabled {
 		digestStore.SetResolver(sourcemapsSvc)
@@ -306,6 +311,7 @@ func run(args []string) error {
 		Dashboards:    dashboardsStore,
 		Alerts:        alertsSvc,
 		Audit:         auditRec,
+		Attachments:   attachmentStore,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

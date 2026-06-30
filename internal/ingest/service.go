@@ -42,6 +42,20 @@ type Enqueuer interface {
 	Enqueue(ctx context.Context, kind, payload string, runAt time.Time) (string, error)
 }
 
+// AttachmentSaver stores an event attachment (satisfied by attachments.Store).
+// Optional; nil disables attachment ingestion.
+type AttachmentSaver interface {
+	Save(ctx context.Context, projectID, eventID, name, contentType, attachmentType string, data []byte) error
+}
+
+// pendingAttachment buffers one attachment item until the project is resolved.
+type pendingAttachment struct {
+	name           string
+	contentType    string
+	attachmentType string
+	data           []byte
+}
+
 // QuotaChecker enforces ingestion limits (satisfied by quota.Service).
 type QuotaChecker interface {
 	Allow(ctx context.Context, projectID string, n int) (quota.Decision, error)
@@ -63,9 +77,10 @@ type SessionRecorder interface {
 type Config struct {
 	Projects         ProjectResolver
 	Queue            Enqueuer
-	Quota            QuotaChecker    // optional; nil disables quota enforcement
-	Stats            StatsRecorder   // optional; nil disables outcome accounting
-	Sessions         SessionRecorder // optional; nil disables release-health rollups
+	Quota            QuotaChecker     // optional; nil disables quota enforcement
+	Stats            StatsRecorder    // optional; nil disables outcome accounting
+	Sessions         SessionRecorder  // optional; nil disables release-health rollups
+	Attachments      AttachmentSaver  // optional; nil disables attachment ingestion
 	MaxEventBytes    int64
 	MaxProfileBytes  int64 // per-item cap for profile items (larger than events)
 	MaxEnvelopeBytes int64
@@ -80,6 +95,7 @@ type Service struct {
 	quota            QuotaChecker
 	stats            StatsRecorder
 	sessions         SessionRecorder
+	attachments      AttachmentSaver
 	maxEventBytes    int64
 	maxProfileBytes  int64
 	maxEnvelopeBytes int64
@@ -92,6 +108,7 @@ func NewService(cfg Config) *Service {
 		quota:            cfg.Quota,
 		stats:            cfg.Stats,
 		sessions:         cfg.Sessions,
+		attachments:      cfg.Attachments,
 		maxEventBytes:    cfg.MaxEventBytes,
 		maxProfileBytes:  cfg.MaxProfileBytes,
 		maxEnvelopeBytes: cfg.MaxEnvelopeBytes,
@@ -131,6 +148,7 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 	var profileItems [][]byte
 	var checkInItems [][]byte
 	var sessionItems, sessionAggItems [][]byte
+	var attachmentItems []pendingAttachment
 	clientDiscarded := 0
 	header, err := ParseEnvelope(limited, s.maxItemBytes(), func(h ItemHeader, p []byte) error {
 		switch h.Type {
@@ -153,6 +171,13 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 			sessionAggItems = append(sessionAggItems, append([]byte(nil), p...))
 		case "client_report":
 			clientDiscarded += countDiscarded(p)
+		case "attachment":
+			if s.attachments != nil {
+				attachmentItems = append(attachmentItems, pendingAttachment{
+					name: h.Filename, contentType: h.ContentType,
+					attachmentType: h.AttachmentType, data: append([]byte(nil), p...),
+				})
+			}
 		}
 		return nil
 	})
@@ -178,6 +203,14 @@ func (s *Service) Envelope(ctx context.Context, projectNumber int64, authHeader,
 
 	s.record(ctx, projectID, ingeststats.OutcomeClientDiscarded, clientDiscarded)
 	s.recordSessions(ctx, projectID, sessionItems, sessionAggItems)
+
+	// Attachments belong to the envelope's event_id; store them best-effort (a
+	// failure must not drop the event).
+	if len(attachmentItems) > 0 && header.EventID != "" {
+		for _, a := range attachmentItems {
+			_ = s.attachments.Save(ctx, projectID, header.EventID, a.name, a.contentType, a.attachmentType, a.data)
+		}
+	}
 
 	// Transactions are a separate data category: sampled by the SDK, stored in
 	// full, no server-side resampling and no error-quota consumption.

@@ -118,6 +118,8 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Post("/:id/slack/connect", s.requireAdmin, s.handleSlackConnect)
 	proj.Get("/:id/releases", s.handleListReleases)
 	proj.Get("/:id/ingest-stats", s.handleIngestStats)
+	proj.Get("/:id/events/:eventId/attachments", s.handleEventAttachments)
+	proj.Get("/:id/attachments/:attId", s.handleDownloadAttachment)
 	proj.Get("/:id/artifacts", s.handleListArtifacts)
 	proj.Post("/:id/artifacts", s.handleUploadArtifact)
 

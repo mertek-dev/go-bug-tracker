@@ -16,6 +16,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { AssigneePicker } from "#/components/issue/AssigneePicker";
+import { EventAttachments } from "#/components/issue/EventAttachments";
 import { GroupingInfoPanel } from "#/components/issue/GroupingInfo";
 import { IssueComments } from "#/components/issue/IssueComments";
 import { IssuePeople } from "#/components/issue/IssuePeople";
@@ -473,6 +474,10 @@ function IssueDetailPage() {
 							<p className="text-muted text-sm">{m.issue_no_event()}</p>
 						)}
 					</section>
+
+					{event?.event_id ? (
+						<EventAttachments projectId={projectId} eventId={event.event_id} />
+					) : null}
 
 					{tagDist.length > 0 ? (
 						<section className="mt-6">

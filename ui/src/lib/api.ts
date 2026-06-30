@@ -558,6 +558,21 @@ export interface GroupingInfo {
 	components: GroupingComponent[];
 }
 
+export interface EventAttachment {
+	id: string;
+	name: string;
+	content_type: string;
+	attachment_type: string;
+	size: number;
+	created_at: string;
+}
+
+// attachmentUrl is the same-origin download URL for an attachment (used directly
+// as an <img>/<a> source; the session cookie authenticates it).
+export function attachmentUrl(projectId: string, attId: string): string {
+	return `${clientEnv.apiBaseUrl}/api/_/projects/${projectId}/attachments/${attId}`;
+}
+
 export interface EventDetail {
 	id: string;
 	event_id: string;
@@ -1150,6 +1165,11 @@ export const api = {
 		request<Issue>("POST", `/issues/${id}/priority`, { priority }),
 	similarIssues: (id: string) =>
 		request<Issue[]>("GET", `/issues/${id}/similar`),
+	eventAttachments: (projectId: string, eventId: string) =>
+		request<EventAttachment[]>(
+			"GET",
+			`/projects/${projectId}/events/${eventId}/attachments`,
+		),
 	mergeIssues: (targetId: string, sourceIds: string[]) =>
 		request<Issue>("POST", `/issues/${targetId}/merge`, {
 			source_ids: sourceIds,

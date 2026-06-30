@@ -4,7 +4,9 @@
 // storage_size, …) — rendered human-readable.
 const BYTE_KEY = /(memory|storage|ram|swap|heap)/i;
 // Keys whose value is a timestamp (boot_time, app_start_time, …).
-const TIME_KEY = /(time|_at|timestamp)$/i;
+const TIME_KEY = /(time|_at|timestamp|^started$|^finished$)$/i;
+// Keys whose numeric value is a duration in seconds (session duration, …).
+const DURATION_KEY = /^(duration|elapsed)$/i;
 
 // Nicer titles for well-known context names; falls back to humanizeKey.
 const CONTEXT_TITLES: Record<string, string> = {
@@ -14,9 +16,54 @@ const CONTEXT_TITLES: Record<string, string> = {
 	runtime: "Runtime",
 	browser: "Browser",
 	gpu: "GPU",
-	trace: "Trace",
+	trace: "Trace details",
 	culture: "Culture",
+	session: "Session",
+	response: "Response",
+	state: "State",
+	profile: "Profile",
+	cloud_resource: "Cloud resource",
 };
+
+// Display priority for context cards: the high-signal ones first, then the rest
+// alphabetically. Lower index = earlier.
+const CONTEXT_ORDER = [
+	"trace",
+	"session",
+	"runtime",
+	"browser",
+	"os",
+	"device",
+	"app",
+	"culture",
+	"gpu",
+	"response",
+];
+
+// orderContextEntries sorts [name, fields] context pairs by display priority so
+// the most useful cards (trace details, session, runtime…) lead.
+export function orderContextEntries<T>(entries: [string, T][]): [string, T][] {
+	const rank = (name: string) => {
+		const i = CONTEXT_ORDER.indexOf(name.toLowerCase());
+		return i === -1 ? CONTEXT_ORDER.length : i;
+	};
+	return [...entries].sort((a, b) => {
+		const d = rank(a[0]) - rank(b[0]);
+		return d !== 0 ? d : a[0].localeCompare(b[0]);
+	});
+}
+
+/** Formats a duration in seconds as "1h 2m", "2m 3s", or "45s". */
+function formatDuration(seconds: number): string {
+	if (!Number.isFinite(seconds) || seconds < 0) return String(seconds);
+	const s = Math.round(seconds);
+	const h = Math.floor(s / 3600);
+	const m = Math.floor((s % 3600) / 60);
+	const sec = s % 60;
+	if (h > 0) return `${h}h ${m}m`;
+	if (m > 0) return `${m}m ${sec}s`;
+	return `${sec}s`;
+}
 
 /** 1536 → "1.5 KB", 8589934592 → "8.0 GB". */
 export function formatBytes(n: number): string {
@@ -47,6 +94,7 @@ export function formatContextValue(key: string, value: unknown): string {
 	if (typeof value === "boolean") return value ? "Yes" : "No";
 	if (typeof value === "number") {
 		if (BYTE_KEY.test(key)) return formatBytes(value);
+		if (DURATION_KEY.test(key)) return formatDuration(value);
 		if (/frequency/i.test(key)) return `${value.toLocaleString()} MHz`;
 		return value.toLocaleString();
 	}

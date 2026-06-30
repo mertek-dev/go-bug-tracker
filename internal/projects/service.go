@@ -209,6 +209,14 @@ func (s *Service) SetCodeMapping(ctx context.Context, id, configJSON string) (*P
 	return s.Get(ctx, id)
 }
 
+// SetHighlights updates a project's highlight field paths (raw JSON).
+func (s *Service) SetHighlights(ctx context.Context, id, configJSON string) (*Project, error) {
+	if err := s.repo.SetHighlights(ctx, id, configJSON); err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, id)
+}
+
 // DSN renders the Sentry DSN for a project key:
 // {scheme}://{sentry_key}@{host}/{project_number}
 func (s *Service) DSN(p Project, key ProjectKey) string {

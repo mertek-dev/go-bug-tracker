@@ -3,6 +3,8 @@ package digest
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -65,6 +67,15 @@ func scanInt(t *testing.T, db *sql.DB, q string, args ...any) int64 {
 		t.Fatalf("query %q: %v", q, err)
 	}
 	return n
+}
+
+func scanStr(t *testing.T, db *sql.DB, q string, args ...any) string {
+	t.Helper()
+	var v string
+	if err := db.QueryRow(q, args...).Scan(&v); err != nil {
+		t.Fatalf("query %q: %v", q, err)
+	}
+	return v
 }
 
 func TestUsersSeenCountsDistinctUsers(t *testing.T) {
@@ -225,6 +236,51 @@ func TestRegressionReopensResolvedIssue(t *testing.T) {
 	}
 	if got := scanInt(t, db, `SELECT COUNT(*) FROM turning_points WHERE issue_id = ? AND kind = 'regressed'`, r.IssueID); got != 1 {
 		t.Errorf("regressed turning points = %d, want 1", got)
+	}
+}
+
+// evtRel builds an error event carrying a release and an explicit timestamp
+// (epoch seconds) — used to exercise release-ordering logic.
+func evtRel(eventID, typ, value, release string, tsSec int64) *sentry.Event {
+	e := evt(eventID, typ, value)
+	e.Release = release
+	e.Timestamp = json.RawMessage(fmt.Sprintf("%d", tsSec))
+	return e
+}
+
+func TestResolveInNextReleaseSuppressesSameReleaseRegression(t *testing.T) {
+	s, db, pid := setup(t)
+	t0 := time.Now().Add(-time.Hour).Unix()
+
+	// First sight in release 1.0 creates the issue + registers release 1.0.
+	r := persist(t, s, pid, evtRel("e1", "ValueError", "boom", "1.0", t0))
+
+	// Resolve "in next release", anchored at 1.0.
+	if _, err := db.Exec(
+		`UPDATE issues SET status = 'resolved', substatus = NULL, resolved_in_release = '1.0' WHERE id = ?`,
+		r.IssueID); err != nil {
+		t.Fatalf("resolve-in-release: %v", err)
+	}
+
+	// A recurrence in the SAME release must NOT regress (fix hasn't shipped).
+	r2 := persist(t, s, pid, evtRel("e2", "ValueError", "boom", "1.0", t0+10))
+	if r2.Regressed {
+		t.Fatal("same-release recurrence should not regress a resolve-in-next-release issue")
+	}
+	if got := scanStr(t, db, `SELECT status FROM issues WHERE id = ?`, r.IssueID); got != "resolved" {
+		t.Fatalf("status = %q, want resolved", got)
+	}
+
+	// A recurrence in a strictly NEWER release regresses + clears the anchor.
+	r3 := persist(t, s, pid, evtRel("e3", "ValueError", "boom", "1.1", t0+100))
+	if !r3.Regressed {
+		t.Fatal("newer-release recurrence should regress")
+	}
+	if got := scanStr(t, db, `SELECT status FROM issues WHERE id = ?`, r.IssueID); got != "unresolved" {
+		t.Fatalf("status = %q, want unresolved", got)
+	}
+	if got := scanStr(t, db, `SELECT COALESCE(resolved_in_release, '') FROM issues WHERE id = ?`, r.IssueID); got != "" {
+		t.Fatalf("resolved_in_release = %q, want cleared", got)
 	}
 }
 

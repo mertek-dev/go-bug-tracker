@@ -28,6 +28,8 @@ type Repository interface {
 	SetGroupingConfig(ctx context.Context, id, configJSON string) error
 	// SetCodeMapping sets a project's code-mapping config (raw JSON).
 	SetCodeMapping(ctx context.Context, id, configJSON string) error
+	// SetHighlights sets a project's highlight field paths (raw JSON).
+	SetHighlights(ctx context.Context, id, configJSON string) error
 	// UpdateNameSlug sets a project's display name + slug.
 	UpdateNameSlug(ctx context.Context, id, name, slug string) error
 	List(ctx context.Context) ([]Project, error)
@@ -51,7 +53,7 @@ const projectColumns = `id, project_number, slug, name, platform, retention_max_
 	alert_on_new_issue, alert_on_regression, created_at, COALESCE(team_id, ''),
 	scrub_defaults, COALESCE(scrub_fields, '[]'), COALESCE(scrub_regexes, '[]'),
 	COALESCE(inbound_filters, '{}'), COALESCE(grouping_config, '{}'),
-	COALESCE(code_mapping, '{}')`
+	COALESCE(code_mapping, '{}'), COALESCE(highlights, '{}')`
 
 func (r *repo) Create(ctx context.Context, p *Project, key *ProjectKey) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -211,11 +213,11 @@ func scanProject(s scanner) (*Project, error) {
 	var p Project
 	var alertNew, alertReg, scrubDefaults int
 	var createdMS int64
-	var scrubFields, scrubRegexes, inboundFilters, groupingConfig, codeMapping string
+	var scrubFields, scrubRegexes, inboundFilters, groupingConfig, codeMapping, highlights string
 	if err := s.Scan(&p.ID, &p.ProjectNumber, &p.Slug, &p.Name, &p.Platform, &p.RetentionMaxEvents,
 		&p.PerfRetentionDays, &p.IssueCount, &p.StoredEventCount, &p.DigestedEventCount,
 		&alertNew, &alertReg, &createdMS, &p.TeamID, &scrubDefaults, &scrubFields, &scrubRegexes,
-		&inboundFilters, &groupingConfig, &codeMapping); err != nil {
+		&inboundFilters, &groupingConfig, &codeMapping, &highlights); err != nil {
 		return nil, err
 	}
 	p.AlertOnNewIssue = alertNew != 0
@@ -234,6 +236,10 @@ func scanProject(s scanner) (*Project, error) {
 	p.CodeMapping = codeMapping
 	if p.CodeMapping == "" {
 		p.CodeMapping = "{}"
+	}
+	p.Highlights = highlights
+	if p.Highlights == "" {
+		p.Highlights = "{}"
 	}
 	p.CreatedAt = time.UnixMilli(createdMS)
 	return &p, nil
@@ -266,6 +272,16 @@ func (r *repo) SetCodeMapping(ctx context.Context, id, configJSON string) error 
 	}
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE projects SET code_mapping = ? WHERE id = ?`, configJSON, id)
+	return err
+}
+
+// SetHighlights updates a project's highlight field paths (raw JSON).
+func (r *repo) SetHighlights(ctx context.Context, id, configJSON string) error {
+	if strings.TrimSpace(configJSON) == "" {
+		configJSON = "{}"
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE projects SET highlights = ? WHERE id = ?`, configJSON, id)
 	return err
 }
 

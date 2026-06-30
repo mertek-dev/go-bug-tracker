@@ -46,6 +46,13 @@ func (s *Store) HandleJob(ctx context.Context, payload string) error {
 			raw = string(resolved)
 		}
 	}
+	// Stamp the user with a geo location resolved from its IP before scrubbing,
+	// so country survives even when the raw IP is later redacted (best-effort).
+	if s.geo != nil {
+		if enriched, changed, gerr := s.geo.EnrichEventJSON([]byte(raw)); gerr == nil && changed {
+			raw = string(enriched)
+		}
+	}
 	// Redact sensitive data before grouping + storage (secrets never persist).
 	if s.scrubber != nil {
 		if scrubbed, serr := s.scrubber.ScrubEventJSON(ctx, p.ProjectID, []byte(raw)); serr == nil {

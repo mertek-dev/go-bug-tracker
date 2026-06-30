@@ -146,6 +146,27 @@ func (s *Service) Resolve(ctx context.Context, id, userID string) (*Issue, error
 	return s.repo.Get(ctx, id)
 }
 
+// ResolveInNextRelease marks an issue resolved as-of the issue's current release
+// (its last-seen release, or the project's latest release when the issue carries
+// none). The issue stays resolved until an event arrives in a strictly newer
+// release; recurrences in the same/older release are suppressed by the digest.
+// When no release is known it degrades to a plain resolve (any event regresses).
+func (s *Service) ResolveInNextRelease(ctx context.Context, id, userID string) (*Issue, error) {
+	cur, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	anchor := cur.LastRelease
+	if anchor == "" {
+		anchor, _ = s.repo.LatestRelease(ctx, cur.ProjectID)
+	}
+	if err := s.repo.ResolveInRelease(ctx, id, anchor); err != nil {
+		return nil, err
+	}
+	_ = s.repo.AddTurningPoint(ctx, id, "resolved", userID, s.now().UnixMilli())
+	return s.repo.Get(ctx, id)
+}
+
 // ArchiveOpts configures how an archived issue auto-reopens. The zero value =
 // archive until the issue escalates (Sentry's default archive behaviour).
 type ArchiveOpts struct {

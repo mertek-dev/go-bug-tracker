@@ -782,6 +782,7 @@ paths:
                 inbound_filters: { $ref: "#/components/schemas/InboundFilters" }
                 grouping_config: { $ref: "#/components/schemas/GroupingConfig" }
                 code_mapping: { $ref: "#/components/schemas/CodeMapping" }
+                highlights: { $ref: "#/components/schemas/Highlights" }
       responses:
         "200":
           description: OK
@@ -2435,10 +2436,19 @@ components:
         inbound_filters: { $ref: "#/components/schemas/InboundFilters" }
         grouping_config: { $ref: "#/components/schemas/GroupingConfig" }
         code_mapping: { $ref: "#/components/schemas/CodeMapping" }
+        highlights: { $ref: "#/components/schemas/Highlights" }
         keys:
           type: array
           items: { $ref: "#/components/schemas/ProjectKey" }
         created_at: { type: string, format: date-time }
+    Highlights:
+      type: object
+      description: "Curated event field paths shown atop an issue's event detail; empty = built-in defaults."
+      properties:
+        paths:
+          type: array
+          items: { type: string }
+          description: "Dotted paths into the event payload, e.g. release, contexts.browser.name, user.email."
     GroupingConfig:
       type: object
       description: "Server-side grouping: fingerprint rules + message parameterization."
@@ -2853,6 +2863,7 @@ components:
         last_seen: { type: string, format: date-time }
         first_release: { type: string, nullable: true }
         last_release: { type: string, nullable: true }
+        resolved_in_release: { type: string, nullable: true }
     Event:
       type: object
       description: "Denormalized fields plus the raw Sentry event payload under `data`."

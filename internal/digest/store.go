@@ -41,6 +41,12 @@ type FlagRecorder interface {
 	ObserveEvent(ctx context.Context, projectID string, eventMS int64, raw []byte) error
 }
 
+// GeoEnricher stamps an event's user context with a geo location resolved from
+// its IP (satisfied by geoip.Enricher). Optional.
+type GeoEnricher interface {
+	EnrichEventJSON(raw []byte) ([]byte, bool, error)
+}
+
 type Store struct {
 	db       *sql.DB
 	notifier notify.IssueNotifier
@@ -48,6 +54,7 @@ type Store struct {
 	scrubber Scrubber
 	filter   EventFilter
 	flags    FlagRecorder
+	geo      GeoEnricher
 }
 
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
@@ -70,6 +77,10 @@ func (s *Store) SetFilter(f EventFilter) { s.filter = f }
 
 // SetFlagRecorder attaches a feature-flag change recorder. Optional.
 func (s *Store) SetFlagRecorder(f FlagRecorder) { s.flags = f }
+
+// SetGeoEnricher attaches a geo-IP enricher applied before grouping/storage.
+// Optional — when unset, events keep whatever geo they arrived with.
+func (s *Store) SetGeoEnricher(g GeoEnricher) { s.geo = g }
 
 // PersistInput carries everything needed to store one digested event.
 type PersistInput struct {
@@ -124,7 +135,7 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 	// Find the grouping, or create issue + grouping.
 	var issueID, groupingID string
 	var shortID int64
-	var existingStatus, existingSubstatus string
+	var existingStatus, existingSubstatus, resolvedInRelease string
 	var archiveUntilCount, escalationThreshold sql.NullInt64
 	issueCreated := false
 	err = tx.QueryRowContext(ctx,
@@ -169,9 +180,10 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 		return Result{}, err
 	default:
 		_ = tx.QueryRowContext(ctx,
-			`SELECT short_id, status, COALESCE(substatus, ''), archive_until_count, escalation_threshold
+			`SELECT short_id, status, COALESCE(substatus, ''), COALESCE(resolved_in_release, ''),
+				archive_until_count, escalation_threshold
 			 FROM issues WHERE id = ?`, issueID).
-			Scan(&shortID, &existingStatus, &existingSubstatus, &archiveUntilCount, &escalationThreshold)
+			Scan(&shortID, &existingStatus, &existingSubstatus, &resolvedInRelease, &archiveUntilCount, &escalationThreshold)
 	}
 
 	// Insert the event with denormalized columns.
@@ -297,10 +309,13 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 			ids.New(), issueID, eventULID, nullStr(e.Release), recvMS); err != nil {
 			return Result{}, err
 		}
+	case existingStatus == "resolved" && resolvedInRelease != "" && !releaseNewer(ctx, tx, in.ProjectID, e.Release, resolvedInRelease):
+		// Resolved "in next release": this event is in the same or an older release
+		// than the one the fix targets, so it is not a regression — stay resolved.
 	case existingStatus == "resolved":
 		// A new event on a resolved issue is a regression — reopen it.
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE issues SET status = 'unresolved', substatus = 'regressed' WHERE id = ?`, issueID); err != nil {
+			`UPDATE issues SET status = 'unresolved', substatus = 'regressed', resolved_in_release = NULL WHERE id = ?`, issueID); err != nil {
 			return Result{}, err
 		}
 		if _, err := tx.ExecContext(ctx,
@@ -441,4 +456,36 @@ func b2i(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// releaseNewer reports whether release `candidate` is strictly newer than `base`
+// for a project, ordered by when each release was first seen (first_event_at).
+// Used by resolve-in-next-release: a recurrence only regresses the issue when it
+// arrives in a release newer than the one the fix targeted. An empty candidate
+// (no release on the event) or an unknown candidate release is treated as NOT
+// newer (stay resolved); a missing base release is treated as oldest (any real
+// release is newer).
+func releaseNewer(ctx context.Context, tx *sql.Tx, projectID, candidate, base string) bool {
+	if candidate == "" || candidate == base {
+		return false
+	}
+	firstSeen := func(version string) (int64, bool) {
+		var ts sql.NullInt64
+		err := tx.QueryRowContext(ctx,
+			`SELECT first_event_at FROM releases WHERE project_id = ? AND version = ?`,
+			projectID, version).Scan(&ts)
+		if err != nil {
+			return 0, false
+		}
+		return ts.Int64, true
+	}
+	candTS, ok := firstSeen(candidate)
+	if !ok {
+		return false // unknown candidate release: don't reopen
+	}
+	baseTS, ok := firstSeen(base)
+	if !ok {
+		return true // base release unknown: treat as oldest
+	}
+	return candTS > baseTS
 }

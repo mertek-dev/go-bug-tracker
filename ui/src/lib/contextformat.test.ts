@@ -4,6 +4,7 @@ import {
 	formatBytes,
 	formatContextValue,
 	humanizeKey,
+	orderContextEntries,
 } from "./contextformat";
 
 describe("formatBytes", () => {
@@ -27,7 +28,36 @@ describe("contextTitle", () => {
 	it("maps known contexts and falls back", () => {
 		expect(contextTitle("os")).toBe("Operating System");
 		expect(contextTitle("device")).toBe("Device");
+		expect(contextTitle("trace")).toBe("Trace details");
+		expect(contextTitle("session")).toBe("Session");
 		expect(contextTitle("custom_thing")).toBe("Custom Thing");
+	});
+});
+
+describe("orderContextEntries", () => {
+	it("puts high-signal contexts first, then alphabetical", () => {
+		const entries: [string, number][] = [
+			["zebra", 1],
+			["os", 2],
+			["trace", 3],
+			["apple", 4],
+			["runtime", 5],
+		];
+		expect(orderContextEntries(entries).map(([k]) => k)).toEqual([
+			"trace",
+			"runtime",
+			"os",
+			"apple",
+			"zebra",
+		]);
+	});
+});
+
+describe("formatContextValue durations", () => {
+	it("renders session-style duration seconds", () => {
+		expect(formatContextValue("duration", 45)).toBe("45s");
+		expect(formatContextValue("duration", 125)).toBe("2m 5s");
+		expect(formatContextValue("duration", 3700)).toBe("1h 1m");
 	});
 });
 

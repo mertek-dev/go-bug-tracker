@@ -39,6 +39,7 @@ type issueView struct {
 	LastSeen          string `json:"last_seen"`
 	FirstRelease      string `json:"first_release,omitempty"`
 	LastRelease       string `json:"last_release,omitempty"`
+	ResolvedInRelease string `json:"resolved_in_release,omitempty"`
 }
 
 func toIssueView(i issues.Issue) issueView {
@@ -49,6 +50,7 @@ func toIssueView(i issues.Issue) issueView {
 		AssigneeID: i.AssigneeID, TimesSeen: i.TimesSeen, UsersSeen: i.UsersSeen,
 		FirstSeen: i.FirstSeen.UTC().Format(time.RFC3339), LastSeen: i.LastSeen.UTC().Format(time.RFC3339),
 		FirstRelease: i.FirstRelease, LastRelease: i.LastRelease,
+		ResolvedInRelease: i.ResolvedInRelease,
 	}
 }
 
@@ -242,7 +244,15 @@ func (s *Server) resolveAssigned(c *fiber.Ctx, toks []issues.AssignToken) assign
 }
 
 func (s *Server) handleResolveIssue(c *fiber.Ctx) error {
-	i, err := s.issues.Resolve(c.UserContext(), c.Params("id"), issueUserID(c))
+	var body struct {
+		InNextRelease bool `json:"in_next_release"`
+	}
+	_ = c.BodyParser(&body)
+	resolve := s.issues.Resolve
+	if body.InNextRelease {
+		resolve = s.issues.ResolveInNextRelease
+	}
+	i, err := resolve(c.UserContext(), c.Params("id"), issueUserID(c))
 	if err != nil {
 		return mapIssueError(err)
 	}

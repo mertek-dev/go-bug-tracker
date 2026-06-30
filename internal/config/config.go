@@ -61,6 +61,11 @@ type Config struct {
 	SourcemapsEnabled bool
 	MaxSourcemapBytes int64
 
+	// Geo-IP enrichment: optional path to an IPv4-range CSV (start,end,country_code
+	// [,country_name[,region[,city]]]). Empty disables public-IP geo (private IPs
+	// are still labeled).
+	GeoIPCSV string
+
 	// Email (SMTP) for alerts.
 	SMTPHost     string
 	SMTPPort     int
@@ -120,6 +125,8 @@ func Load() (*Config, error) {
 
 		SourcemapsEnabled: getBool("SOURCEMAPS_ENABLED", true),
 		MaxSourcemapBytes: getInt64("MAX_SOURCEMAP_BYTES", 50<<20),
+
+		GeoIPCSV: getStr("GEOIP_CSV", ""),
 
 		SMTPHost:     getStr("SMTP_HOST", ""),
 		SMTPPort:     getInt("SMTP_PORT", 1025),

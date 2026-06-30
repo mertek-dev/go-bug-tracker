@@ -27,6 +27,7 @@ import (
 	"go-bug-tracker/internal/events"
 	"go-bug-tracker/internal/feedback"
 	"go-bug-tracker/internal/flags"
+	"go-bug-tracker/internal/geoip"
 	"go-bug-tracker/internal/inboundfilter"
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/ingeststats"
@@ -248,6 +249,13 @@ func run(args []string) error {
 	digestStore.SetScrubber(scrub.NewService(db))
 	digestStore.SetFilter(inboundfilter.NewService(db))
 	digestStore.SetFlagRecorder(flags.NewStore(db))
+	// Geo-IP enrichment: resolve the user's IP to a country before storage. Works
+	// with no data file (private IPs still labeled); GEOIP_CSV adds public ranges.
+	geoResolver, gerr := geoip.NewResolver(cfg.GeoIPCSV)
+	if gerr != nil {
+		logger.Warn("geoip csv load failed; public-IP geo disabled", "path", cfg.GeoIPCSV, "err", gerr)
+	}
+	digestStore.SetGeoEnricher(geoip.NewEnricher(geoResolver))
 	profileStore := profiles.NewStore(db, blobStore)
 	monitorStore := monitors.NewStore(db)
 

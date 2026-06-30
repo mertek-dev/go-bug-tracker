@@ -10,20 +10,23 @@ import {
 	ChevronsRight,
 	Eye,
 	EyeOff,
-	PanelRightClose,
-	PanelRightOpen,
+	PanelRight,
+	X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { AssigneePicker } from "#/components/issue/AssigneePicker";
+import { BreadcrumbList } from "#/components/issue/BreadcrumbList";
 import { EventAttachments } from "#/components/issue/EventAttachments";
 import { FeatureFlags, type FlagEval } from "#/components/issue/FeatureFlags";
 import { GroupingInfoPanel } from "#/components/issue/GroupingInfo";
+import { Highlights } from "#/components/issue/Highlights";
 import { IssueComments } from "#/components/issue/IssueComments";
 import { IssueFeedback } from "#/components/issue/IssueFeedback";
 import { IssuePeople } from "#/components/issue/IssuePeople";
 import { IssueSeriesChart } from "#/components/issue/IssueSeriesChart";
 import { PriorityControl } from "#/components/issue/PriorityControl";
+import { RawEventDialog } from "#/components/issue/RawEventDialog";
 import { SimilarIssues } from "#/components/issue/SimilarIssues";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
@@ -33,6 +36,13 @@ import { TagDistribution } from "#/components/issue/TagDistribution";
 import { TraceWaterfall } from "#/components/issue/TraceWaterfall";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import {
+	Drawer,
+	DrawerClose,
+	DrawerContent,
+	DrawerHeader,
+	DrawerTitle,
+} from "#/components/ui/drawer";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -50,7 +60,6 @@ import {
 	type Issue,
 	type IssuePeople as IssuePeopleData,
 	type IssueTagKey,
-	type SentryBreadcrumb,
 	type TurningPoint,
 	type User,
 } from "#/lib/api";
@@ -59,12 +68,14 @@ import {
 	contextTitle,
 	formatContextValue,
 	humanizeKey,
+	orderContextEntries,
 } from "#/lib/contextformat";
 import { formatCompact } from "#/lib/format";
 import { markSeen } from "#/lib/seen";
 import { levelColor } from "#/lib/severity";
 import { relativeTime } from "#/lib/time";
 import { useDocumentTitle } from "#/lib/useDocumentTitle";
+import { useMediaQuery } from "#/lib/useMediaQuery";
 import { useProject } from "#/lib/useProject";
 import { m } from "#/translate/messages.js";
 
@@ -87,7 +98,11 @@ function IssueDetailPage() {
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [subBusy, setSubBusy] = useState(false);
-	// Sidebar open/closed (large screens only), remembered across issues.
+	// On large screens the sidebar is an inline, animated collapsible column
+	// (its open state is remembered across issues). On small screens it lives in
+	// a Drawer instead, toggled by the same button.
+	const isDesktop = useMediaQuery("(min-width: 1024px)");
+	const [drawerOpen, setDrawerOpen] = useState(false);
 	const [sidebarOpen, setSidebarOpen] = useState(() => {
 		try {
 			return localStorage.getItem("issue-sidebar-collapsed") !== "1";
@@ -230,6 +245,86 @@ function IssueDetailPage() {
 	const resolved = issue.status === "resolved";
 	const ignored = issue.status === "ignored";
 
+	// Sidebar content is shared by the desktop column and the mobile Drawer
+	// (only one is mounted at a time, chosen by viewport).
+	const sidebarContent = (
+		<>
+			<section className="mt-6">
+				<h2 className="mb-2 font-medium text-sm">{m.issue_details()}</h2>
+				<Card className="space-y-3 p-3 text-xs">
+					<div>
+						<div className="text-muted">{m.issue_last_seen()}</div>
+						<div className="mt-0.5 font-medium text-fg text-sm">
+							{relativeTime(issue.last_seen)}
+						</div>
+						{issue.last_release ? (
+							<div className="mt-0.5 truncate text-muted">
+								{m.issue_in_release({ release: issue.last_release })}
+							</div>
+						) : null}
+					</div>
+					<div>
+						<div className="text-muted">{m.issue_first_seen()}</div>
+						<div className="mt-0.5 font-medium text-fg text-sm">
+							{relativeTime(issue.first_seen)}
+						</div>
+						{issue.first_release ? (
+							<div className="mt-0.5 truncate text-muted">
+								{m.issue_in_release({ release: issue.first_release })}
+							</div>
+						) : null}
+					</div>
+					{stats.length > 0 ? (
+						<div className="border-border border-t pt-2.5">
+							<div className="text-muted">{m.issue_volume()}</div>
+							<Sparkline buckets={stats} className="mt-1.5" />
+						</div>
+					) : null}
+				</Card>
+			</section>
+
+			<IssueComments issueId={issueId} />
+
+			{activity.length > 0 ? (
+				<section className="mt-6">
+					<h2 className="mb-2 font-medium text-sm">{m.issue_activity()}</h2>
+					<ul className="space-y-2">
+						{activity.map((a) => (
+							<li
+								key={`${a.kind}-${a.at}`}
+								className="flex items-center gap-2 text-sm"
+							>
+								<span className="size-1.5 rounded-full bg-muted" />
+								<span className="text-fg">{activityLabel(a.kind)}</span>
+								{a.release ? (
+									<span className="text-muted text-xs">in {a.release}</span>
+								) : null}
+								<span className="ml-auto text-muted text-xs">
+									{relativeTime(a.at)}
+								</span>
+							</li>
+						))}
+					</ul>
+				</section>
+			) : null}
+
+			{people ? (
+				<section className="mt-6">
+					<h2 className="mb-2 font-medium text-sm">{m.issue_people()}</h2>
+					<IssuePeople people={people} />
+				</section>
+			) : null}
+
+			<IssueFeedback issueId={issueId} />
+
+			<SuspectCommits issueId={issueId} />
+
+			<SuspectFlags issueId={issueId} />
+
+			<SimilarIssues projectId={projectId} issueId={issueId} />
+		</>
+	);
+
 	return (
 		<div className="p-3 sm:p-4">
 			<Breadcrumbs
@@ -272,6 +367,16 @@ function IssueDetailPage() {
 							<span className="truncate">{issue.culprit}</span>
 							<span className="tabular shrink-0">· #{issue.short_id}</span>
 						</div>
+						{resolved && issue.resolved_in_release ? (
+							<div className="mt-1.5">
+								<span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-medium text-success text-xs">
+									<Check className="size-3" />
+									{m.issue_resolved_in_release({
+										release: issue.resolved_in_release,
+									})}
+								</span>
+							</div>
+						) : null}
 					</div>
 					<div className="flex shrink-0 gap-6 text-right">
 						<HeaderStat
@@ -290,21 +395,61 @@ function IssueDetailPage() {
 				    assignee are dedicated controls (not buttons). */}
 				<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-border border-t border-b py-3">
 					<div className="flex flex-wrap items-center gap-2">
-						<Button
-							variant="default"
-							size="sm"
-							disabled={busy}
-							onClick={() =>
-								act(() =>
-									resolved
-										? api.unmuteIssue(issue.id)
-										: api.resolveIssue(issue.id),
-								)
-							}
-						>
-							<Check className="size-4" />
-							{resolved ? m.issue_unresolve() : m.issue_resolve()}
-						</Button>
+						{resolved ? (
+							<Button
+								variant="default"
+								size="sm"
+								disabled={busy}
+								onClick={() => act(() => api.unmuteIssue(issue.id))}
+							>
+								<Check className="size-4" />
+								{m.issue_unresolve()}
+							</Button>
+						) : (
+							// Split button: primary resolve + a caret for "resolve in
+							// next release" (both `default` variant — at most two variants).
+							<div className="flex items-center">
+								<Button
+									variant="default"
+									size="sm"
+									disabled={busy}
+									className="rounded-r-none"
+									onClick={() => act(() => api.resolveIssue(issue.id))}
+								>
+									<Check className="size-4" />
+									{m.issue_resolve()}
+								</Button>
+								<DropdownMenu>
+									<DropdownMenuTrigger asChild>
+										<Button
+											variant="default"
+											size="sm"
+											disabled={busy}
+											aria-label={m.issue_resolve_options()}
+											className="-ml-px rounded-l-none px-1.5"
+										>
+											<ChevronDown className="size-3.5" />
+										</Button>
+									</DropdownMenuTrigger>
+									<DropdownMenuContent align="start">
+										<DropdownMenuItem
+											onSelect={() => act(() => api.resolveIssue(issue.id))}
+										>
+											{m.issue_resolve()}
+										</DropdownMenuItem>
+										<DropdownMenuItem
+											onSelect={() =>
+												act(() =>
+													api.resolveIssue(issue.id, { in_next_release: true }),
+												)
+											}
+										>
+											{m.issue_resolve_next_release()}
+										</DropdownMenuItem>
+									</DropdownMenuContent>
+								</DropdownMenu>
+							</div>
+						)}
 						{ignored ? (
 							<Button
 								variant="secondary"
@@ -419,62 +564,86 @@ function IssueDetailPage() {
 								onChange={(id) => assign(id ?? "")}
 							/>
 						</div>
+						{/* Mobile only: opens the details Drawer. On desktop the toggle is
+						    pinned to the sidebar itself (top-left), rendered below. */}
+						{!isDesktop ? (
+							<Tooltip content={m.issue_sidebar_toggle()}>
+								<Button
+									variant="secondary"
+									size="icon-sm"
+									aria-label={m.issue_sidebar_toggle()}
+									onClick={() => setDrawerOpen(true)}
+								>
+									<PanelRight className="size-4" />
+								</Button>
+							</Tooltip>
+						) : null}
 					</div>
 				</div>
 			</header>
 
 			{/* Two columns on large screens: detail content on the left, a Sentry-
-			    style metadata/activity sidebar on the right (collapsible). */}
-			<div
-				className={cn(
-					"grid gap-x-6",
-					sidebarOpen ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : "lg:grid-cols-1",
-				)}
-			>
-				<div className="min-w-0">
-					<IssueSeriesChart issueId={issueId} />
+			    style metadata/activity sidebar on the right. The sidebar is an inline,
+			    width-animated column on desktop and a Drawer on mobile. */}
+			<div className={cn("lg:flex", sidebarOpen && "lg:gap-6")}>
+				<div className="min-w-0 lg:flex-1">
+					<IssueSeriesChart
+						issueId={issueId}
+						headerClass={!sidebarOpen ? "pr-6" : ""}
+					/>
+
+					{event ? (
+						<Highlights data={event.data} paths={project?.highlights?.paths} />
+					) : null}
 
 					<section className="mt-6">
-						<div className="mb-3 flex items-center justify-between gap-3">
+						<div className="mb-3 flex items-center gap-3">
 							<h2 className="font-medium text-sm">{m.issue_stacktrace()}</h2>
-							{event?.neighbors && event.neighbors.total > 1 ? (
-								<div className="flex items-center gap-1">
-									<EventNavButton
-										label={m.issue_event_oldest()}
-										disabled={!event.neighbors.older_id}
-										onClick={() => goEvent(event.neighbors?.oldest_id)}
-									>
-										<ChevronsLeft className="size-4" />
-									</EventNavButton>
-									<EventNavButton
-										label={m.issue_event_older()}
-										disabled={!event.neighbors.older_id}
-										onClick={() => goEvent(event.neighbors?.older_id)}
-									>
-										<ChevronLeft className="size-4" />
-									</EventNavButton>
-									<span className="px-1 text-muted text-xs tabular-nums">
-										{m.issue_event_position({
-											index: event.neighbors.index,
-											total: event.neighbors.total,
-										})}
-									</span>
-									<EventNavButton
-										label={m.issue_event_newer()}
-										disabled={!event.neighbors.newer_id}
-										onClick={() => goEvent(event.neighbors?.newer_id)}
-									>
-										<ChevronRight className="size-4" />
-									</EventNavButton>
-									<EventNavButton
-										label={m.issue_event_latest()}
-										disabled={!event.neighbors.newer_id}
-										onClick={() => goEvent(event.neighbors?.latest_id)}
-									>
-										<ChevronsRight className="size-4" />
-									</EventNavButton>
-								</div>
+
+							{event ? (
+								<RawEventDialog data={event.data} eventId={event.event_id} />
 							) : null}
+
+							<div className="flex items-center gap-2 ml-auto">
+								{event?.neighbors && event.neighbors.total > 1 ? (
+									<div className="flex items-center gap-1">
+										<EventNavButton
+											label={m.issue_event_oldest()}
+											disabled={!event.neighbors.older_id}
+											onClick={() => goEvent(event.neighbors?.oldest_id)}
+										>
+											<ChevronsLeft className="size-4" />
+										</EventNavButton>
+										<EventNavButton
+											label={m.issue_event_older()}
+											disabled={!event.neighbors.older_id}
+											onClick={() => goEvent(event.neighbors?.older_id)}
+										>
+											<ChevronLeft className="size-4" />
+										</EventNavButton>
+										<span className="px-1 text-muted text-xs tabular-nums">
+											{m.issue_event_position({
+												index: event.neighbors.index,
+												total: event.neighbors.total,
+											})}
+										</span>
+										<EventNavButton
+											label={m.issue_event_newer()}
+											disabled={!event.neighbors.newer_id}
+											onClick={() => goEvent(event.neighbors?.newer_id)}
+										>
+											<ChevronRight className="size-4" />
+										</EventNavButton>
+										<EventNavButton
+											label={m.issue_event_latest()}
+											disabled={!event.neighbors.newer_id}
+											onClick={() => goEvent(event.neighbors?.latest_id)}
+										>
+											<ChevronsRight className="size-4" />
+										</EventNavButton>
+									</div>
+								) : null}
+							</div>
 						</div>
 						{exceptions.length > 0 ? (
 							<Stacktrace
@@ -505,45 +674,7 @@ function IssueDetailPage() {
 					) : null}
 
 					{breadcrumbs.length > 0 ? (
-						<section className="mt-6">
-							<h2 className="mb-2 font-medium text-sm">
-								{m.issue_breadcrumbs()}
-							</h2>
-							<ul className="overflow-hidden rounded-md border border-border">
-								{breadcrumbs.map((b) => (
-									<li
-										key={`${b.timestamp ?? ""}-${b.category ?? ""}-${b.message ?? ""}`}
-										className={cn(
-											"flex items-baseline gap-3 border-border border-b px-3 py-2 text-xs last:border-b-0",
-											breadcrumbTint(b.level),
-										)}
-									>
-										<span
-											className={cn(
-												"size-2 shrink-0 self-center rounded-full bg-current",
-												levelColor(b.level || "info"),
-											)}
-										/>
-										<span className="w-24 shrink-0 truncate text-muted">
-											{b.category || b.type || "—"}
-										</span>
-										<span className="min-w-0 flex-1 truncate font-mono text-fg">
-											{breadcrumbText(b)}
-										</span>
-										{b.level ? (
-											<span
-												className={cn(
-													"shrink-0 font-medium uppercase",
-													levelColor(b.level || "info"),
-												)}
-											>
-												{b.level}
-											</span>
-										) : null}
-									</li>
-								))}
-							</ul>
-						</section>
+						<BreadcrumbList breadcrumbs={breadcrumbs} />
 					) : null}
 
 					<FeatureFlags flags={flagEvals} />
@@ -552,28 +683,30 @@ function IssueDetailPage() {
 						<section className="mt-6">
 							<h2 className="mb-2 font-medium text-sm">{m.issue_context()}</h2>
 							<div className="grid gap-3 sm:grid-cols-2">
-								{Object.entries(otherContexts).map(([name, fields]) => (
-									<Card key={name} className="p-3">
-										<div className="mb-1 font-medium text-xs capitalize">
-											{contextTitle(name)}
-										</div>
-										<dl className="space-y-0.5">
-											{Object.entries(fields)
-												.filter(([k]) => k !== "type")
-												.map(([k, v]) => (
-													<div
-														key={k}
-														className="flex justify-between gap-2 text-xs"
-													>
-														<dt className="text-muted">{humanizeKey(k)}</dt>
-														<dd className="truncate font-mono text-fg">
-															{formatContextValue(k, v)}
-														</dd>
-													</div>
-												))}
-										</dl>
-									</Card>
-								))}
+								{orderContextEntries(Object.entries(otherContexts)).map(
+									([name, fields]) => (
+										<Card key={name} className="p-3">
+											<div className="mb-1 font-medium text-xs capitalize">
+												{contextTitle(name)}
+											</div>
+											<dl className="space-y-0.5">
+												{Object.entries(fields)
+													.filter(([k]) => k !== "type")
+													.map(([k, v]) => (
+														<div
+															key={k}
+															className="flex justify-between gap-2 text-xs"
+														>
+															<dt className="text-muted">{humanizeKey(k)}</dt>
+															<dd className="truncate font-mono text-fg">
+																{formatContextValue(k, v)}
+															</dd>
+														</div>
+													))}
+											</dl>
+										</Card>
+									),
+								)}
 							</div>
 						</section>
 					) : null}
@@ -648,125 +781,79 @@ function IssueDetailPage() {
 											user.ip_address ||
 											"—"}
 									</div>
+									{user.geo && (user.geo.country_name || user.geo.city) ? (
+										<div className="mt-1 text-muted text-xs">
+											{[user.geo.city, user.geo.region, user.geo.country_name]
+												.filter(Boolean)
+												.join(", ")}
+											{user.geo.country_code
+												? ` (${user.geo.country_code})`
+												: ""}
+										</div>
+									) : null}
 								</Card>
 							) : null}
 						</section>
 					) : null}
 				</div>
 
-				<aside
-					className={cn(
-						"relative lg:border-border lg:border-l",
-						sidebarOpen ? "" : "lg:hidden",
-					)}
-				>
-					{/* Collapse handle: straddles the left border (half in / half out),
-					    near the top of the sidebar. */}
-					<Tooltip content={m.issue_sidebar_hide()}>
-						<Button
-							variant="secondary"
-							size="icon-xs"
-							aria-label={m.issue_sidebar_hide()}
-							onClick={toggleSidebar}
-							className="-translate-x-1/2 absolute top-10 left-0 z-10 hidden rounded-full shadow-sm lg:flex"
+				{/* Desktop: an inline, width-animated collapsible column. Mobile: a
+				    Drawer. Only the active one mounts, so the panels fetch once. */}
+				{isDesktop ? (
+					<div className="flex shrink-0 relative">
+						{/* Toggle pinned to the sidebar's top-left, always visible (sits
+						    outside the collapsing panel so it survives the width animation). */}
+						<Tooltip content={m.issue_sidebar_toggle()}>
+							<Button
+								variant="secondary"
+								size="icon-sm"
+								aria-label={m.issue_sidebar_toggle()}
+								aria-pressed={sidebarOpen}
+								onClick={toggleSidebar}
+								className="shrink-0 self-start absolute top-6 -left-4"
+							>
+								<PanelRight className="size-4" />
+							</Button>
+						</Tooltip>
+						<aside
+							className={cn(
+								"overflow-hidden transition-all duration-300 ease-in-out",
+								sidebarOpen ? "w-[22rem] opacity-100" : "w-0 opacity-0",
+							)}
+							aria-hidden={!sidebarOpen}
 						>
-							<PanelRightClose className="size-3.5" />
-						</Button>
-					</Tooltip>
-					<div className="lg:pb-10 lg:pl-6">
-						<section className="mt-6">
-							<h2 className="mb-2 font-medium text-sm">{m.issue_details()}</h2>
-							<Card className="space-y-3 p-3 text-xs">
-								<div>
-									<div className="text-muted">{m.issue_last_seen()}</div>
-									<div className="mt-0.5 font-medium text-fg text-sm">
-										{relativeTime(issue.last_seen)}
-									</div>
-									{issue.last_release ? (
-										<div className="mt-0.5 truncate text-muted">
-											{m.issue_in_release({ release: issue.last_release })}
-										</div>
-									) : null}
-								</div>
-								<div>
-									<div className="text-muted">{m.issue_first_seen()}</div>
-									<div className="mt-0.5 font-medium text-fg text-sm">
-										{relativeTime(issue.first_seen)}
-									</div>
-									{issue.first_release ? (
-										<div className="mt-0.5 truncate text-muted">
-											{m.issue_in_release({ release: issue.first_release })}
-										</div>
-									) : null}
-								</div>
-								{stats.length > 0 ? (
-									<div className="border-border border-t pt-2.5">
-										<div className="text-muted">{m.issue_volume()}</div>
-										<Sparkline buckets={stats} className="mt-1.5" />
-									</div>
-								) : null}
-							</Card>
-						</section>
-
-						<IssueComments issueId={issueId} />
-
-						{activity.length > 0 ? (
-							<section className="mt-6">
-								<h2 className="mb-2 font-medium text-sm">
-									{m.issue_activity()}
-								</h2>
-								<ul className="space-y-2">
-									{activity.map((a) => (
-										<li
-											key={`${a.kind}-${a.at}`}
-											className="flex items-center gap-2 text-sm"
-										>
-											<span className="size-1.5 rounded-full bg-muted" />
-											<span className="text-fg">{activityLabel(a.kind)}</span>
-											{a.release ? (
-												<span className="text-muted text-xs">
-													in {a.release}
-												</span>
-											) : null}
-											<span className="ml-auto text-muted text-xs">
-												{relativeTime(a.at)}
-											</span>
-										</li>
-									))}
-								</ul>
-							</section>
-						) : null}
-
-						{people ? (
-							<section className="mt-6">
-								<h2 className="mb-2 font-medium text-sm">{m.issue_people()}</h2>
-								<IssuePeople people={people} />
-							</section>
-						) : null}
-
-						<IssueFeedback issueId={issueId} />
-
-						<SuspectCommits issueId={issueId} />
-
-						<SuspectFlags issueId={issueId} />
-
-						<SimilarIssues projectId={projectId} issueId={issueId} />
+							<div className="h-full w-[22rem] border-border border-l pb-10 pl-6 [&>:first-child]:mt-0">
+								{sidebarContent}
+							</div>
+						</aside>
 					</div>
-				</aside>
-				{/* Reopen handle: straddles the right edge of the screen when collapsed. */}
-				{!sidebarOpen ? (
-					<Tooltip content={m.issue_sidebar_show()}>
-						<Button
-							variant="secondary"
-							size="icon-sm"
-							aria-label={m.issue_sidebar_show()}
-							onClick={toggleSidebar}
-							className="-translate-y-1/2 fixed top-1/2 right-2 z-20 hidden rounded-full shadow-md lg:flex"
-						>
-							<PanelRightOpen className="size-4" />
-						</Button>
-					</Tooltip>
-				) : null}
+				) : (
+					<Drawer
+						direction="right"
+						open={drawerOpen}
+						onOpenChange={setDrawerOpen}
+					>
+						<DrawerContent>
+							<DrawerHeader>
+								<DrawerTitle className="font-medium text-fg text-sm">
+									{m.issue_details()}
+								</DrawerTitle>
+								<DrawerClose asChild>
+									<Button
+										variant="ghost"
+										size="icon-sm"
+										aria-label={m.common_close()}
+									>
+										<X className="size-4" />
+									</Button>
+								</DrawerClose>
+							</DrawerHeader>
+							<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+								{sidebarContent}
+							</div>
+						</DrawerContent>
+					</Drawer>
+				)}
 			</div>
 		</div>
 	);
@@ -826,39 +913,6 @@ function PackagesSection({ modules }: { modules: Record<string, string> }) {
 			</Card>
 		</section>
 	);
-}
-
-// breadcrumbTint adds a faint row background for alert-level breadcrumbs.
-function breadcrumbTint(level?: string): string {
-	switch (level) {
-		case "fatal":
-		case "error":
-			return "bg-error/5";
-		case "warning":
-			return "bg-warning/5";
-		default:
-			return "";
-	}
-}
-
-// breadcrumbText is the breadcrumb's message, or a compact summary of its data
-// (http/navigation breadcrumbs often have no message but carry data).
-function breadcrumbText(b: SentryBreadcrumb): string {
-	if (b.message) return b.message;
-	const d = b.data;
-	if (!d) return "";
-	const parts: string[] = [];
-	if (d.method) parts.push(String(d.method));
-	if (d.url) parts.push(String(d.url));
-	if (d.status_code) parts.push(String(d.status_code));
-	if (!parts.length && d.from !== undefined && d.to !== undefined) {
-		parts.push(`${String(d.from)} → ${String(d.to)}`);
-	}
-	if (parts.length) return parts.join(" ");
-	return Object.keys(d)
-		.slice(0, 3)
-		.map((k) => `${k}=${String(d[k])}`)
-		.join("  ");
 }
 
 // Single word describing the issue's current triage state, for the header

@@ -46,7 +46,11 @@ with readable stacktraces. Duplicate `event_id` is idempotent.
 **context cards**, **request/user panels**, **activity timeline**, **volume sparkline**, stats),
 resolve/ignore + regression, **assignment** (`/users` picker), **comments** thread, and a basic
 **email-on-new-issue / regression** hook (`internal/notify`, best-effort from the digest worker).
-Deferred to later polish: resolve-in-next-release, event-to-event navigation.
+Phase 2 follow-ups (issue-experience polish) now **complete**: Highlights panel (editable per-project
+field paths), ordered Culture/SDK/Session/Trace-details context cards, geo/IP enrichment
+(`internal/geoip`, optional `GEOIP_CSV` + private-IP classification), richer breadcrumbs
+(search + level/type filters + structured http/navigation), resolve-in-next-release, and the
+"View raw JSON" event dialog. Event-to-event navigation also shipped (neighbors).
 - Issue list: filters (`status/level/environment/release/query`), cursor pagination, sort, volume
   sparkline, severity treatment.
 - Issue detail: latest/specific event, stacktrace (in-app vs system, highlighted line, context),
@@ -351,11 +355,11 @@ shipped + verified.
   flag change as a suspect signal ("View all tags and feature flags").
 **Exit:** a crash can carry the user's description and the feature-flag state at the time it happened.
 
-### Issue-experience polish (fold into Phase 2 follow-ups)
-Smaller enrichments visible in the screenshot, not worth their own phase: **Highlights** panel
-(curated, editable key fields) · **Culture / SDK / session / Trace-details** context cards ·
+### Issue-experience polish (Phase 2 follow-ups) ☑ — DONE
+Smaller enrichments visible in the screenshot, not worth their own phase, now shipped: **Highlights**
+panel (curated, editable key fields) · **Culture / SDK / session / Trace-details** context cards ·
 **geo/IP enrichment** of the user · richer **breadcrumb rendering** (search + level/type filter +
-structured fetch/http/db entries) · **resolve-in-next-release**.
+structured fetch/http/db entries) · **resolve-in-next-release** · **"View raw JSON"** event dialog.
 
 ### Still explicitly out of scope
 Session Replay · native (dSYM/PDB) symbolication · **AI assistant** (Sentry's "Seer Autofix") ·

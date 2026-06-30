@@ -3,6 +3,7 @@ import { Bars } from "#/components/issue/Bars";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { api, type IssueSeries } from "#/lib/api";
+import { cn } from "#/lib/cn";
 import { m } from "#/translate/messages.js";
 
 const PERIODS: { minutes: number; label: () => string }[] = [
@@ -15,7 +16,13 @@ const PERIODS: { minutes: number; label: () => string }[] = [
 // Per-issue events + distinct-users-affected over a selectable window. On wide
 // screens the two charts sit side by side; the backend buckets hourly for short
 // windows and daily for long ones.
-export function IssueSeriesChart({ issueId }: { issueId: string }) {
+export function IssueSeriesChart({
+	issueId,
+	headerClass,
+}: {
+	issueId: string;
+	headerClass?: string;
+}) {
 	const [minutes, setMinutes] = useState(20160); // 14d
 	const [data, setData] = useState<IssueSeries | null>(null);
 
@@ -40,7 +47,12 @@ export function IssueSeriesChart({ issueId }: { issueId: string }) {
 
 	return (
 		<section className="mt-6">
-			<div className="mb-3 flex items-center justify-between gap-3">
+			<div
+				className={cn(
+					"mb-3 flex items-center justify-between gap-3",
+					headerClass,
+				)}
+			>
 				<h2 className="font-medium text-sm">{m.issue_series_title()}</h2>
 				<div className="flex gap-1 rounded-md border border-border p-0.5">
 					{PERIODS.map((p) => (

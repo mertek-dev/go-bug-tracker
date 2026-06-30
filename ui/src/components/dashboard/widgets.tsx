@@ -147,7 +147,9 @@ export function WidgetBody({
 						count: v.count,
 					}))}
 					daily={data.granularity === "day"}
-					heightPx={120}
+					heightPx={160}
+					axes
+					track={false}
 				/>
 			) : (
 				<EmptyChart text={m.dashboard_empty_volume()} />
@@ -296,16 +298,34 @@ export function CrashFreeBars({
 	points: DashboardCrashPoint[];
 	daily: boolean;
 }) {
+	const axisTick = { fontSize: 10, fill: "var(--color-muted)" } as const;
 	return (
-		<ChartContainer height={120}>
+		<ChartContainer height={160}>
 			<BarChart
 				accessibilityLayer
 				data={points}
-				margin={{ top: 1, right: 0, bottom: 0, left: 0 }}
+				margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
 				barCategoryGap={1}
 			>
-				<XAxis dataKey="start_ms" hide />
-				<YAxis hide domain={[0, 100]} />
+				<XAxis
+					dataKey="start_ms"
+					tickFormatter={(v) => formatBucketLabel(Number(v), daily)}
+					tick={axisTick}
+					tickLine={false}
+					axisLine={{ stroke: "var(--color-border)" }}
+					minTickGap={28}
+					interval="preserveStartEnd"
+					height={16}
+				/>
+				<YAxis
+					width={38}
+					domain={[0, 100]}
+					ticks={[0, 50, 100]}
+					tickFormatter={(v) => `${v}%`}
+					tick={axisTick}
+					tickLine={false}
+					axisLine={false}
+				/>
 				<ChartTooltip
 					cursor={chartCursor}
 					content={

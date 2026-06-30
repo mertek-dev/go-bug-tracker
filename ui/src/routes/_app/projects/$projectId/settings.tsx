@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { CodeBlock } from "#/components/CodeBlock";
 import { PlatformSelect } from "#/components/PlatformSelect";
@@ -14,6 +14,7 @@ import { FullscreenSpinner } from "#/components/ui/spinner";
 import { Switch } from "#/components/ui/switch";
 import { Textarea } from "#/components/ui/textarea";
 import { ApiError, api, type Project, type Team } from "#/lib/api";
+import { cn } from "#/lib/cn";
 import { sdkSamples } from "#/lib/sdkSamples";
 import { slugify, slugifyInput } from "#/lib/slug";
 import { useDocumentTitle } from "#/lib/useDocumentTitle";
@@ -68,50 +69,144 @@ function ProjectSettingsPage() {
 				]}
 			/>
 
-			<GeneralSection project={project} onSaved={setProject} />
+			<div className="mt-4 space-y-4">
+				<GeneralSection project={project} onSaved={setProject} />
 
-			<section className="mt-8">
-				<h2 className="font-medium text-sm">{m.project_dsn_title()}</h2>
-				<p className="mt-1 text-muted text-sm">{m.project_dsn_desc()}</p>
-				<DsnRow value={dsn} />
-				{publicKey ? (
-					<div className="mt-2 flex items-center gap-2 text-xs">
-						<span className="text-muted">{m.project_dsn_key_label()}:</span>
-						<code className="rounded border border-border bg-surface px-2 py-0.5 font-mono text-code-string">
-							{publicKey}
-						</code>
+				<SettingsCard title={m.project_dsn_title()} desc={m.project_dsn_desc()}>
+					<DsnRow value={dsn} />
+					{publicKey ? (
+						<div className="mt-2 flex items-center gap-2 text-xs">
+							<span className="text-muted">{m.project_dsn_key_label()}:</span>
+							<code className="rounded border border-border bg-bg px-2 py-0.5 font-mono text-code-string">
+								{publicKey}
+							</code>
+						</div>
+					) : null}
+				</SettingsCard>
+
+				<SettingsCard
+					title={m.project_snippet_title()}
+					desc={m.project_snippet_desc()}
+				>
+					<SdkSetup platform={project.platform} dsn={dsn} />
+				</SettingsCard>
+
+				<SettingsCard title={m.project_settings_title()}>
+					<div className="flex items-center justify-between">
+						<span className="text-muted text-sm">
+							{m.project_retention_label()}
+						</span>
+						<span className="tabular text-sm">
+							{project.retention_max_events.toLocaleString()}
+						</span>
 					</div>
-				) : null}
-			</section>
+				</SettingsCard>
 
-			<section className="mt-8">
-				<h2 className="font-medium text-sm">{m.project_snippet_title()}</h2>
-				<p className="mt-1 text-muted text-sm">{m.project_snippet_desc()}</p>
-				<SdkSetup platform={project.platform} dsn={dsn} />
-			</section>
+				<TeamSection project={project} onMoved={setProject} />
 
-			<section className="mt-8">
-				<h2 className="font-medium text-sm">{m.project_settings_title()}</h2>
-				<Card className="mt-2 flex items-center justify-between px-4 py-3">
-					<span className="text-muted text-sm">
-						{m.project_retention_label()}
-					</span>
-					<span className="tabular text-sm">
-						{project.retention_max_events.toLocaleString()}
-					</span>
-				</Card>
-			</section>
+				<DataScrubbingSection project={project} onSaved={setProject} />
 
-			<TeamSection project={project} onMoved={setProject} />
+				<InboundFiltersSection project={project} onSaved={setProject} />
 
-			<DataScrubbingSection project={project} onSaved={setProject} />
+				<GroupingSection project={project} onSaved={setProject} />
 
-			<InboundFiltersSection project={project} onSaved={setProject} />
+				<CodeMappingSection project={project} onSaved={setProject} />
 
-			<GroupingSection project={project} onSaved={setProject} />
-
-			<CodeMappingSection project={project} onSaved={setProject} />
+				<HighlightsSection project={project} onSaved={setProject} />
+			</div>
 		</div>
+	);
+}
+
+// SettingsCard is the shared shell for every project-settings section: a Card
+// with a title + optional description header, then the section's content.
+function SettingsCard({
+	title,
+	desc,
+	children,
+	className,
+}: {
+	title: string;
+	desc?: string;
+	children: ReactNode;
+	className?: string;
+}) {
+	return (
+		<Card className={cn("p-4 sm:p-5", className)}>
+			<div className="mb-4">
+				<h2 className="font-medium text-sm">{title}</h2>
+				{desc ? <p className="mt-1 text-muted text-sm">{desc}</p> : null}
+			</div>
+			{children}
+		</Card>
+	);
+}
+
+function HighlightsSection({
+	project,
+	onSaved,
+}: {
+	project: Project;
+	onSaved: (p: Project) => void;
+}) {
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	const [text, setText] = useState(
+		(project.highlights?.paths ?? []).join("\n"),
+	);
+	const [busy, setBusy] = useState(false);
+	const [msg, setMsg] = useState("");
+
+	async function save() {
+		setBusy(true);
+		setMsg("");
+		try {
+			const paths = text
+				.split("\n")
+				.map((l) => l.trim())
+				.filter(Boolean);
+			const updated = await api.updateProject(project.id, {
+				highlights: { paths },
+			});
+			onSaved(updated);
+			setText((updated.highlights?.paths ?? []).join("\n"));
+			setMsg(m.project_saved());
+		} catch {
+			setMsg(m.common_error_network());
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<SettingsCard title={m.highlights_title()} desc={m.highlights_desc()}>
+			{isAdmin ? (
+				<div className="max-w-md space-y-3">
+					<Field id="hl-paths" label={m.highlights_paths_label()}>
+						<Textarea
+							id="hl-paths"
+							value={text}
+							onChange={(e) => setText(e.target.value)}
+							rows={6}
+							className="font-mono text-xs"
+							placeholder={"release\ncontexts.browser.name\nuser.email"}
+						/>
+					</Field>
+					<p className="text-muted text-xs">{m.highlights_hint()}</p>
+					<div className="flex items-center gap-3">
+						<Button onClick={save} disabled={busy}>
+							{m.common_save()}
+						</Button>
+						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+					</div>
+				</div>
+			) : (
+				<p className="text-muted text-sm">
+					{(project.highlights?.paths?.length ?? 0) > 0
+						? m.highlights_custom()
+						: m.highlights_default()}
+				</p>
+			)}
+		</SettingsCard>
 	);
 }
 
@@ -153,11 +248,9 @@ function CodeMappingSection({
 	}
 
 	return (
-		<section className="mt-8">
-			<h2 className="font-medium text-sm">{m.codemap_title()}</h2>
-			<p className="mt-1 text-muted text-sm">{m.codemap_desc()}</p>
+		<SettingsCard title={m.codemap_title()} desc={m.codemap_desc()}>
 			{isAdmin ? (
-				<div className="mt-3 max-w-md space-y-4">
+				<div className="max-w-md space-y-4">
 					<Field id="cm-provider" label={m.codemap_provider()}>
 						<Select
 							id="cm-provider"
@@ -201,11 +294,11 @@ function CodeMappingSection({
 					</div>
 				</div>
 			) : (
-				<Card className="mt-2 px-4 py-3 text-muted text-sm">
+				<p className="text-muted text-sm">
 					{project.code_mapping?.repo_url ? m.codemap_on() : m.codemap_off()}
-				</Card>
+				</p>
 			)}
-		</section>
+		</SettingsCard>
 	);
 }
 
@@ -279,11 +372,12 @@ function GroupingSection({
 	}
 
 	return (
-		<section className="mt-8">
-			<h2 className="font-medium text-sm">{m.grouping_settings_title()}</h2>
-			<p className="mt-1 text-muted text-sm">{m.grouping_settings_desc()}</p>
+		<SettingsCard
+			title={m.grouping_settings_title()}
+			desc={m.grouping_settings_desc()}
+		>
 			{isAdmin ? (
-				<div className="mt-3 max-w-xl space-y-3">
+				<div className="max-w-xl space-y-3">
 					<ToggleRow
 						label={m.grouping_parameterize()}
 						checked={parameterize}
@@ -357,13 +451,13 @@ function GroupingSection({
 					</div>
 				</div>
 			) : (
-				<Card className="mt-2 px-4 py-3 text-muted text-sm">
+				<p className="text-muted text-sm">
 					{parameterize || rules.length > 0
 						? m.grouping_settings_on()
 						: m.grouping_settings_off()}
-				</Card>
+				</p>
 			)}
-		</section>
+		</SettingsCard>
 	);
 }
 
@@ -415,11 +509,9 @@ function InboundFiltersSection({
 	const on = crawlers || legacy || localhost;
 
 	return (
-		<section className="mt-8">
-			<h2 className="font-medium text-sm">{m.filters_title()}</h2>
-			<p className="mt-1 text-muted text-sm">{m.filters_desc()}</p>
+		<SettingsCard title={m.filters_title()} desc={m.filters_desc()}>
 			{isAdmin ? (
-				<div className="mt-3 max-w-md space-y-3">
+				<div className="max-w-md space-y-3">
 					<ToggleRow
 						label={m.filters_crawlers()}
 						checked={crawlers}
@@ -463,11 +555,11 @@ function InboundFiltersSection({
 					</div>
 				</div>
 			) : (
-				<Card className="mt-2 px-4 py-3 text-muted text-sm">
+				<p className="text-muted text-sm">
 					{on ? m.filters_on() : m.filters_off()}
-				</Card>
+				</p>
 			)}
-		</section>
+		</SettingsCard>
 	);
 }
 
@@ -531,11 +623,9 @@ function DataScrubbingSection({
 	}
 
 	return (
-		<section className="mt-8">
-			<h2 className="font-medium text-sm">{m.scrub_title()}</h2>
-			<p className="mt-1 text-muted text-sm">{m.scrub_desc()}</p>
+		<SettingsCard title={m.scrub_title()} desc={m.scrub_desc()}>
 			{isAdmin ? (
-				<div className="mt-3 max-w-md space-y-4">
+				<div className="max-w-md space-y-4">
 					<label className="flex cursor-pointer items-start gap-2 text-sm">
 						<Checkbox
 							checked={defaults}
@@ -572,11 +662,11 @@ function DataScrubbingSection({
 					</div>
 				</div>
 			) : (
-				<Card className="mt-2 px-4 py-3 text-muted text-sm">
+				<p className="text-muted text-sm">
 					{project.scrub_defaults ? m.scrub_on() : m.scrub_off()}
-				</Card>
+				</p>
 			)}
-		</section>
+		</SettingsCard>
 	);
 }
 
@@ -623,11 +713,9 @@ function GeneralSection({
 	}
 
 	return (
-		<section className="mt-8">
-			<h2 className="font-medium text-sm">{m.project_general_title()}</h2>
-			<p className="mt-1 text-muted text-sm">{m.project_general_desc()}</p>
+		<SettingsCard title={m.project_general_title()}>
 			{isAdmin ? (
-				<div className="mt-3 max-w-md space-y-4">
+				<div className="max-w-md space-y-4">
 					<Field id="project-name" label={m.project_name_label()} required>
 						<Input
 							id="project-name"
@@ -670,15 +758,15 @@ function GeneralSection({
 					</div>
 				</div>
 			) : (
-				<Card className="mt-2 px-4 py-3 text-sm">
+				<div className="text-sm">
 					<div className="font-medium">{project.name}</div>
 					<div className="mt-0.5 font-mono text-muted text-xs">
 						{project.slug}
 					</div>
 					<p className="mt-2 text-muted text-xs">{m.project_admin_only()}</p>
-				</Card>
+				</div>
 			)}
-		</section>
+		</SettingsCard>
 	);
 }
 
@@ -688,7 +776,7 @@ function SdkSetup({ platform, dsn }: { platform: string; dsn: string }) {
 	const current = samples.find((s) => s.key === active) ?? samples[0];
 
 	return (
-		<div className="mt-3">
+		<div>
 			<div className="flex flex-wrap gap-1 border-border border-b">
 				{samples.map((s) => (
 					<button
@@ -705,7 +793,9 @@ function SdkSetup({ platform, dsn }: { platform: string; dsn: string }) {
 					</button>
 				))}
 			</div>
-			{current ? <CodeBlock className="mt-3" code={current.code} /> : null}
+			{current ? (
+				<CodeBlock className="mt-3 bg-bg" code={current.code} />
+			) : null}
 		</div>
 	);
 }
@@ -720,8 +810,8 @@ function DsnRow({ value }: { value: string }) {
 		setTimeout(() => setCopied(false), 1500);
 	}
 	return (
-		<div className="mt-2 flex items-center gap-2">
-			<code className="min-w-0 max-w-md flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-surface px-3 py-2 font-mono text-xs">
+		<div className="flex items-center gap-2">
+			<code className="min-w-0 max-w-md flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-bg px-3 py-2 font-mono text-xs">
 				<DsnParts value={value} />
 			</code>
 			<Button variant="secondary" size="sm" onClick={copy}>
@@ -794,11 +884,9 @@ function TeamSection({
 		teams.find((t) => t.id === project.team_id)?.name ?? project.team_id;
 
 	return (
-		<section className="mt-8">
-			<h2 className="font-medium text-sm">{m.project_team()}</h2>
-			<p className="mt-1 text-muted text-sm">{m.project_team_desc()}</p>
+		<SettingsCard title={m.project_team()} desc={m.project_team_desc()}>
 			{isAdmin ? (
-				<div className="mt-2 flex items-center gap-2">
+				<div className="flex items-center gap-2">
 					<Select
 						aria-label={m.project_team()}
 						className="max-w-md flex-1"
@@ -821,8 +909,8 @@ function TeamSection({
 					{msg ? <span className="text-success text-sm">{msg}</span> : null}
 				</div>
 			) : (
-				<Card className="mt-2 px-4 py-3 text-sm">{currentName}</Card>
+				<p className="text-sm">{currentName}</p>
 			)}
-		</section>
+		</SettingsCard>
 	);
 }

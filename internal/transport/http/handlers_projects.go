@@ -37,6 +37,7 @@ type projectView struct {
 	InboundFilters     json.RawMessage `json:"inbound_filters"`
 	GroupingConfig     json.RawMessage `json:"grouping_config"`
 	CodeMapping        json.RawMessage `json:"code_mapping"`
+	Highlights         json.RawMessage `json:"highlights"`
 	Keys               []keyView       `json:"keys,omitempty"`
 	CreatedAt          string          `json:"created_at"`
 }
@@ -57,6 +58,7 @@ func (s *Server) projectView(p *projects.Project) projectView {
 		InboundFilters:     rawJSONOrEmpty(p.InboundFilters),
 		GroupingConfig:     rawJSONOrEmpty(p.GroupingConfig),
 		CodeMapping:        rawJSONOrEmpty(p.CodeMapping),
+		Highlights:         rawJSONOrEmpty(p.Highlights),
 		CreatedAt:          p.CreatedAt.UTC().Format(time.RFC3339),
 	}
 	for _, k := range p.Keys {
@@ -154,6 +156,9 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 			Branch     string `json:"branch"`
 			PathPrefix string `json:"path_prefix"`
 		} `json:"code_mapping"`
+		Highlights *struct {
+			Paths []string `json:"paths"`
+		} `json:"highlights"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
@@ -162,7 +167,7 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 	id := c.Params("id")
 	if body.Name == nil && body.Slug == nil && body.TeamID == nil && body.Platform == nil &&
 		body.Scrub == nil && body.InboundFilters == nil && body.GroupingConfig == nil &&
-		body.CodeMapping == nil {
+		body.CodeMapping == nil && body.Highlights == nil {
 		return apiErr(fiber.StatusUnprocessableEntity, "no_op", "nothing to update")
 	}
 
@@ -226,6 +231,14 @@ func (s *Server) handleUpdateProject(c *fiber.Ctx) error {
 	if body.CodeMapping != nil {
 		raw, _ := json.Marshal(body.CodeMapping)
 		if p, err = s.projects.SetCodeMapping(ctx, id, string(raw)); err != nil {
+			return mapProjectError(err)
+		}
+	}
+
+	// Highlights config (curated event field paths shown atop the issue detail).
+	if body.Highlights != nil {
+		raw, _ := json.Marshal(body.Highlights)
+		if p, err = s.projects.SetHighlights(ctx, id, string(raw)); err != nil {
 			return mapProjectError(err)
 		}
 	}

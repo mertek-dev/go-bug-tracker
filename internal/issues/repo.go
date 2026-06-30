@@ -24,6 +24,7 @@ type Repository interface {
 	List(ctx context.Context, projectID string, f ListFilter) ([]Issue, string, error)
 	Get(ctx context.Context, id string) (*Issue, error)
 	UpdateState(ctx context.Context, id, status, substatus string, isMuted bool, muteUntilMS *int64) error
+	ResolveInRelease(ctx context.Context, id, release string) error
 	Archive(ctx context.Context, id, substatus string, untilMS, untilCount, threshold *int64) error
 	SetSubstatus(ctx context.Context, id, substatus string) error
 	PeakHourly(ctx context.Context, issueID string, sinceMS int64) (int64, error)
@@ -34,6 +35,7 @@ type Repository interface {
 	Assign(ctx context.Context, id, assigneeID string) error
 	SetPriority(ctx context.Context, id, priority string) error
 	EnvironmentsFor(ctx context.Context, projectID string) ([]string, error)
+	LatestRelease(ctx context.Context, projectID string) (string, error)
 	TagValues(ctx context.Context, projectID, key, prefix string, limit int) ([]string, error)
 	TagDistribution(ctx context.Context, issueID string, top int) ([]TagKey, error)
 	Series(ctx context.Context, issueID string, sinceMS, untilMS, stepMS int64) ([]SeriesPoint, error)
@@ -49,7 +51,8 @@ func NewRepository(db *sql.DB) Repository { return &repo{db: db} }
 const issueColumns = `id, project_id, short_id, calculated_type, calculated_value, culprit, level,
 	priority, COALESCE(platform, ''), status, COALESCE(substatus, ''), COALESCE(archive_until_count, 0),
 	is_muted, COALESCE(assignee_id, ''), times_seen, users_seen,
-	stored_event_count, first_seen, last_seen, COALESCE(first_release, ''), COALESCE(last_release, '')`
+	stored_event_count, first_seen, last_seen, COALESCE(first_release, ''), COALESCE(last_release, ''),
+	COALESCE(resolved_in_release, '')`
 
 // orderBy maps a sort key to its ORDER BY expression. The "trend" sort orders by
 // the event count within the trend window (a `?` placeholder filled by the caller).
@@ -197,6 +200,19 @@ func (r *repo) EnvironmentsFor(ctx context.Context, projectID string) ([]string,
 		out = append(out, v)
 	}
 	return out, rows.Err()
+}
+
+// LatestRelease returns the project's most recently first-seen release version
+// ("" when the project has none). Used as the anchor for resolve-in-next-release.
+func (r *repo) LatestRelease(ctx context.Context, projectID string) (string, error) {
+	var v string
+	err := r.db.QueryRowContext(ctx,
+		`SELECT version FROM releases WHERE project_id = ?
+		 ORDER BY first_event_at DESC, created_at DESC LIMIT 1`, projectID).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
 }
 
 // TagValues returns a project's distinct values for one tag key, most-frequent
@@ -366,8 +382,25 @@ func (r *repo) UpdateState(ctx context.Context, id, status, substatus string, is
 	}
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE issues SET status = ?, substatus = ?, is_muted = ?, mute_until = ?,
-			archive_until_count = NULL, escalation_threshold = NULL WHERE id = ?`,
+			archive_until_count = NULL, escalation_threshold = NULL, resolved_in_release = NULL WHERE id = ?`,
 		status, nullStr(substatus), muted, muteUntilMS, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrIssueNotFound
+	}
+	return nil
+}
+
+// ResolveInRelease marks an issue resolved as-of a specific release version. The
+// issue stays resolved until an event arrives in a strictly newer release (the
+// digest's regression check honors resolved_in_release).
+func (r *repo) ResolveInRelease(ctx context.Context, id, release string) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE issues SET status = 'resolved', substatus = NULL, is_muted = 0, mute_until = NULL,
+			archive_until_count = NULL, escalation_threshold = NULL, resolved_in_release = ? WHERE id = ?`,
+		nullStr(release), id)
 	if err != nil {
 		return err
 	}
@@ -559,7 +592,7 @@ func scanIssue(s scanner) (*Issue, error) {
 	if err := s.Scan(&i.ID, &i.ProjectID, &i.ShortID, &i.Type, &i.Value, &i.Culprit, &i.Level,
 		&i.Priority, &i.Platform, &i.Status, &i.Substatus, &i.ArchiveUntilCount, &muted, &i.AssigneeID,
 		&i.TimesSeen, &i.UsersSeen,
-		&i.StoredEventCount, &firstMS, &lastMS, &i.FirstRelease, &i.LastRelease); err != nil {
+		&i.StoredEventCount, &firstMS, &lastMS, &i.FirstRelease, &i.LastRelease, &i.ResolvedInRelease); err != nil {
 		return nil, err
 	}
 	i.IsMuted = muted != 0

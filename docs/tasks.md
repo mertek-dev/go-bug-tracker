@@ -47,7 +47,7 @@ backend tasks within a phase can interleave.
 ## Phase 2 — Issue experience
 - [~] issue list API: `GET /projects/:id/issues` — status filter + keyset cursor pagination + sort by last_seen done (live-verified); level/env/release filters pending (free-text + `key:value` done)
 - [x] issue detail API: `GET /issues/:id` + `GET /issues/:id/events/latest` (raw event `data`) + `GET /issues/:id/activity` + `GET /issues/:id/stats?hours=N` (hourly volume buckets); specific event/neighbors pending
-- [x] state actions API: `POST /issues/:id/{resolve,mute,unmute,assign}` (+ turning points); `GET /users` for the assignee picker. resolve-in-next-release pending
+- [x] state actions API: `POST /issues/:id/{resolve,mute,unmute,assign}` (+ turning points); `GET /users` for the assignee picker. **resolve-in-next-release done** (`resolve {in_next_release:true}` → `resolved_in_release`; digest suppresses same/older-release recurrences, regresses on a strictly newer release ranked by `releases.first_event_at`; migration 0041; tested + headless-verified)
 - [x] regression detection in digest (event on a resolved issue → reopen + `regressed` turning point; tested `-race`)
 - [x] comments API: `GET/POST /issues/:id/comments` (`internal/comments`: trim/empty-guard/length-cap, author-name join); tested — live-verified
 - [x] basic email-on-new-issue / regression hook (`internal/notify`: SMTP or log-only sender, best-effort from the digest worker; fires on create + regression); tested (`-race`) + **live-verified** (logged email on a new issue)
@@ -448,10 +448,10 @@ away from a project. — **headless-verified**
 - [x] **issue-detail header redesign** (Sentry-style): big type + severity-bar message + `status · culprit · #id` meta line; Events(total)/Users headline stats; action bar unified to **2 button variants** (`default` Resolve + `secondary` Archive/Mark-reviewed/Subscribe) with inline Priority + Assignee controls; **Subscribe** moved next to Archive as an icon-only bell toggle. — **headless-verified**
 - [x] **issue-detail right sidebar** (Sentry-style 2-col): Details (first/last seen + release + 24h sparkline), Comments, Activity feed, People moved out of the main column into a **full-height, sticky, bordered** right sidebar (left divider + internal scroll), **collapsible** via a round handle straddling the left border (reopen handle pinned to the right edge when collapsed; state persisted); action bar bounded top+bottom by rules. Neutral `secondary` buttons re-themed to a **white** background (border + elevated hover) instead of gray (state persisted in localStorage; main reflows to full width when hidden); `IssuePeople` made presentational (fetch + subscription state lifted to the route). — **headless-verified**
 
-## Phase 2 follow-ups (issue-experience polish, Sentry gap)
-- [ ] **Highlights** panel (curated, editable key fields)
-- [ ] **Culture / SDK / session / Trace-details** context cards
-- [ ] **geo/IP enrichment** of the user context
-- [ ] richer **breadcrumb rendering** (search + level/type filter + structured fetch/http/db)
-- [ ] **resolve-in-next-release**
-- [ ] **"View raw JSON"** link on an event — show/download the full raw event payload (the complete `data`)
+## Phase 2 follow-ups (issue-experience polish, Sentry gap) ☑
+- [x] **Highlights** panel (curated, editable key fields) — `Highlights.tsx` resolves dotted event paths atop the detail; per-project `highlights` config (migration 0042, PATCH `{highlights:{paths}}`) editable in Settings; built-in defaults when unset — headless-verified
+- [x] **Culture / SDK / session / Trace-details** context cards — `contextformat.orderContextEntries` ranks high-signal contexts first (Trace details → Session → runtime/browser/os…), friendlier titles + duration formatting (session `2m 5s`); SDK card already present — headless-verified + unit-tested
+- [x] **geo/IP enrichment** of the user context — `internal/geoip` (dependency-free, cgo-free): private-IP classification built in + optional IPv4-range CSV (`GEOIP_CSV`); digest `GeoEnricher` seam stamps `user.geo` before scrubbing (honors SDK/relay geo); UI shows geo in the user panel + a default highlight — tested + headless-verified (81.2.69.142 → GB)
+- [x] richer **breadcrumb rendering** (search + level/type filter + structured fetch/http/db) — `BreadcrumbList.tsx`: free-text search, level + type filters, structured http (`METHOD url [status]` colored), navigation (`from → to`), local timestamps — headless-verified
+- [x] **resolve-in-next-release** — see Phase 2 state-actions line above
+- [x] **"View raw JSON"** link on an event — `RawEventDialog.tsx`: dialog over the full stored `data` with copy-to-clipboard + download-as-file — headless-verified

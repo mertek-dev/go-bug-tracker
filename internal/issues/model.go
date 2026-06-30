@@ -106,6 +106,7 @@ type Issue struct {
 	LastSeen          time.Time
 	FirstRelease      string
 	LastRelease       string
+	ResolvedInRelease string // resolve-in-next-release: the release resolved as-of ("" otherwise)
 }
 
 // Title is the human-readable issue title ("Type: value").

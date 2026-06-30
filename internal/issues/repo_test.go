@@ -38,6 +38,51 @@ func seedIssue(t *testing.T, db *sql.DB, shortID int64, status string, lastSeenM
 	}
 }
 
+func TestResolveInReleaseAndLatestRelease(t *testing.T) {
+	repo, db := newRepo(t)
+	ctx := context.Background()
+	seedIssue(t, db, 1, StatusUnresolved, 1000)
+	var id string
+	if err := db.QueryRow(`SELECT id FROM issues WHERE short_id = 1`).Scan(&id); err != nil {
+		t.Fatalf("issue id: %v", err)
+	}
+	// Two releases, 2.0 first-seen after 1.0.
+	for _, r := range []struct {
+		v  string
+		ts int64
+	}{{"1.0", 100}, {"2.0", 200}} {
+		if _, err := db.Exec(
+			`INSERT INTO releases (id, project_id, version, first_event_at, last_event_at, event_count, created_at)
+			 VALUES (?, ?, ?, ?, ?, 1, ?)`, ids.New(), testProject, r.v, r.ts, r.ts, r.ts); err != nil {
+			t.Fatalf("seed release %s: %v", r.v, err)
+		}
+	}
+
+	if got, err := repo.LatestRelease(ctx, testProject); err != nil || got != "2.0" {
+		t.Fatalf("LatestRelease = %q, %v; want 2.0", got, err)
+	}
+
+	if err := repo.ResolveInRelease(ctx, id, "2.0"); err != nil {
+		t.Fatalf("ResolveInRelease: %v", err)
+	}
+	got, err := repo.Get(ctx, id)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.Status != StatusResolved || got.ResolvedInRelease != "2.0" {
+		t.Fatalf("status=%q resolved_in_release=%q; want resolved/2.0", got.Status, got.ResolvedInRelease)
+	}
+
+	// Reopening via UpdateState clears the anchor.
+	if err := repo.UpdateState(ctx, id, StatusUnresolved, SubstatusOngoing, false, nil); err != nil {
+		t.Fatalf("UpdateState: %v", err)
+	}
+	got, _ = repo.Get(ctx, id)
+	if got.ResolvedInRelease != "" {
+		t.Fatalf("resolved_in_release = %q after reopen, want cleared", got.ResolvedInRelease)
+	}
+}
+
 func TestListPaginates(t *testing.T) {
 	repo, db := newRepo(t)
 	ctx := context.Background()

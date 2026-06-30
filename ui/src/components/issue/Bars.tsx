@@ -23,6 +23,7 @@ export function Bars({
 	className,
 	countLabel,
 	axes = false,
+	track = true,
 }: {
 	slots: Slot[];
 	daily: boolean;
@@ -35,6 +36,9 @@ export function Bars({
 	// Show labeled x (time) + y (count) axes — for the larger detail charts. The
 	// dense list sparkline leaves this off.
 	axes?: boolean;
+	// Faint full-height track behind each bucket. Useful for sparse sparklines so
+	// they read as a chart; larger charts with axes want just the bars.
+	track?: boolean;
 }) {
 	const axisTick = { fontSize: 10, fill: "var(--color-muted)" } as const;
 	// Floor the domain max at 1 so an all-zero series still has a valid (non-
@@ -113,8 +117,11 @@ export function Bars({
 					minPointSize={(value) => ((value ?? 0) > 0 ? 2 : 0)}
 					// A faint full-height track behind every bucket shows the chart's
 					// extent + which time slots exist (so an empty/sparse series still
-					// reads as a chart, not blank space).
-					background={{ fill: "var(--color-elevated)", radius: 2 }}
+					// reads as a chart, not blank space). Larger charts (with axes) skip
+					// it and show just the colored bars.
+					background={
+						track ? { fill: "var(--color-elevated)", radius: 2 } : undefined
+					}
 					isAnimationActive={false}
 				/>
 			</BarChart>

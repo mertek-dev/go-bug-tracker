@@ -423,6 +423,12 @@ export interface CodeMapping {
 	path_prefix?: string;
 }
 
+// Highlights: curated event field paths surfaced atop an issue's event detail.
+// Empty paths means "use the built-in defaults".
+export interface Highlights {
+	paths?: string[];
+}
+
 export interface Project {
 	id: string;
 	project_number: number;
@@ -438,6 +444,7 @@ export interface Project {
 	inbound_filters: InboundFilters;
 	grouping_config: GroupingConfig;
 	code_mapping: CodeMapping;
+	highlights: Highlights;
 	keys?: ProjectKey[];
 	created_at: string;
 }
@@ -480,6 +487,7 @@ export interface Issue {
 	last_seen: string;
 	first_release?: string;
 	last_release?: string;
+	resolved_in_release?: string;
 }
 
 // Raw Sentry event payload — loosely typed; we render whatever is present.
@@ -525,6 +533,12 @@ export interface SentryEventData {
 		email?: string;
 		username?: string;
 		ip_address?: string;
+		geo?: {
+			country_code?: string;
+			country_name?: string;
+			region?: string;
+			city?: string;
+		};
 	};
 	tags?: Record<string, string>;
 	sdk?: { name?: string; version?: string };
@@ -885,6 +899,7 @@ export const api = {
 			inbound_filters?: InboundFilters;
 			grouping_config?: GroupingConfig;
 			code_mapping?: CodeMapping;
+			highlights?: Highlights;
 		},
 	) => request<Project>("PATCH", `/projects/${id}`, b),
 	listArtifacts: (projectID: string, release: string) =>
@@ -1213,8 +1228,8 @@ export const api = {
 			"GET",
 			`/projects/${projectID}/issue-stats?ids=${ids.join(",")}&hours=${hours}`,
 		),
-	resolveIssue: (id: string) =>
-		request<Issue>("POST", `/issues/${id}/resolve`, {}),
+	resolveIssue: (id: string, opts: { in_next_release?: boolean } = {}) =>
+		request<Issue>("POST", `/issues/${id}/resolve`, opts),
 	muteIssue: (id: string, until?: string) =>
 		request<Issue>("POST", `/issues/${id}/mute`, { until }),
 	archiveIssue: (id: string, opts: ArchiveOpts = {}) =>

@@ -35,12 +35,19 @@ type EventFilter interface {
 	ShouldDrop(ctx context.Context, projectID string, e *sentry.Event) (bool, string, error)
 }
 
+// FlagRecorder derives feature-flag change history from an event's flag
+// evaluations (satisfied by flags.Store). Optional.
+type FlagRecorder interface {
+	ObserveEvent(ctx context.Context, projectID string, eventMS int64, raw []byte) error
+}
+
 type Store struct {
 	db       *sql.DB
 	notifier notify.IssueNotifier
 	resolver FrameResolver
 	scrubber Scrubber
 	filter   EventFilter
+	flags    FlagRecorder
 }
 
 func NewStore(db *sql.DB) *Store { return &Store{db: db} }
@@ -60,6 +67,9 @@ func (s *Store) SetScrubber(sc Scrubber) { s.scrubber = sc }
 // SetFilter attaches an inbound filter; matching events are dropped before
 // grouping/storage. Optional — when unset, all events are stored.
 func (s *Store) SetFilter(f EventFilter) { s.filter = f }
+
+// SetFlagRecorder attaches a feature-flag change recorder. Optional.
+func (s *Store) SetFlagRecorder(f FlagRecorder) { s.flags = f }
 
 // PersistInput carries everything needed to store one digested event.
 type PersistInput struct {

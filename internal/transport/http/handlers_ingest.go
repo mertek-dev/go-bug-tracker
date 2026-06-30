@@ -38,6 +38,35 @@ func (s *Server) handleIngestStore(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"id": id})
 }
 
+// handleUserFeedback accepts a crash-report / widget feedback submission
+// (DSN-authenticated). Accepts Sentry's field names + snake_case aliases.
+func (s *Server) handleUserFeedback(c *fiber.Ctx) error {
+	num, err := strconv.ParseInt(c.Params("project_id"), 10, 64)
+	if err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid project id")
+	}
+	var body struct {
+		EventID  string `json:"event_id"`
+		Name     string `json:"name"`
+		Email    string `json:"email"`
+		Comments string `json:"comments"`
+		Message  string `json:"message"` // alias some widgets use for comments
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	comments := body.Comments
+	if comments == "" {
+		comments = body.Message
+	}
+	if err := s.ingest.UserFeedback(c.UserContext(), num,
+		c.Get("X-Sentry-Auth"), c.Query("sentry_key"),
+		body.EventID, body.Name, body.Email, comments); err != nil {
+		return s.mapIngestError(c, err)
+	}
+	return c.SendStatus(fiber.StatusCreated)
+}
+
 func (s *Server) mapIngestError(c *fiber.Ctx, err error) error {
 	// Quota → 429 with Sentry rate-limit headers. Written directly so the headers
 	// survive into the response.

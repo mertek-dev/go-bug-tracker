@@ -77,6 +77,11 @@ func (s *Store) HandleJob(ctx context.Context, payload string) error {
 	if err != nil {
 		return err
 	}
+	// Derive feature-flag change history from this event's flag evaluations
+	// (best-effort — never fail the digest over it).
+	if s.flags != nil {
+		_ = s.flags.ObserveEvent(ctx, p.ProjectID, e.Time().UnixMilli(), []byte(raw))
+	}
 	s.notify(ctx, p.ProjectID, res, g, e)
 	return nil
 }

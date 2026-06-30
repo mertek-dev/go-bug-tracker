@@ -558,6 +558,24 @@ export interface GroupingInfo {
 	components: GroupingComponent[];
 }
 
+export interface Feedback {
+	id: string;
+	event_id: string;
+	name: string;
+	email: string;
+	comments: string;
+	issue_id?: string;
+	issue_title?: string;
+	created_at: string;
+}
+
+export interface SuspectFlag {
+	flag: string;
+	old_result: string;
+	new_result: string;
+	changed_at: string;
+}
+
 export interface SuspectCommit {
 	sha: string;
 	author_name: string;
@@ -1180,6 +1198,12 @@ export const api = {
 		),
 	suspectCommits: (issueId: string) =>
 		request<SuspectCommit[]>("GET", `/issues/${issueId}/suspect-commits`),
+	suspectFlags: (issueId: string) =>
+		request<SuspectFlag[]>("GET", `/issues/${issueId}/suspect-flags`),
+	issueFeedback: (issueId: string) =>
+		request<Feedback[]>("GET", `/issues/${issueId}/feedback`),
+	projectFeedback: (projectId: string) =>
+		request<Feedback[]>("GET", `/projects/${projectId}/feedback`),
 	mergeIssues: (targetId: string, sourceIds: string[]) =>
 		request<Issue>("POST", `/issues/${targetId}/merge`, {
 			source_ids: sourceIds,

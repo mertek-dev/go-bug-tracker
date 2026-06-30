@@ -426,9 +426,21 @@ away from a project. — **headless-verified**
 - [ ] tests + i18n + OpenAPI
 
 ## Phase 16 — User feedback & feature flags (Sentry gap)
-- [ ] **user feedback** widget endpoint + crash-report feedback linked to events/issues + inbox
-- [ ] **feature flags** evaluations in event context + flags panel + flag-change suspect signal
-- [ ] tests + i18n + OpenAPI
+- [x] **user feedback**: DSN-authenticated `POST /api/{project}/user-feedback/` (new `internal/feedback`
+  + `ingest.FeedbackSaver` seam, migration 0039 `user_feedback`). Read endpoints `GET /projects/:id/feedback`
+  (inbox, LEFT JOIN events→issues for linkage) + `GET /issues/:id/feedback`. UI: a **User Feedback**
+  project route + sidebar nav entry, and a feedback panel on the issue detail. Go test (save/list/issue
+  linkage/skip-blank) + OpenAPI + i18n. — **end-to-end + headless-verified** (feedback → inbox linked to issue).
+- [x] **feature flags** evaluations in event context: a **Feature flags** panel on the issue detail
+  rendering `contexts.flags.values` ([{flag, result}]; boolean → on/off badges, else value), excluded
+  from the generic context grid. Frontend-only (passed through the raw event). i18n. — **headless-verified**.
+- [x] flag-change **suspect signal**: feature-flag changes are **derived from the event stream** — the
+  digest records a `flag_change` (migration 0040 `flag_state`/`flag_changes`, new `internal/flags` +
+  digest `FlagRecorder` seam) whenever a newer event flips a flag's observed value (out-of-order older
+  events ignored). `GET /issues/:id/suspect-flags` surfaces changes in the 24h before an issue's
+  first_seen; a **Suspect flags** panel on the issue detail shows `flag old→new · when`. Go tests +
+  OpenAPI + i18n. — **end-to-end + headless-verified** (baseline→flip blamed for the issue that followed).
+- [x] tests + i18n + OpenAPI — shipped per-feature above.
 
 ## UI foundation & design polish (cross-cutting)
 - [x] **shadcn/ui foundation**: `components.json` + CLI workflow; canonical new-york Button re-themed onto the app's `@theme` tokens; Radix-based `tooltip`/`checkbox`/`radio-group`/`textarea`/`progress` primitives; raw `<button>/<input>/<select>/<textarea>` and plain `title=` tooltips swept to primitives; `cursor-pointer` on interactables. Steering note in `.cursor/rules/frontend-ui.mdc` to prefer `bunx --bun shadcn@latest add …`.

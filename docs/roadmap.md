@@ -339,8 +339,12 @@ product-vision non-goal; needs a scope decision first).
 **Exit:** a frame links to its source line, a regression names the suspect commit, and an issue can be
 pushed to the team's tracker.
 
-## Phase 16 — User feedback & feature flags ☐
+## Phase 16 — User feedback & feature flags ☑
 **Goal:** richer event context — what the user said, and what flags were on.
+**Status:** complete — **user feedback** (DSN-authed submit + per-project inbox + issue panel, linked
+via the event), **feature-flag evaluations** (a flags panel on the issue detail), and the flag-change
+**suspect signal** (changes derived from the event stream → surfaced on issues that followed) all
+shipped + verified.
 - **User Feedback**: feedback widget endpoint + crash-report feedback linked to events/issues; a
   feedback inbox (the left-nav "User Feedback").
 - **Feature flags**: capture flag evaluations in event context; show a flags panel; surface a recent

@@ -17,8 +17,10 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { AssigneePicker } from "#/components/issue/AssigneePicker";
 import { EventAttachments } from "#/components/issue/EventAttachments";
+import { FeatureFlags, type FlagEval } from "#/components/issue/FeatureFlags";
 import { GroupingInfoPanel } from "#/components/issue/GroupingInfo";
 import { IssueComments } from "#/components/issue/IssueComments";
+import { IssueFeedback } from "#/components/issue/IssueFeedback";
 import { IssuePeople } from "#/components/issue/IssuePeople";
 import { IssueSeriesChart } from "#/components/issue/IssueSeriesChart";
 import { PriorityControl } from "#/components/issue/PriorityControl";
@@ -26,6 +28,7 @@ import { SimilarIssues } from "#/components/issue/SimilarIssues";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
 import { SuspectCommits } from "#/components/issue/SuspectCommits";
+import { SuspectFlags } from "#/components/issue/SuspectFlags";
 import { TagDistribution } from "#/components/issue/TagDistribution";
 import { TraceWaterfall } from "#/components/issue/TraceWaterfall";
 import { Button } from "#/components/ui/button";
@@ -217,6 +220,13 @@ function IssueDetailPage() {
 	const extra = event?.data?.extra;
 	const traceId = (contexts.trace as { trace_id?: string } | undefined)
 		?.trace_id;
+	// Feature-flag evaluations live in contexts.flags.values ([{flag, result}]);
+	// shown in a dedicated panel + excluded from the generic context grid below.
+	const flagEvals =
+		(contexts.flags as { values?: FlagEval[] } | undefined)?.values ?? [];
+	const otherContexts = Object.fromEntries(
+		Object.entries(contexts).filter(([k]) => k !== "flags"),
+	);
 	const resolved = issue.status === "resolved";
 	const ignored = issue.status === "ignored";
 
@@ -536,11 +546,13 @@ function IssueDetailPage() {
 						</section>
 					) : null}
 
-					{Object.keys(contexts).length > 0 ? (
+					<FeatureFlags flags={flagEvals} />
+
+					{Object.keys(otherContexts).length > 0 ? (
 						<section className="mt-6">
 							<h2 className="mb-2 font-medium text-sm">{m.issue_context()}</h2>
 							<div className="grid gap-3 sm:grid-cols-2">
-								{Object.entries(contexts).map(([name, fields]) => (
+								{Object.entries(otherContexts).map(([name, fields]) => (
 									<Card key={name} className="p-3">
 										<div className="mb-1 font-medium text-xs capitalize">
 											{contextTitle(name)}
@@ -732,7 +744,11 @@ function IssueDetailPage() {
 							</section>
 						) : null}
 
+						<IssueFeedback issueId={issueId} />
+
 						<SuspectCommits issueId={issueId} />
+
+						<SuspectFlags issueId={issueId} />
 
 						<SimilarIssues projectId={projectId} issueId={issueId} />
 					</div>

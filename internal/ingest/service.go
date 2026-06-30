@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 	"time"
 
 	"go-bug-tracker/internal/digest"
@@ -48,6 +49,12 @@ type AttachmentSaver interface {
 	Save(ctx context.Context, projectID, eventID, name, contentType, attachmentType string, data []byte) error
 }
 
+// FeedbackSaver stores user feedback (satisfied by feedback.Store). Optional;
+// nil disables the user-feedback endpoint.
+type FeedbackSaver interface {
+	Save(ctx context.Context, projectID, eventID, name, email, comments string) error
+}
+
 // pendingAttachment buffers one attachment item until the project is resolved.
 type pendingAttachment struct {
 	name           string
@@ -77,10 +84,11 @@ type SessionRecorder interface {
 type Config struct {
 	Projects         ProjectResolver
 	Queue            Enqueuer
-	Quota            QuotaChecker     // optional; nil disables quota enforcement
-	Stats            StatsRecorder    // optional; nil disables outcome accounting
-	Sessions         SessionRecorder  // optional; nil disables release-health rollups
-	Attachments      AttachmentSaver  // optional; nil disables attachment ingestion
+	Quota            QuotaChecker    // optional; nil disables quota enforcement
+	Stats            StatsRecorder   // optional; nil disables outcome accounting
+	Sessions         SessionRecorder // optional; nil disables release-health rollups
+	Attachments      AttachmentSaver // optional; nil disables attachment ingestion
+	Feedback         FeedbackSaver   // optional; nil disables the user-feedback endpoint
 	MaxEventBytes    int64
 	MaxProfileBytes  int64 // per-item cap for profile items (larger than events)
 	MaxEnvelopeBytes int64
@@ -96,6 +104,7 @@ type Service struct {
 	stats            StatsRecorder
 	sessions         SessionRecorder
 	attachments      AttachmentSaver
+	feedback         FeedbackSaver
 	maxEventBytes    int64
 	maxProfileBytes  int64
 	maxEnvelopeBytes int64
@@ -109,6 +118,7 @@ func NewService(cfg Config) *Service {
 		stats:            cfg.Stats,
 		sessions:         cfg.Sessions,
 		attachments:      cfg.Attachments,
+		feedback:         cfg.Feedback,
 		maxEventBytes:    cfg.MaxEventBytes,
 		maxProfileBytes:  cfg.MaxProfileBytes,
 		maxEnvelopeBytes: cfg.MaxEnvelopeBytes,
@@ -286,6 +296,27 @@ func (s *Service) Store(ctx context.Context, projectNumber int64, authHeader, qu
 	}
 	_ = json.Unmarshal(raw, &probe)
 	return probe.EventID, nil
+}
+
+// UserFeedback handles POST /api/{project_number}/user-feedback/ — a crash-report
+// / widget submission tied to an event. DSN-authenticated like the ingest paths;
+// it consumes no event quota.
+func (s *Service) UserFeedback(ctx context.Context, projectNumber int64, authHeader, querySentryKey, eventID, name, email, comments string) error {
+	if s.feedback == nil {
+		return ErrBadRequest
+	}
+	key := ResolveSentryKey(authHeader, querySentryKey, "")
+	if key == "" {
+		return ErrUnauthorized
+	}
+	projectID, err := s.projects.ResolveForIngest(ctx, projectNumber, key)
+	if err != nil {
+		return ErrUnauthorized
+	}
+	if strings.TrimSpace(comments) == "" && strings.TrimSpace(name) == "" {
+		return ErrBadRequest
+	}
+	return s.feedback.Save(ctx, projectID, eventID, name, email, comments)
 }
 
 // checkQuota enforces limits and records a rate-limited outcome on rejection.

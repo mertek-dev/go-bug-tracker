@@ -84,6 +84,29 @@ paths:
         "403": { description: Invalid sentry_key }
         "429": { description: Rate limited }
 
+  /api/{project_id}/user-feedback/:
+    post:
+      tags: [ingest]
+      summary: Submit user feedback for an event (DSN-authenticated crash-report / widget)
+      security: [{ sentryAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                event_id: { type: string, description: "the event this feedback is about" }
+                name: { type: string }
+                email: { type: string }
+                comments: { type: string }
+      responses:
+        "201": { description: Stored }
+        "400": { description: Malformed }
+        "403": { description: Invalid sentry_key }
+
   # ---------------- App API: auth ----------------
   /api/_/auth/login:
     post:
@@ -1976,6 +1999,38 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/TurningPoint" }
 
+  /api/_/issues/{id}/feedback:
+    get:
+      tags: [issues]
+      summary: User feedback tied to this issue's events
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Feedback" } }
+
+  /api/_/projects/{id}/feedback:
+    get:
+      tags: [projects]
+      summary: A project's user-feedback inbox (newest first)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Feedback" } }
+
   /api/_/issues/{id}/suspect-commits:
     get:
       tags: [issues]
@@ -2000,6 +2055,31 @@ paths:
                         author_email: { type: string }
                         message: { type: string }
                         matched_files: { type: array, items: { type: string } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/issues/{id}/suspect-flags:
+    get:
+      tags: [issues]
+      summary: Feature-flag changes that landed just before this issue first appeared
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK (newest first; derived from per-event flag evaluations)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        flag: { type: string }
+                        old_result: { type: string, description: "JSON token of the previous value" }
+                        new_result: { type: string, description: "JSON token of the new value" }
+                        changed_at: { type: string, format: date-time }
         "404": { $ref: "#/components/responses/Error" }
 
   /api/_/issues/{id}/similar:
@@ -2814,6 +2894,18 @@ components:
                 properties:
                   name: { type: string }
                   value: { type: string }
+    Feedback:
+      type: object
+      description: "A user-feedback submission, with the linked issue resolved via its event."
+      properties:
+        id: { type: string }
+        event_id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        comments: { type: string }
+        issue_id: { type: string }
+        issue_title: { type: string }
+        created_at: { type: string, format: date-time }
     EventAttachment:
       type: object
       description: "Metadata for an event attachment (bytes fetched via the download path)."

@@ -15,6 +15,7 @@ import {
 	Gauge,
 	LayoutDashboard,
 	LogOut,
+	MessageSquare,
 	Rocket,
 	Settings,
 	SlidersHorizontal,
@@ -87,6 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 		releases: pathname.startsWith(`${base}/releases`),
 		monitors: pathname.startsWith(`${base}/monitors`),
 		alerts: pathname.startsWith(`${base}/alerts`),
+		feedback: pathname.startsWith(`${base}/feedback`),
 		settings: pathname.startsWith(`${base}/settings`),
 	};
 
@@ -189,6 +191,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 								active={active.alerts}
 								icon={Bell}
 								label={m.nav_alerts()}
+							/>
+							<SubLink
+								to="/projects/$projectId/feedback"
+								params={{ projectId: navProjectId }}
+								active={active.feedback}
+								icon={MessageSquare}
+								label={m.nav_feedback()}
 							/>
 							<SubLink
 								to="/projects/$projectId/settings"

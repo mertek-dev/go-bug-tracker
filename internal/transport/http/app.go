@@ -20,6 +20,7 @@ import (
 	"go-bug-tracker/internal/config"
 	"go-bug-tracker/internal/dashboards"
 	"go-bug-tracker/internal/events"
+	"go-bug-tracker/internal/feedback"
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/ingeststats"
 	"go-bug-tracker/internal/issues"
@@ -66,6 +67,7 @@ type Params struct {
 	Alerts        *alerts.Service
 	Audit         *audit.Recorder
 	Attachments   *attachments.Store
+	Feedback      *feedback.Store
 }
 
 // Server wraps the Fiber app. This package is the only one that imports Fiber.
@@ -97,6 +99,7 @@ type Server struct {
 	alerts        *alerts.Service
 	audit         *audit.Recorder
 	attachments   *attachments.Store
+	feedback      *feedback.Store
 	secureCookies bool
 }
 
@@ -129,6 +132,7 @@ func New(p Params) *Server {
 		alerts:        p.Alerts,
 		audit:         p.Audit,
 		attachments:   p.Attachments,
+		feedback:      p.Feedback,
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}
 

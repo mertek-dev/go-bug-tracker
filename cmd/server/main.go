@@ -25,10 +25,12 @@ import (
 	"go-bug-tracker/internal/dashboards"
 	"go-bug-tracker/internal/digest"
 	"go-bug-tracker/internal/events"
+	"go-bug-tracker/internal/feedback"
+	"go-bug-tracker/internal/flags"
+	"go-bug-tracker/internal/inboundfilter"
 	"go-bug-tracker/internal/ingest"
 	"go-bug-tracker/internal/ingeststats"
 	"go-bug-tracker/internal/issues"
-	"go-bug-tracker/internal/inboundfilter"
 	"go-bug-tracker/internal/jobs"
 	applog "go-bug-tracker/internal/log"
 	"go-bug-tracker/internal/monitors"
@@ -224,6 +226,7 @@ func run(args []string) error {
 		return err
 	}
 	attachmentStore := attachments.NewStore(db, blobStore)
+	feedbackStore := feedback.NewStore(db)
 	ingestSvc := ingest.NewService(ingest.Config{
 		Projects:         projectsSvc,
 		Queue:            queue,
@@ -231,6 +234,7 @@ func run(args []string) error {
 		Stats:            statsRec,
 		Sessions:         sessionRec,
 		Attachments:      attachmentStore,
+		Feedback:         feedbackStore,
 		MaxEventBytes:    cfg.MaxEventBytes,
 		MaxProfileBytes:  cfg.MaxProfileBytes,
 		MaxEnvelopeBytes: cfg.MaxEnvelopeBytes,
@@ -243,6 +247,7 @@ func run(args []string) error {
 	// Data scrubbing: redact secrets/PII before grouping + storage.
 	digestStore.SetScrubber(scrub.NewService(db))
 	digestStore.SetFilter(inboundfilter.NewService(db))
+	digestStore.SetFlagRecorder(flags.NewStore(db))
 	profileStore := profiles.NewStore(db, blobStore)
 	monitorStore := monitors.NewStore(db)
 
@@ -312,6 +317,7 @@ func run(args []string) error {
 		Alerts:        alertsSvc,
 		Audit:         auditRec,
 		Attachments:   attachmentStore,
+		Feedback:      feedbackStore,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

@@ -118,6 +118,7 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Post("/:id/slack/connect", s.requireAdmin, s.handleSlackConnect)
 	proj.Get("/:id/releases", s.handleListReleases)
 	proj.Get("/:id/ingest-stats", s.handleIngestStats)
+	proj.Get("/:id/feedback", s.handleProjectFeedback)
 	proj.Get("/:id/events/:eventId/attachments", s.handleEventAttachments)
 	proj.Get("/:id/attachments/:attId", s.handleDownloadAttachment)
 	proj.Get("/:id/artifacts", s.handleListArtifacts)
@@ -139,6 +140,8 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	iss.Get("/:id/activity", s.handleIssueActivity)
 	iss.Get("/:id/similar", s.handleSimilarIssues)
 	iss.Get("/:id/suspect-commits", s.handleSuspectCommits)
+	iss.Get("/:id/suspect-flags", s.handleSuspectFlags)
+	iss.Get("/:id/feedback", s.handleIssueFeedback)
 	iss.Post("/:id/merge", s.requireAdmin, s.handleMergeIssues)
 	iss.Get("/:id/tags", s.handleIssueTags)
 	iss.Get("/:id/series", s.handleIssueSeries)
@@ -174,4 +177,6 @@ func (s *Server) registerIngestRoutes(app *fiber.App) {
 	g.Post("/envelope/", s.handleIngestEnvelope)
 	g.Options("/store/", func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
 	g.Post("/store/", s.handleIngestStore)
+	g.Options("/user-feedback/", func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+	g.Post("/user-feedback/", s.handleUserFeedback)
 }

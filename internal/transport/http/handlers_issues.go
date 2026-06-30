@@ -12,6 +12,7 @@ import (
 
 	"go-bug-tracker/internal/auth"
 	"go-bug-tracker/internal/events"
+	"go-bug-tracker/internal/flags"
 	"go-bug-tracker/internal/issues"
 	"go-bug-tracker/internal/participants"
 	"go-bug-tracker/internal/sentry"
@@ -125,14 +126,14 @@ type neighborsView struct {
 }
 
 type eventView struct {
-	ID          string          `json:"id"`
-	EventID     string          `json:"event_id"`
-	IssueID     string          `json:"issue_id"`
-	Timestamp   string          `json:"timestamp"`
-	Level       string          `json:"level"`
-	Platform    string          `json:"platform"`
-	Environment string          `json:"environment,omitempty"`
-	Release     string          `json:"release,omitempty"`
+	ID          string               `json:"id"`
+	EventID     string               `json:"event_id"`
+	IssueID     string               `json:"issue_id"`
+	Timestamp   string               `json:"timestamp"`
+	Level       string               `json:"level"`
+	Platform    string               `json:"platform"`
+	Environment string               `json:"environment,omitempty"`
+	Release     string               `json:"release,omitempty"`
 	Data        json.RawMessage      `json:"data"`
 	Neighbors   *neighborsView       `json:"neighbors,omitempty"`
 	Grouping    *issues.GroupingInfo `json:"grouping,omitempty"`
@@ -598,6 +599,37 @@ func inAppFrameFiles(e *sentry.Event) []string {
 		}
 	}
 	return files
+}
+
+type suspectFlagView struct {
+	Flag      string `json:"flag"`
+	OldResult string `json:"old_result"`
+	NewResult string `json:"new_result"`
+	ChangedAt string `json:"changed_at"`
+}
+
+// handleSuspectFlags surfaces feature-flag changes that happened just before the
+// issue first appeared — a recent flag flip is a likely cause.
+func (s *Server) handleSuspectFlags(c *fiber.Ctx) error {
+	iss, err := s.issues.Get(c.UserContext(), c.Params("id"))
+	if err != nil {
+		if errors.Is(err, issues.ErrIssueNotFound) {
+			return apiErr(fiber.StatusNotFound, "issue_not_found", "issue not found")
+		}
+		return err
+	}
+	changes, err := flags.NewStore(s.db).SuspectChanges(c.UserContext(), iss.ProjectID, iss.FirstSeen.UnixMilli())
+	if err != nil {
+		return err
+	}
+	views := make([]suspectFlagView, 0, len(changes))
+	for _, ch := range changes {
+		views = append(views, suspectFlagView{
+			Flag: ch.Flag, OldResult: ch.OldResult, NewResult: ch.NewResult,
+			ChangedAt: ch.ChangedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+		})
+	}
+	return ok(c, views)
 }
 
 // handleSimilarIssues returns issues that look related to this one (heuristic).

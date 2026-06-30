@@ -603,6 +603,44 @@ paths:
         "204": { description: Deleted }
         "409": { $ref: "#/components/responses/Error" }
 
+  /api/_/teams/{id}/members:
+    get:
+      tags: [teams]
+      summary: List a team's member user ids
+      description: >
+        Membership drives alert routing only (a channel may target a team's
+        members); it is not access control.
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/TeamMembers" } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [teams]
+      summary: Replace a team's membership (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TeamMembers" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/TeamMembers" } }
+        "404": { $ref: "#/components/responses/Error" }
+
   # ---------------- App API: organization ----------------
   /api/_/org:
     get:
@@ -2100,6 +2138,10 @@ components:
         name: { type: string }
         slug: { type: string }
         project_count: { type: integer }
+    TeamMembers:
+      type: object
+      properties:
+        user_ids: { type: array, items: { type: string } }
     OrgSettings:
       type: object
       properties:
@@ -2315,7 +2357,7 @@ components:
         type: { type: string, enum: [email, webhook, slack] }
         name: { type: string }
         enabled: { type: boolean }
-        config: { type: object, description: "type-specific config (email: recipients/members; webhook: url/format/has_secret; slack: channel/connected)" }
+        config: { type: object, description: "type-specific config (email: recipients/members/user_ids/team_ids; webhook: url/format/has_secret; slack: channel/connected)" }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     AlertChannelInput:

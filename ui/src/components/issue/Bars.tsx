@@ -1,85 +1,123 @@
-import { type MouseEvent, useState } from "react";
-import { cn } from "#/lib/cn";
+import { Bar, BarChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import {
+	ChartContainer,
+	ChartTooltip,
+	ChartTooltipContent,
+	chartCursor,
+} from "#/components/ui/chart";
 import { formatBucketLabel } from "#/lib/format";
 import { m } from "#/translate/messages.js";
 
 export type Slot = { startMs: number; count: number };
 
 /**
- * A bottom-aligned bar chart over fixed time slots with a per-bucket hover
- * tooltip (time + exact count). Hovering is tracked on the container via the
- * cursor's x position, so the bars themselves stay presentational. Shared by
- * the issue-list Trend column and the issue-detail volume sparkline.
+ * A bottom-aligned bar chart over fixed time slots (Recharts) with a per-bucket
+ * hover tooltip (time + exact count). Shared by the issue-list Trend column and
+ * the issue-detail volume + series charts.
  */
 export function Bars({
 	slots,
 	daily,
 	heightPx = 22,
-	barClassName = "bg-accent/60",
+	color = "var(--color-accent)",
 	className,
 	countLabel,
+	axes = false,
 }: {
 	slots: Slot[];
 	daily: boolean;
 	heightPx?: number;
-	barClassName?: string;
+	// Bar fill (a CSS color / token var). Defaults to the accent token.
+	color?: string;
 	className?: string;
 	// Tooltip count label; defaults to the event count. Override for other series.
 	countLabel?: (n: number) => string;
+	// Show labeled x (time) + y (count) axes — for the larger detail charts. The
+	// dense list sparkline leaves this off.
+	axes?: boolean;
 }) {
-	const [hover, setHover] = useState<number | null>(null);
-	const max = Math.max(1, ...slots.map((s) => s.count));
-	const total = slots.reduce((a, s) => a + s.count, 0);
-
-	function onMove(e: MouseEvent<HTMLDivElement>) {
-		const rect = e.currentTarget.getBoundingClientRect();
-		const i = Math.floor(((e.clientX - rect.left) / rect.width) * slots.length);
-		setHover(Math.min(slots.length - 1, Math.max(0, i)));
-	}
-
+	const axisTick = { fontSize: 10, fill: "var(--color-muted)" } as const;
+	// Floor the domain max at 1 so an all-zero series still has a valid (non-
+	// degenerate) domain — otherwise Recharts renders nothing at all (not even
+	// the background track), and the chart looks blank.
+	const yDomain: [number, (max: number) => number] = [
+		0,
+		(max: number) => Math.max(max, 1),
+	];
 	return (
-		<div
-			className={cn("relative flex items-end gap-px", className)}
-			style={{ height: heightPx }}
-			role="img"
-			aria-label={`${total} events`}
-			onMouseMove={onMove}
-			onMouseLeave={() => setHover(null)}
-		>
-			{slots.map((s, i) => (
-				<span
-					// biome-ignore lint/suspicious/noArrayIndexKey: fixed positional time buckets
-					key={i}
-					className={cn(
-						"flex-1 rounded-[1px]",
-						barClassName,
-						hover === i && "brightness-150",
-					)}
-					style={{
-						height: `${Math.max(s.count > 0 ? 12 : 6, (s.count / max) * 100)}%`,
-					}}
+		<ChartContainer height={heightPx} className={className}>
+			<BarChart
+				accessibilityLayer
+				data={slots}
+				margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+				barCategoryGap={1}
+			>
+				{axes ? (
+					<XAxis
+						dataKey="startMs"
+						tickFormatter={(v) => formatBucketLabel(Number(v), daily)}
+						tick={axisTick}
+						tickLine={false}
+						axisLine={{ stroke: "var(--color-border)" }}
+						minTickGap={28}
+						interval="preserveStartEnd"
+						height={16}
+					/>
+				) : (
+					<XAxis dataKey="startMs" hide />
+				)}
+				{axes ? (
+					<YAxis
+						width={26}
+						tick={axisTick}
+						tickLine={false}
+						axisLine={false}
+						allowDecimals={false}
+						domain={yDomain}
+					/>
+				) : (
+					<YAxis hide domain={yDomain} />
+				)}
+				<ChartTooltip
+					cursor={chartCursor}
+					content={
+						<ChartTooltipContent
+							hideSwatch
+							labelFormatter={(label) =>
+								formatBucketLabel(Number(label), daily)
+							}
+							valueFormatter={(v) => {
+								const n = Number(v);
+								if (countLabel) return countLabel(n);
+								return n === 1
+									? m.trend_event_one()
+									: m.trend_events_other({ count: n });
+							}}
+						/>
+					}
 				/>
-			))}
-			{hover !== null && slots[hover] ? (
-				<div
-					className="pointer-events-none absolute z-40 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-2 py-1 text-[10px] leading-tight shadow-lg"
-					style={{
-						left: `${((hover + 0.5) / slots.length) * 100}%`,
-						bottom: heightPx + 6,
-					}}
-				>
-					<div className="text-muted">
-						{formatBucketLabel(slots[hover].startMs, daily)}
-					</div>
-					<div className="font-medium text-fg">
-						{countLabel
-							? countLabel(slots[hover].count)
-							: slots[hover].count === 1
-								? m.trend_event_one()
-								: m.trend_events_other({ count: slots[hover].count })}
-					</div>
-				</div>
-			) : null}
-		</div>
+				{/* When axes are hidden (list sparkline), draw a baseline anyway so an
+				    empty (no-data) chart still reads as a chart, not blank space. With
+				    axes on, the XAxis line already provides it. */}
+				{axes ? null : (
+					<ReferenceLine y={0} stroke="var(--color-border)" strokeWidth={1} />
+				)}
+				<Bar
+					dataKey="count"
+					fill={color}
+					fillOpacity={0.85}
+					radius={[1, 1, 0, 0]}
+					// Give real (non-zero) bars a visible minimum, but leave empty
+					// buckets blank — otherwise every slot draws a 2px stub, which reads
+					// as a baseline "line" at a different height in each series.
+					minPointSize={(value) => ((value ?? 0) > 0 ? 2 : 0)}
+					// A faint full-height track behind every bucket shows the chart's
+					// extent + which time slots exist (so an empty/sparse series still
+					// reads as a chart, not blank space).
+					background={{ fill: "var(--color-elevated)", radius: 2 }}
+					isAnimationActive={false}
+				/>
+			</BarChart>
+		</ChartContainer>
 	);
 }

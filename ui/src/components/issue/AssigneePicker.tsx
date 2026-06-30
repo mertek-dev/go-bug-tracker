@@ -2,6 +2,7 @@ import { Check, UserPlus } from "lucide-react";
 import { useRef, useState } from "react";
 import { UserAvatar } from "#/components/UserAvatar";
 import { Popover } from "#/components/ui/popover";
+import { Tooltip } from "#/components/ui/tooltip";
 import type { User } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { m } from "#/translate/messages.js";
@@ -27,33 +28,36 @@ export function AssigneePicker({
 
 	return (
 		<div ref={ref} className="relative inline-flex">
-			<button
-				type="button"
-				disabled={disabled}
-				onClick={() => setOpen((v) => !v)}
-				title={
+			<Tooltip
+				content={
 					assignee
 						? assignee.display_name || assignee.email
 						: m.issue_assignee_none()
 				}
-				aria-label={m.issue_assignee_label()}
-				className="grid size-7 cursor-pointer place-items-center rounded-full border border-border border-dashed text-muted hover:border-accent/50 disabled:opacity-50 data-[assigned=true]:border-solid"
-				data-assigned={assignee ? "true" : "false"}
 			>
-				{assignee ? (
-					<UserAvatar
-						name={assignee.display_name || assignee.email}
-						size={24}
-					/>
-				) : (
-					<UserPlus className="size-3.5" />
-				)}
-			</button>
+				<button
+					type="button"
+					disabled={disabled}
+					onClick={() => setOpen((v) => !v)}
+					aria-label={m.issue_assignee_label()}
+					className="grid size-7 cursor-pointer place-items-center rounded-full border border-border border-dashed text-muted hover:border-accent/50 disabled:opacity-50 data-[assigned=true]:border-solid"
+					data-assigned={assignee ? "true" : "false"}
+				>
+					{assignee ? (
+						<UserAvatar
+							name={assignee.display_name || assignee.email}
+							size={24}
+						/>
+					) : (
+						<UserPlus className="size-3.5" />
+					)}
+				</button>
+			</Tooltip>
 			<Popover
 				open={open}
 				onClose={() => setOpen(false)}
 				anchorRef={ref}
-				className="max-h-64 w-52 overflow-auto rounded-md border border-border bg-surface p-1 shadow-lg"
+				className="max-h-64 w-52 overflow-auto rounded-md border border-border bg-bg p-1 shadow-lg"
 			>
 				<ul
 					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul

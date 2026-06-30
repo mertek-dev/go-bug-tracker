@@ -12,6 +12,13 @@ alwaysApply: false
   time ranges). **Cross-route state**: Zustand stores in `ui/src/stores/`.
 - **Forms**: TanStack Form for multi-field forms; Zod for validation (messages via `m.*`).
 - **UI primitives**: shadcn/ui (Radix + Tailwind) in `ui/src/components/ui/`. `cn()` for class merge.
+  **Get components via the CLI, don't hand-write them**: `bunx --bun shadcn@latest add <name>`
+  (config in `components.json`), then adapt — this repo's Tailwind v4 `@theme` uses
+  `accent`/`error`/`elevated`/`bg`/`fg`/`muted`/`border` tokens, not shadcn's default
+  `primary`/`destructive`/`secondary`/`ring`/`input` vars, so swap the token classes and keep the
+  flat, `cursor-pointer` aesthetic (see `button.tsx` as the reference adaptation). Keep the official
+  structure (cva + `*Variants` export + `Slot` `asChild`). Use shadcn primitives over raw
+  `<button>/<input>/<select>/<textarea>`; charts use **Recharts** via `ui/chart.tsx`.
 - **Styling**: Tailwind v4 with `@theme` tokens in `ui/src/styles.css`. Follow `docs/ui-style-spec.md`.
 - **Data fetching**: typed client in `ui/src/lib/api.ts` against `docs/openapi.yaml`. Dev proxies
   `/api` → `http://localhost:8080` (see `vite.config.ts`).

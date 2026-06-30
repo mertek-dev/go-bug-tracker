@@ -1,6 +1,12 @@
-import { useMemo, useState } from "react";
-import { cn } from "#/lib/cn";
-import { checkBarColor, monitorStatusLabel } from "#/lib/monitorStatus";
+import { useMemo } from "react";
+import { Bar, BarChart, Cell, XAxis, YAxis } from "recharts";
+import {
+	ChartContainer,
+	ChartTooltip,
+	ChartTooltipContent,
+	chartCursor,
+} from "#/components/ui/chart";
+import { checkFill, monitorStatusLabel } from "#/lib/monitorStatus";
 import { relativeTime } from "#/lib/time";
 import { m } from "#/translate/messages.js";
 
@@ -35,66 +41,43 @@ export function CheckBars({
 		}));
 		return [...empties, ...recent];
 	}, [checks, max]);
-	const [hover, setHover] = useState<number | null>(null);
-	const active = hover !== null ? shown[hover] : null;
-	const frac = ((hover ?? 0) + 0.5) / Math.max(shown.length, 1);
 
 	if (shown.length === 0) return null;
 
 	return (
-		<div className="relative">
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: clears the tooltip when the pointer leaves the strip; per-bar focus/hover drives it */}
-			<div
-				className="flex h-8 items-stretch gap-px"
-				onMouseLeave={() => setHover(null)}
+		<ChartContainer height={32}>
+			<BarChart
+				accessibilityLayer
+				data={shown}
+				margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+				barCategoryGap={1}
 			>
-				{shown.map((c, i) => (
-					<button
-						type="button"
-						key={c.id}
-						aria-label={c.at}
-						onMouseEnter={() => setHover(i)}
-						onFocus={() => setHover(i)}
-						className={cn(
-							"min-w-[2px] flex-1 cursor-default rounded-[1px] outline-none transition-opacity hover:opacity-80",
-							checkBarColor(c.status),
-							hover !== null && hover !== i && "opacity-60",
-						)}
-					/>
-				))}
-			</div>
-
-			{active ? (
-				<div
-					className="pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-[18rem]"
-					style={{
-						left: `${frac * 100}%`,
-						transform: `translateX(-${frac * 100}%)`,
-					}}
-				>
-					<div className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs shadow-lg">
-						<div className="flex items-center gap-1.5">
-							<span
-								className={cn(
-									"size-2 shrink-0 rounded-[2px]",
-									checkBarColor(active.status),
-								)}
-							/>
-							<span className="font-medium text-fg">
-								{active.status === "nodata"
-									? m.monitor_nodata()
-									: monitorStatusLabel(active.status)}
-							</span>
-						</div>
-						{active.at ? (
-							<div className="mt-0.5 text-muted">{relativeTime(active.at)}</div>
-						) : null}
-						{active.detail ? (
-							<div className="mt-0.5 truncate text-muted">{active.detail}</div>
-						) : null}
-					</div>
-				</div>
-			) : null}
-		</div>
+				<XAxis dataKey="id" hide />
+				<YAxis hide domain={[0, 1]} />
+				<ChartTooltip
+					cursor={chartCursor}
+					content={
+						<ChartTooltipContent
+							valueFormatter={(_v, entry) => {
+								const c = entry.payload as unknown as CheckBarItem;
+								const label =
+									c.status === "nodata"
+										? m.monitor_nodata()
+										: monitorStatusLabel(c.status);
+								const when = c.at ? ` · ${relativeTime(c.at)}` : "";
+								const detail = c.detail ? ` · ${c.detail}` : "";
+								return `${label}${when}${detail}`;
+							}}
+						/>
+					}
+				/>
+				{/* All bars full height; status drives the color. */}
+				<Bar dataKey={() => 1} radius={[1, 1, 1, 1]} isAnimationActive={false}>
+					{shown.map((c) => (
+						<Cell key={c.id} fill={checkFill(c.status)} />
+					))}
+				</Bar>
+			</BarChart>
+		</ChartContainer>
 	);
 }

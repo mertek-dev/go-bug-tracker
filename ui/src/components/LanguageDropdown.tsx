@@ -64,7 +64,7 @@ export function LanguageDropdown() {
 				<ul
 					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul
 					role="listbox"
-					className="absolute z-20 mt-1 w-56 overflow-hidden rounded-md border border-border bg-surface p-1 shadow-lg"
+					className="absolute z-20 mt-1 w-56 overflow-hidden rounded-md border border-border bg-bg p-1 shadow-lg"
 				>
 					{locales.map((l) => {
 						const it = LOCALES[l] ?? {

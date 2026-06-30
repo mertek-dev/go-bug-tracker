@@ -319,7 +319,7 @@ export function QueryInput({
 			</div>
 
 			{open && suggestions.length > 0 ? (
-				<ul className="absolute top-full left-0 z-30 mt-1 max-h-80 w-full min-w-[18rem] overflow-auto rounded-md border border-border bg-surface p-1 shadow-lg">
+				<ul className="absolute top-full left-0 z-30 mt-1 max-h-80 w-full min-w-[18rem] overflow-auto rounded-md border border-border bg-bg p-1 shadow-lg">
 					{suggestions.map((s, i) => {
 						// Section header before the first key of each group.
 						const header =

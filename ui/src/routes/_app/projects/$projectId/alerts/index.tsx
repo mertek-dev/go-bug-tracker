@@ -7,21 +7,9 @@ import { PageHeader } from "#/components/PageHeader";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Spinner } from "#/components/ui/spinner";
-import {
-	channelTypeLabel,
-	deliveryStatusColor,
-	deliveryStatusLabel,
-	triggerLabel,
-} from "#/lib/alertLabels";
-import {
-	type AlertChannel,
-	type AlertDelivery,
-	type AlertRule,
-	ApiError,
-	api,
-} from "#/lib/api";
+import { channelTypeLabel, triggerLabel } from "#/lib/alertLabels";
+import { type AlertChannel, type AlertRule, ApiError, api } from "#/lib/api";
 import { cn } from "#/lib/cn";
-import { relativeTime } from "#/lib/time";
 import { useProject } from "#/lib/useProject";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
@@ -36,7 +24,6 @@ function AlertsPage() {
 	const isAdmin = useAuth((s) => s.user?.role === "admin");
 	const [rules, setRules] = useState<AlertRule[] | null>(null);
 	const [channels, setChannels] = useState<AlertChannel[]>([]);
-	const [deliveries, setDeliveries] = useState<AlertDelivery[]>([]);
 	const [error, setError] = useState("");
 	const [ruleOpen, setRuleOpen] = useState(false);
 	const [editRule, setEditRule] = useState<AlertRule | undefined>();
@@ -49,12 +36,10 @@ function AlertsPage() {
 		Promise.all([
 			api.listAlertRules(projectId),
 			api.listAlertChannels(projectId),
-			api.listAlertDeliveries(projectId).catch(() => []),
 		])
-			.then(([r, c, d]) => {
+			.then(([r, c]) => {
 				setRules(r ?? []);
 				setChannels(c ?? []);
-				setDeliveries(d ?? []);
 			})
 			.catch((e) =>
 				setError(e instanceof ApiError ? e.message : m.common_error_network()),
@@ -173,7 +158,7 @@ function AlertsPage() {
 											disabled={!isAdmin}
 											onClick={() => toggleRule(r)}
 											className={cn(
-												"size-2.5 shrink-0 rounded-full",
+												"size-2.5 shrink-0 cursor-pointer rounded-full disabled:cursor-not-allowed disabled:opacity-50",
 												r.enabled ? "bg-success" : "bg-border",
 											)}
 											aria-label={
@@ -298,43 +283,6 @@ function AlertsPage() {
 									</Card>
 								))}
 							</div>
-						)}
-					</section>
-
-					{/* Delivery log */}
-					<section>
-						<h2 className="mb-2 font-medium text-sm">
-							{m.alerts_deliveries()}
-						</h2>
-						{deliveries.length === 0 ? (
-							<p className="text-muted text-sm">{m.alerts_no_deliveries()}</p>
-						) : (
-							<Card className="divide-y divide-border">
-								{deliveries.map((d) => (
-									<div key={d.id} className="flex items-center gap-3 px-3 py-2">
-										<span
-											className={cn(
-												"w-14 shrink-0 font-medium text-xs",
-												deliveryStatusColor(d.status),
-											)}
-										>
-											{deliveryStatusLabel(d.status)}
-										</span>
-										<span className="w-16 shrink-0 text-muted text-xs">
-											{channelTypeLabel(d.channel_type)}
-										</span>
-										<span className="min-w-0 flex-1 truncate text-sm">
-											{d.subject}
-											{d.error ? (
-												<span className="text-error"> — {d.error}</span>
-											) : null}
-										</span>
-										<span className="shrink-0 text-muted text-xs">
-											{relativeTime(d.created_at)}
-										</span>
-									</div>
-								))}
-							</Card>
 						)}
 					</section>
 				</div>

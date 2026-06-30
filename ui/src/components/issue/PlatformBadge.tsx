@@ -1,3 +1,4 @@
+import { Tooltip } from "#/components/ui/tooltip";
 import { findPlatformByEvent } from "#/lib/platforms";
 
 /**
@@ -19,8 +20,10 @@ export function PlatformBadge({
 	const p = findPlatformByEvent(platform);
 	const Icon = p.Icon;
 	return (
-		<span role="img" title={p.name} className={className} aria-label={p.name}>
-			<Icon size={size} color={p.mono ? "currentColor" : "default"} />
-		</span>
+		<Tooltip content={p.name}>
+			<span role="img" className={className} aria-label={p.name}>
+				<Icon size={size} color={p.mono ? "currentColor" : "default"} />
+			</span>
+		</Tooltip>
 	);
 }

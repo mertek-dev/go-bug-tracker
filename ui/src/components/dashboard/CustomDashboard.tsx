@@ -289,7 +289,7 @@ export function CustomDashboard({
 										onClick={() =>
 											setWidgets((ws) => ws.filter((_, j) => j !== i))
 										}
-										className="rounded p-1 text-muted hover:bg-elevated hover:text-error"
+										className="cursor-pointer rounded p-1 text-muted hover:bg-elevated hover:text-error"
 									>
 										<X className="size-4" />
 									</button>
@@ -324,7 +324,7 @@ function WidthBtn({
 			type="button"
 			onClick={onClick}
 			className={cn(
-				"px-2 py-1 text-[11px]",
+				"cursor-pointer px-2 py-1 text-[11px]",
 				active ? "bg-elevated text-fg" : "text-muted hover:bg-elevated/50",
 			)}
 		>

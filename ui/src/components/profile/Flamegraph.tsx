@@ -76,7 +76,6 @@ export function Flamegraph({ root }: { root: FlameNode }) {
 								color: color.fg,
 								opacity: b.ancestor ? 0.55 : 1,
 							}}
-							title={b.node.name}
 						>
 							{widthPct > 6 ? b.node.name : ""}
 						</button>

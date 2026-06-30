@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
+import { Checkbox } from "#/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -9,7 +10,14 @@ import {
 import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
-import { type AlertChannel, type AlertChannelType, api } from "#/lib/api";
+import { Switch } from "#/components/ui/switch";
+import {
+	type AlertChannel,
+	type AlertChannelType,
+	api,
+	type Team,
+	type User,
+} from "#/lib/api";
 import { m } from "#/translate/messages.js";
 
 // Create (channel undefined) or edit a channel. Slack channels are created via
@@ -34,6 +42,10 @@ export function ChannelDialog({
 	// email
 	const [members, setMembers] = useState(true);
 	const [recipients, setRecipients] = useState("");
+	const [userIDs, setUserIDs] = useState<string[]>([]);
+	const [teamIDs, setTeamIDs] = useState<string[]>([]);
+	const [users, setUsers] = useState<User[]>([]);
+	const [teams, setTeams] = useState<Team[]>([]);
 	// webhook
 	const [url, setUrl] = useState("");
 	const [format, setFormat] = useState("generic");
@@ -52,11 +64,30 @@ export function ChannelDialog({
 		setEnabled(channel?.enabled ?? true);
 		setMembers(c.members !== false);
 		setRecipients(Array.isArray(c.recipients) ? c.recipients.join(", ") : "");
+		setUserIDs(Array.isArray(c.user_ids) ? (c.user_ids as string[]) : []);
+		setTeamIDs(Array.isArray(c.team_ids) ? (c.team_ids as string[]) : []);
 		setUrl(typeof c.url === "string" ? c.url : "");
 		setFormat(typeof c.format === "string" ? c.format : "generic");
 		setSecret("");
 		setHasSecret(c.has_secret === true);
+		// Load the member/team pickers' options.
+		api
+			.listUsers()
+			.then((u) => setUsers(u ?? []))
+			.catch(() => {});
+		api
+			.listTeams()
+			.then((t) => setTeams(t ?? []))
+			.catch(() => {});
 	}, [open, channel]);
+
+	const toggleId = (
+		setter: React.Dispatch<React.SetStateAction<string[]>>,
+		id: string,
+	) =>
+		setter((sel) =>
+			sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id],
+		);
 
 	function buildConfig(): Record<string, unknown> {
 		if (type === "webhook") {
@@ -69,7 +100,12 @@ export function ChannelDialog({
 			.split(",")
 			.map((s) => s.trim())
 			.filter(Boolean);
-		return { members, recipients: list };
+		const cfg: Record<string, unknown> = { members, recipients: list };
+		if (!members) {
+			cfg.user_ids = userIDs;
+			cfg.team_ids = teamIDs;
+		}
+		return cfg;
 	}
 
 	async function save() {
@@ -98,6 +134,10 @@ export function ChannelDialog({
 					title={editing ? m.alerts_edit_channel() : m.alerts_new_channel()}
 				/>
 				<div className="space-y-3">
+					<label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
+						<span className="font-medium text-sm">{m.alerts_enabled()}</span>
+						<Switch checked={enabled} onCheckedChange={setEnabled} />
+					</label>
 					<Field id="ch-type" label={m.alerts_field_type()}>
 						<Select
 							id="ch-type"
@@ -119,23 +159,74 @@ export function ChannelDialog({
 
 					{type === "email" ? (
 						<>
-							<label className="flex items-center gap-2 text-sm">
-								<input
-									type="checkbox"
+							<label className="flex cursor-pointer items-center gap-2 text-sm">
+								<Checkbox
 									checked={members}
-									onChange={(e) => setMembers(e.target.checked)}
+									onCheckedChange={(v) => setMembers(v === true)}
 								/>
 								{m.alerts_email_members()}
 							</label>
 							{!members ? (
-								<Field id="ch-recipients" label={m.alerts_email_recipients()}>
-									<Input
-										id="ch-recipients"
-										value={recipients}
-										onChange={(e) => setRecipients(e.target.value)}
-										placeholder="a@x.io, b@x.io"
-									/>
-								</Field>
+								<>
+									<div>
+										<div className="mb-1.5 font-medium text-sm">
+											{m.alerts_email_target_members()}
+										</div>
+										{users.length === 0 ? (
+											<p className="text-muted text-xs">
+												{m.alerts_email_no_members()}
+											</p>
+										) : (
+											<div className="max-h-40 space-y-1 overflow-auto rounded-md border border-border p-2">
+												{users.map((u) => (
+													<label
+														key={u.id}
+														className="flex cursor-pointer items-center gap-2 text-sm"
+													>
+														<Checkbox
+															checked={userIDs.includes(u.id)}
+															onCheckedChange={() => toggleId(setUserIDs, u.id)}
+														/>
+														<span className="min-w-0 flex-1 truncate">
+															{u.display_name || u.email}
+														</span>
+													</label>
+												))}
+											</div>
+										)}
+									</div>
+									{teams.length > 0 ? (
+										<div>
+											<div className="mb-1.5 font-medium text-sm">
+												{m.alerts_email_target_teams()}
+											</div>
+											<div className="max-h-40 space-y-1 overflow-auto rounded-md border border-border p-2">
+												{teams.map((t) => (
+													<label
+														key={t.id}
+														className="flex cursor-pointer items-center gap-2 text-sm"
+													>
+														<Checkbox
+															checked={teamIDs.includes(t.id)}
+															onCheckedChange={() => toggleId(setTeamIDs, t.id)}
+														/>
+														<span className="min-w-0 flex-1 truncate">
+															{t.name}
+														</span>
+													</label>
+												))}
+											</div>
+										</div>
+									) : null}
+									<Field id="ch-recipients" label={m.alerts_email_recipients()}>
+										<Input
+											id="ch-recipients"
+											value={recipients}
+											onChange={(e) => setRecipients(e.target.value)}
+											placeholder="a@x.io, b@x.io"
+										/>
+									</Field>
+								</>
 							) : null}
 						</>
 					) : (
@@ -169,15 +260,6 @@ export function ChannelDialog({
 							</Field>
 						</>
 					)}
-
-					<label className="flex items-center gap-2 text-sm">
-						<input
-							type="checkbox"
-							checked={enabled}
-							onChange={(e) => setEnabled(e.target.checked)}
-						/>
-						{m.alerts_enabled()}
-					</label>
 
 					{err ? <p className="text-error text-sm">{err}</p> : null}
 				</div>

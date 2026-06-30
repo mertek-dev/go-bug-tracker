@@ -1,6 +1,7 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { FullscreenSpinner } from "#/components/ui/spinner";
+import { TooltipProvider } from "#/components/ui/tooltip";
 import { useAuth } from "#/stores/auth";
 import "../styles.css";
 
@@ -15,5 +16,9 @@ function RootComponent() {
 	}, [bootstrap]);
 
 	if (status === "loading") return <FullscreenSpinner />;
-	return <Outlet />;
+	return (
+		<TooltipProvider delayDuration={200}>
+			<Outlet />
+		</TooltipProvider>
+	);
 }

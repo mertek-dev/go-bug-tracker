@@ -762,6 +762,12 @@ export const api = {
 	updateTeam: (id: string, b: { name: string; slug?: string }) =>
 		request<Team>("PATCH", `/teams/${id}`, b),
 	deleteTeam: (id: string) => request<void>("DELETE", `/teams/${id}`),
+	listTeamMembers: (id: string) =>
+		request<{ user_ids: string[] }>("GET", `/teams/${id}/members`),
+	setTeamMembers: (id: string, userIds: string[]) =>
+		request<{ user_ids: string[] }>("PUT", `/teams/${id}/members`, {
+			user_ids: userIds,
+		}),
 
 	getOrg: () => request<OrgSettings>("GET", "/org/"),
 	updateOrg: (b: { name: string; default_retention_max_events: number }) =>

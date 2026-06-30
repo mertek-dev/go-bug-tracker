@@ -11,6 +11,7 @@ import {
 	DropdownMenuLabel,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { Input } from "#/components/ui/input";
 import type { Project, SavedSearch } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import type { TimeRange } from "#/lib/timerange";
@@ -180,7 +181,7 @@ export function IssuesToolbar({
 
 function Trigger({ icon, label }: { icon?: ReactNode; label: string }) {
 	return (
-		<span className="inline-flex max-w-[12rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 font-medium text-fg text-sm hover:border-accent/50">
+		<span className="inline-flex max-w-[12rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-bg px-2.5 py-1.5 font-medium text-fg text-sm hover:border-accent/50">
 			{icon ? <span className="text-muted">{icon}</span> : null}
 			<span className="truncate">{label}</span>
 			<ChevronDown className="size-3.5 shrink-0 text-muted" />
@@ -260,16 +261,15 @@ function SaveAs({
 				{m.toolbar_save_as()}
 			</button>
 			{open ? (
-				<div className="absolute right-0 z-30 mt-1 w-64 rounded-md border border-border bg-surface p-2 shadow-lg">
+				<div className="absolute right-0 z-30 mt-1 w-64 rounded-md border border-border bg-bg p-2 shadow-lg">
 					<div className="flex gap-1.5">
-						<input
+						<Input
 							value={name}
 							onChange={(e) => setName(e.target.value)}
 							onKeyDown={(e) => e.key === "Enter" && save()}
 							placeholder={m.saved_name_placeholder()}
-							// biome-ignore lint/a11y/noAutofocus: focus the name field when the popover opens
 							autoFocus
-							className="min-w-0 flex-1 rounded-md border border-border bg-bg px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-accent/50"
+							className="h-8 min-w-0 flex-1"
 						/>
 						<button
 							type="button"

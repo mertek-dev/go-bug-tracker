@@ -3,9 +3,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Plus, Slack } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Button } from "#/components/ui/button";
+import { Checkbox } from "#/components/ui/checkbox";
 import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group";
 import { Select } from "#/components/ui/select";
 import { Spinner } from "#/components/ui/spinner";
 import { ApiError, api, type Team } from "#/lib/api";
@@ -284,91 +286,76 @@ function NewProjectPage() {
 						<p className="mt-0.5 text-muted text-xs">{m.np_alerts_hint()}</p>
 					</div>
 
-					<fieldset className="space-y-3">
+					<fieldset>
 						<legend className="mb-1 font-medium text-sm">
 							{m.np_alert_freq_title()}
 						</legend>
 
-						<label className="flex cursor-pointer items-center gap-2 text-sm">
-							<input
-								type="radio"
-								name="alertfreq"
-								checked={alertFreq === "high"}
-								onChange={() => setAlertFreq("high")}
-								className="size-4 accent-accent"
-							/>
-							{m.np_alert_high()}
-						</label>
-
-						<div className="flex flex-wrap items-center gap-2 text-sm">
-							<input
-								id="freq-threshold"
-								type="radio"
-								name="alertfreq"
-								checked={alertFreq === "threshold"}
-								onChange={() => setAlertFreq("threshold")}
-								className="size-4 cursor-pointer accent-accent"
-							/>
-							<label htmlFor="freq-threshold" className="cursor-pointer">
-								{m.np_alert_threshold_pre()}
+						<RadioGroup
+							value={alertFreq}
+							onValueChange={(v) => setAlertFreq(v as typeof alertFreq)}
+							className="gap-3"
+						>
+							<label className="flex cursor-pointer items-center gap-2 text-sm">
+								<RadioGroupItem value="high" />
+								{m.np_alert_high()}
 							</label>
-							<Input
-								type="number"
-								min={1}
-								value={thCount}
-								onFocus={() => setAlertFreq("threshold")}
-								onChange={(e) => setThCount(Number(e.target.value))}
-								className="w-16"
-							/>
-							<Select
-								value={thMetric}
-								onFocus={() => setAlertFreq("threshold")}
-								onChange={(e) =>
-									setThMetric(e.target.value as "occurrences" | "users")
-								}
-								className="w-auto"
-							>
-								<option value="occurrences">
-									{m.np_alert_metric_occurrences()}
-								</option>
-								<option value="users">{m.np_alert_metric_users()}</option>
-							</Select>
-							<span>{m.np_alert_threshold_mid()}</span>
-							<Select
-								value={thInterval}
-								onFocus={() => setAlertFreq("threshold")}
-								onChange={(e) => setThInterval(e.target.value)}
-								className="w-auto"
-							>
-								<option value="1m">{m.np_interval_1m()}</option>
-								<option value="1h">{m.np_interval_1h()}</option>
-								<option value="1d">{m.np_interval_1d()}</option>
-								<option value="1w">{m.np_interval_1w()}</option>
-								<option value="30d">{m.np_interval_30d()}</option>
-							</Select>
-						</div>
 
-						<label className="flex cursor-pointer items-center gap-2 text-sm">
-							<input
-								type="radio"
-								name="alertfreq"
-								checked={alertFreq === "later"}
-								onChange={() => setAlertFreq("later")}
-								className="size-4 accent-accent"
-							/>
-							{m.np_alert_later()}
-						</label>
+							<div className="flex flex-wrap items-center gap-2 text-sm">
+								<RadioGroupItem value="threshold" id="freq-threshold" />
+								<label htmlFor="freq-threshold" className="cursor-pointer">
+									{m.np_alert_threshold_pre()}
+								</label>
+								<Input
+									type="number"
+									min={1}
+									value={thCount}
+									onFocus={() => setAlertFreq("threshold")}
+									onChange={(e) => setThCount(Number(e.target.value))}
+									className="w-16"
+								/>
+								<Select
+									value={thMetric}
+									onFocus={() => setAlertFreq("threshold")}
+									onChange={(e) =>
+										setThMetric(e.target.value as "occurrences" | "users")
+									}
+									className="w-auto"
+								>
+									<option value="occurrences">
+										{m.np_alert_metric_occurrences()}
+									</option>
+									<option value="users">{m.np_alert_metric_users()}</option>
+								</Select>
+								<span>{m.np_alert_threshold_mid()}</span>
+								<Select
+									value={thInterval}
+									onFocus={() => setAlertFreq("threshold")}
+									onChange={(e) => setThInterval(e.target.value)}
+									className="w-auto"
+								>
+									<option value="1m">{m.np_interval_1m()}</option>
+									<option value="1h">{m.np_interval_1h()}</option>
+									<option value="1d">{m.np_interval_1d()}</option>
+									<option value="1w">{m.np_interval_1w()}</option>
+									<option value="30d">{m.np_interval_30d()}</option>
+								</Select>
+							</div>
+
+							<label className="flex cursor-pointer items-center gap-2 text-sm">
+								<RadioGroupItem value="later" />
+								{m.np_alert_later()}
+							</label>
+						</RadioGroup>
 					</fieldset>
 
 					<div className="border-border border-t pt-4">
 						<Label>{m.np_notify_via()}</Label>
 						<div className="mt-2 flex flex-wrap items-center gap-3">
 							<label className="flex cursor-pointer items-center gap-2 text-sm">
-								<input
-									type="checkbox"
+								<Checkbox
 									checked={notifyEmail}
-									onChange={(e) => setNotifyEmail(e.target.checked)}
-									className="size-4 accent-accent"
+									onCheckedChange={(v) => setNotifyEmail(v === true)}
 								/>
 								{m.np_notify_email()}
 							</label>

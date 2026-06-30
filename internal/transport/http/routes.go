@@ -70,6 +70,8 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	team.Post("/", s.requireAdmin, s.handleCreateTeam)
 	team.Patch("/:id", s.requireAdmin, s.handleUpdateTeam)
 	team.Delete("/:id", s.requireAdmin, s.handleDeleteTeam)
+	team.Get("/:id/members", s.handleListTeamMembers)
+	team.Put("/:id/members", s.requireAdmin, s.handleSetTeamMembers)
 
 	org := api.Group("/org", s.requireAuth)
 	org.Get("/", s.handleGetOrg)

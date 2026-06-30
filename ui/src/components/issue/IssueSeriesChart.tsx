@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Bars } from "#/components/issue/Bars";
+import { Button } from "#/components/ui/button";
+import { Card } from "#/components/ui/card";
 import { api, type IssueSeries } from "#/lib/api";
-import { cn } from "#/lib/cn";
 import { m } from "#/translate/messages.js";
 
 const PERIODS: { minutes: number; label: () => string }[] = [
@@ -11,8 +12,8 @@ const PERIODS: { minutes: number; label: () => string }[] = [
 	{ minutes: 43200, label: () => m.period_30d() },
 ];
 
-// Per-issue events + distinct-users-affected over a selectable window. Two
-// hoverable bar rows sharing the x-axis; the backend buckets hourly for short
+// Per-issue events + distinct-users-affected over a selectable window. On wide
+// screens the two charts sit side by side; the backend buckets hourly for short
 // windows and daily for long ones.
 export function IssueSeriesChart({ issueId }: { issueId: string }) {
 	const [minutes, setMinutes] = useState(20160); // 14d
@@ -41,32 +42,28 @@ export function IssueSeriesChart({ issueId }: { issueId: string }) {
 		<section className="mt-6">
 			<div className="mb-3 flex items-center justify-between gap-3">
 				<h2 className="font-medium text-sm">{m.issue_series_title()}</h2>
-				<div className="flex overflow-hidden rounded-md border border-border">
+				<div className="flex gap-1 rounded-md border border-border p-0.5">
 					{PERIODS.map((p) => (
-						<button
+						<Button
 							key={p.minutes}
-							type="button"
+							size="sm"
+							variant={p.minutes === minutes ? "secondary" : "ghost"}
+							className="h-6 px-2 text-[11px]"
 							onClick={() => setMinutes(p.minutes)}
-							className={cn(
-								"px-2 py-1 text-[11px]",
-								p.minutes === minutes
-									? "bg-elevated text-fg"
-									: "text-muted hover:bg-elevated/50",
-							)}
 						>
 							{p.label()}
-						</button>
+						</Button>
 					))}
 				</div>
 			</div>
-			<div className="space-y-3">
-				<div>
+			<div className="grid gap-4 lg:grid-cols-2">
+				<Card className="p-3">
 					<div className="mb-1 text-muted text-xs">
 						{m.issue_series_events()}
 					</div>
-					<Bars slots={eventSlots} daily={daily} heightPx={48} />
-				</div>
-				<div>
+					<Bars slots={eventSlots} daily={daily} heightPx={104} axes />
+				</Card>
+				<Card className="p-3">
 					<div className="mb-1 text-muted text-xs">
 						{m.issue_series_users()}
 						{totalUsers > 0 ? ` · ${totalUsers.toLocaleString()}` : ""}
@@ -74,11 +71,12 @@ export function IssueSeriesChart({ issueId }: { issueId: string }) {
 					<Bars
 						slots={userSlots}
 						daily={daily}
-						heightPx={48}
-						barClassName="bg-success/60"
+						heightPx={104}
+						axes
+						color="var(--color-success)"
 						countLabel={(n) => m.issue_series_user_count({ count: n })}
 					/>
-				</div>
+				</Card>
 			</div>
 		</section>
 	);

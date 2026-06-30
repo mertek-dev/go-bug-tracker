@@ -207,6 +207,16 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
   redaction + preserve-on-blank), per-channel **Test**, delivery log, **Connect Slack** button (+
   `?slack_connected/slack_error` callback handling); admin-gated mutations; i18n en+vi. —
   **headless-verified**.
+- [x] **member/team alert targeting** (scope expansion — adds team membership, previously deferred):
+  migration 0033 `team_members`; `teams` repo/service gain `ListMembers`/`SetMembers`/
+  `MemberIDsForTeams` + `GET`/`PUT /teams/:id/members` (admin) endpoints. `EmailConfig` extended with
+  `user_ids`/`team_ids`; `sendEmail` resolves the deduped union of explicit recipients ∪ all-members ∪
+  named members ∪ team members (falls back to all when nothing targeted) via injected
+  `UserEmails`/`TeamEmails` resolvers. Frontend: team-roster editor on the Teams settings page +
+  member/team multi-select in `ChannelDialog`. Tests: teams membership repo/service, email recipient
+  resolution union/dedup. OpenAPI + i18n (en/vi). — **headless-verified**.
+- [x] **alerts page**: removed the "Recent deliveries" log section; **Enabled** moved to a `Switch`
+  toggle at the top of the rule/channel dialogs (new `ui/switch` Radix primitive).
 - [ ] batching/digest beyond per-key rate-limiting (later refinement).
 
 ## Phase 12 — Hardening & operability
@@ -378,6 +388,12 @@ away from a project. — **headless-verified**
 - [ ] **user feedback** widget endpoint + crash-report feedback linked to events/issues + inbox
 - [ ] **feature flags** evaluations in event context + flags panel + flag-change suspect signal
 - [ ] tests + i18n + OpenAPI
+
+## UI foundation & design polish (cross-cutting)
+- [x] **shadcn/ui foundation**: `components.json` + CLI workflow; canonical new-york Button re-themed onto the app's `@theme` tokens; Radix-based `tooltip`/`checkbox`/`radio-group`/`textarea`/`progress` primitives; raw `<button>/<input>/<select>/<textarea>` and plain `title=` tooltips swept to primitives; `cursor-pointer` on interactables. Steering note in `.cursor/rules/frontend-ui.mdc` to prefer `bunx --bun shadcn@latest add …`.
+- [x] **charts on Recharts** (`ui/chart.tsx` wrapper): `Bars` (list trend + detail volume/series, hover tooltip, empty-state baseline + optional labeled axes), crash-free/uptime/check strips. "Events & affected users" → 2-col bordered cards w/ axes.
+- [x] **issue-detail header redesign** (Sentry-style): big type + severity-bar message + `status · culprit · #id` meta line; Events(total)/Users headline stats; action bar unified to **2 button variants** (`default` Resolve + `secondary` Archive/Mark-reviewed/Subscribe) with inline Priority + Assignee controls; **Subscribe** moved next to Archive as an icon-only bell toggle. — **headless-verified**
+- [x] **issue-detail right sidebar** (Sentry-style 2-col): Details (first/last seen + release + 24h sparkline), Comments, Activity feed, People moved out of the main column into a **full-height, sticky, bordered** right sidebar (left divider + internal scroll), **collapsible** via a round handle straddling the left border (reopen handle pinned to the right edge when collapsed; state persisted); action bar bounded top+bottom by rules. Neutral `secondary` buttons re-themed to a **white** background (border + elevated hover) instead of gray (state persisted in localStorage; main reflows to full width when hidden); `IssuePeople` made presentational (fetch + subscription state lifted to the route). — **headless-verified**
 
 ## Phase 2 follow-ups (issue-experience polish, Sentry gap)
 - [ ] **Highlights** panel (curated, editable key fields)

@@ -81,16 +81,9 @@ func (s *Service) sendEmail(ctx context.Context, ch Channel, ev Event) (string, 
 	}
 	var cfg EmailConfig
 	_ = json.Unmarshal(ch.Config, &cfg)
-	to := cfg.Recipients
-	if cfg.Members || len(to) == 0 {
-		if s.members == nil {
-			return "", errors.New("no member resolver configured")
-		}
-		m, err := s.members(ctx)
-		if err != nil {
-			return "", err
-		}
-		to = m
+	to, err := s.emailRecipients(ctx, cfg)
+	if err != nil {
+		return "", err
 	}
 	target := strings.Join(to, ", ")
 	if len(to) == 0 {
@@ -101,6 +94,58 @@ func (s *Service) sendEmail(ctx context.Context, ch Channel, ev Event) (string, 
 		return target, err
 	}
 	return target, nil
+}
+
+// emailRecipients resolves an EmailConfig to a deduped recipient list: explicit
+// recipients ∪ all-members (when Members set) ∪ the named members (UserIDs) ∪ the
+// members of the named teams (TeamIDs). When the channel targets nothing at all,
+// it falls back to all members (the default "Members (email)" behavior).
+func (s *Service) emailRecipients(ctx context.Context, cfg EmailConfig) ([]string, error) {
+	seen := map[string]struct{}{}
+	var to []string
+	add := func(emails []string) {
+		for _, e := range emails {
+			e = strings.TrimSpace(e)
+			if e == "" {
+				continue
+			}
+			key := strings.ToLower(e)
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+			to = append(to, e)
+		}
+	}
+
+	targeted := len(cfg.Recipients) > 0 || len(cfg.UserIDs) > 0 || len(cfg.TeamIDs) > 0
+	add(cfg.Recipients)
+	// All members: when explicitly requested, or when nothing was targeted at all.
+	if cfg.Members || !targeted {
+		if s.members == nil {
+			return nil, errors.New("no member resolver configured")
+		}
+		all, err := s.members(ctx)
+		if err != nil {
+			return nil, err
+		}
+		add(all)
+	}
+	if len(cfg.UserIDs) > 0 && s.userEmails != nil {
+		emails, err := s.userEmails(ctx, cfg.UserIDs)
+		if err != nil {
+			return nil, err
+		}
+		add(emails)
+	}
+	if len(cfg.TeamIDs) > 0 && s.teamEmails != nil {
+		emails, err := s.teamEmails(ctx, cfg.TeamIDs)
+		if err != nil {
+			return nil, err
+		}
+		add(emails)
+	}
+	return to, nil
 }
 
 func (s *Service) sendWebhook(ctx context.Context, ch Channel, ev Event) (string, error) {

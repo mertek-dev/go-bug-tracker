@@ -37,12 +37,6 @@ export function Sparkline({
 	if (total === 0) return null;
 
 	return (
-		<Bars
-			slots={slots}
-			daily={false}
-			heightPx={32}
-			barClassName="bg-accent/70"
-			className={className}
-		/>
+		<Bars slots={slots} daily={false} heightPx={32} className={className} />
 	);
 }

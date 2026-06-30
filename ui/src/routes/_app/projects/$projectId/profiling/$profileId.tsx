@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { Flamegraph } from "#/components/profile/Flamegraph";
+import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
 import { ApiError, api, type ProfileDetail } from "#/lib/api";
 import { formatDuration } from "#/lib/format";
@@ -89,17 +90,17 @@ function ProfileDetailPage() {
 				{threads.length > 1 ? (
 					<label className="flex items-center gap-2 text-sm">
 						<span className="text-muted">{m.prof_thread_label()}</span>
-						<select
+						<Select
 							value={activeThread}
 							onChange={(e) => setThread(e.target.value)}
-							className="cursor-pointer rounded-md border border-border bg-surface px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+							className="h-8 w-auto"
 						>
 							{threads.map((t) => (
 								<option key={t.id} value={t.id}>
 									{t.name} ({t.sample_count.toLocaleString()})
 								</option>
 							))}
-						</select>
+						</Select>
 					</label>
 				) : null}
 			</div>

@@ -89,11 +89,15 @@ type Delivery struct {
 
 // Config payloads (stored as the channel's JSON config).
 
-// EmailConfig: send to explicit recipients, or to all members when Members is
-// set (or recipients is empty).
+// EmailConfig targets email notifications. The final recipient set is the union
+// of: explicit Recipients, all members when Members is set, the members named in
+// UserIDs, and the members of the teams in TeamIDs. When nothing is configured it
+// falls back to all members (preserves the default "Members (email)" channel).
 type EmailConfig struct {
 	Recipients []string `json:"recipients,omitempty"`
 	Members    bool     `json:"members,omitempty"`
+	UserIDs    []string `json:"user_ids,omitempty"`
+	TeamIDs    []string `json:"team_ids,omitempty"`
 }
 
 // WebhookConfig: POST to URL. Format "sentry" emits a Sentry-compatible payload;

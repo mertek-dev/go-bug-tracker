@@ -72,6 +72,36 @@ func (s *Server) handleDeleteTeam(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
+type teamMembersView struct {
+	UserIDs []string `json:"user_ids"`
+}
+
+func (s *Server) handleListTeamMembers(c *fiber.Ctx) error {
+	ids, err := s.teams.ListMembers(c.UserContext(), c.Params("id"))
+	if err != nil {
+		return mapTeamError(err)
+	}
+	return ok(c, teamMembersView{UserIDs: ids})
+}
+
+func (s *Server) handleSetTeamMembers(c *fiber.Ctx) error {
+	var body struct {
+		UserIDs []string `json:"user_ids"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	if err := s.teams.SetMembers(c.UserContext(), c.Params("id"), body.UserIDs); err != nil {
+		return mapTeamError(err)
+	}
+	s.recordAudit(c, "team.set_members", "team", c.Params("id"), "")
+	ids, err := s.teams.ListMembers(c.UserContext(), c.Params("id"))
+	if err != nil {
+		return mapTeamError(err)
+	}
+	return ok(c, teamMembersView{UserIDs: ids})
+}
+
 func mapTeamError(err error) error {
 	switch {
 	case errors.Is(err, teams.ErrTeamNotFound):

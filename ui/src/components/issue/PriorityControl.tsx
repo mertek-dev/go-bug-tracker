@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import { Popover } from "#/components/ui/popover";
+import { Tooltip } from "#/components/ui/tooltip";
 import { cn } from "#/lib/cn";
 import { m } from "#/translate/messages.js";
 
@@ -55,28 +56,29 @@ export function PriorityControl({
 
 	return (
 		<div ref={ref} className="relative inline-flex">
-			<button
-				type="button"
-				disabled={disabled}
-				onClick={() => setOpen((v) => !v)}
-				title={triggerLabel ?? META[priority].label()}
-				aria-label={triggerLabel ?? META[priority].label()}
-				className={cn(
-					"inline-flex cursor-pointer items-center gap-1 rounded-md border border-border py-1 text-fg hover:border-accent/50 disabled:opacity-50",
-					triggerLabel ? "px-2 text-xs" : "px-1.5",
-				)}
-				aria-haspopup="listbox"
-				aria-expanded={open}
-			>
-				<PriorityBars priority={priority} />
-				{triggerLabel ? <span>{triggerLabel}</span> : null}
-				<ChevronDown className="size-3 text-muted" />
-			</button>
+			<Tooltip content={triggerLabel ?? META[priority].label()}>
+				<button
+					type="button"
+					disabled={disabled}
+					onClick={() => setOpen((v) => !v)}
+					aria-label={triggerLabel ?? META[priority].label()}
+					className={cn(
+						"inline-flex cursor-pointer items-center gap-1 rounded-md border border-border py-1 text-fg hover:border-accent/50 disabled:opacity-50",
+						triggerLabel ? "px-2 text-xs" : "px-1.5",
+					)}
+					aria-haspopup="listbox"
+					aria-expanded={open}
+				>
+					<PriorityBars priority={priority} />
+					{triggerLabel ? <span>{triggerLabel}</span> : null}
+					<ChevronDown className="size-3 text-muted" />
+				</button>
+			</Tooltip>
 			<Popover
 				open={open}
 				onClose={() => setOpen(false)}
 				anchorRef={ref}
-				className="w-32 overflow-hidden rounded-md border border-border bg-surface p-1 shadow-lg"
+				className="w-32 overflow-hidden rounded-md border border-border bg-bg p-1 shadow-lg"
 			>
 				<ul
 					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul

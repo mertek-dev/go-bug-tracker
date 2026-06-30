@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,12 @@ type Repository interface {
 	SlugExists(ctx context.Context, slug string) (bool, error)
 	// ProjectCounts returns the number of projects per team id.
 	ProjectCounts(ctx context.Context) (map[string]int, error)
+	// ListMemberIDs returns the user ids belonging to one team.
+	ListMemberIDs(ctx context.Context, teamID string) ([]string, error)
+	// SetMembers replaces a team's membership with the given user ids.
+	SetMembers(ctx context.Context, teamID string, userIDs []string) error
+	// MemberIDsForTeams returns the distinct user ids across the given teams.
+	MemberIDsForTeams(ctx context.Context, teamIDs []string) ([]string, error)
 }
 
 type repo struct{ db *sql.DB }
@@ -55,7 +62,74 @@ func (r *repo) Delete(ctx context.Context, id string) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrTeamNotFound
 	}
+	// Drop membership rows too (FK enforcement isn't guaranteed on).
+	_, _ = r.db.ExecContext(ctx, `DELETE FROM team_members WHERE team_id = ?`, id)
 	return nil
+}
+
+func (r *repo) ListMemberIDs(ctx context.Context, teamID string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT user_id FROM team_members WHERE team_id = ? ORDER BY created_at`, teamID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// SetMembers replaces the team's membership in a single transaction.
+func (r *repo) SetMembers(ctx context.Context, teamID string, userIDs []string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM team_members WHERE team_id = ?`, teamID); err != nil {
+		return err
+	}
+	now := time.Now().UnixMilli()
+	for _, uid := range userIDs {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT OR IGNORE INTO team_members (team_id, user_id, created_at) VALUES (?, ?, ?)`,
+			teamID, uid, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (r *repo) MemberIDsForTeams(ctx context.Context, teamIDs []string) ([]string, error) {
+	if len(teamIDs) == 0 {
+		return []string{}, nil
+	}
+	q := `SELECT DISTINCT user_id FROM team_members WHERE team_id IN (?` +
+		strings.Repeat(",?", len(teamIDs)-1) + `)`
+	args := make([]any, len(teamIDs))
+	for i, id := range teamIDs {
+		args[i] = id
+	}
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 func (r *repo) ProjectCounts(ctx context.Context) (map[string]int, error) {

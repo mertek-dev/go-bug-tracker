@@ -1,3 +1,4 @@
+import { Tooltip } from "#/components/ui/tooltip";
 import type { SentryException } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { CodeLine } from "#/lib/highlight";
@@ -58,12 +59,9 @@ export function Stacktrace({ exceptions }: { exceptions: SentryException[] }) {
 													<span className="text-accent">in {f.function}</span>
 												) : null}
 												{f.resolved ? (
-													<span
-														title={m.issue_source_mapped()}
-														className="text-[10px] text-accent"
-													>
-														●
-													</span>
+													<Tooltip content={m.issue_source_mapped()}>
+														<span className="text-[10px] text-accent">●</span>
+													</Tooltip>
 												) : null}
 											</div>
 											{f.context_line || pre.length > 0 ? (

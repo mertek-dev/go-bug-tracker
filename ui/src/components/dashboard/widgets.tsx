@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { type MouseEvent, useState } from "react";
+import { Bar, BarChart, Cell, XAxis, YAxis } from "recharts";
 import { Bars } from "#/components/issue/Bars";
+import {
+	ChartContainer,
+	ChartTooltip,
+	ChartTooltipContent,
+	chartCursor,
+} from "#/components/ui/chart";
 import type { Dashboard, DashboardCrashPoint, WidgetType } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { formatBucketLabel, formatDuration } from "#/lib/format";
@@ -142,7 +148,6 @@ export function WidgetBody({
 					}))}
 					daily={data.granularity === "day"}
 					heightPx={120}
-					barClassName="bg-accent/60"
 				/>
 			) : (
 				<EmptyChart text={m.dashboard_empty_volume()} />
@@ -281,9 +286,9 @@ export function EmptyChart({ text }: { text: string }) {
 	);
 }
 
-// A bottom-aligned bar strip for the crash-free-sessions series. Bar height maps
-// to the percentage; color is the health threshold. Hover shows date + pct +
-// session count.
+// A bar strip for the crash-free-sessions series (Recharts). Bar height maps to
+// the percentage; per-bar color is the health threshold. Hover shows date +
+// pct + session count.
 export function CrashFreeBars({
 	points,
 	daily,
@@ -291,70 +296,55 @@ export function CrashFreeBars({
 	points: DashboardCrashPoint[];
 	daily: boolean;
 }) {
-	const [hover, setHover] = useState<number | null>(null);
-	const height = 120;
-
-	function onMove(e: MouseEvent<HTMLDivElement>) {
-		const rect = e.currentTarget.getBoundingClientRect();
-		const i = Math.floor(
-			((e.clientX - rect.left) / rect.width) * points.length,
-		);
-		setHover(Math.min(points.length - 1, Math.max(0, i)));
-	}
-
 	return (
-		<div
-			className="relative flex items-end gap-px"
-			style={{ height }}
-			role="img"
-			aria-label={m.dashboard_crashfree_title()}
-			onMouseMove={onMove}
-			onMouseLeave={() => setHover(null)}
-		>
-			{points.map((p, i) => (
-				<span
-					// biome-ignore lint/suspicious/noArrayIndexKey: fixed positional time buckets
-					key={i}
-					className={cn(
-						"flex-1 rounded-[1px]",
-						crashFreeColor(p.pct),
-						hover === i && "brightness-150",
-					)}
-					style={{ height: p.pct < 0 ? "6%" : `${Math.max(8, p.pct)}%` }}
+		<ChartContainer height={120}>
+			<BarChart
+				accessibilityLayer
+				data={points}
+				margin={{ top: 1, right: 0, bottom: 0, left: 0 }}
+				barCategoryGap={1}
+			>
+				<XAxis dataKey="start_ms" hide />
+				<YAxis hide domain={[0, 100]} />
+				<ChartTooltip
+					cursor={chartCursor}
+					content={
+						<ChartTooltipContent
+							hideSwatch
+							labelFormatter={(label) =>
+								formatBucketLabel(Number(label), daily)
+							}
+							valueFormatter={(_v, entry) => {
+								const p = entry.payload as unknown as DashboardCrashPoint;
+								if (p.pct < 0) return m.dashboard_no_data();
+								const sessions =
+									p.sessions > 0 ? ` · ${p.sessions.toLocaleString()}` : "";
+								return `${p.pct.toFixed(1)}%${sessions}`;
+							}}
+						/>
+					}
 				/>
-			))}
-			{hover !== null && points[hover] ? (
-				<div
-					className="pointer-events-none absolute z-40 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-surface px-2 py-1 text-[10px] leading-tight shadow-lg"
-					style={{
-						left: `${((hover + 0.5) / points.length) * 100}%`,
-						bottom: height + 6,
-					}}
+				{/* pct<0 means "no data": clamp to 0 so no bar renders. */}
+				<Bar
+					dataKey={(p: DashboardCrashPoint) => Math.max(0, p.pct)}
+					radius={[1, 1, 0, 0]}
+					minPointSize={2}
+					isAnimationActive={false}
 				>
-					<div className="text-muted">
-						{formatBucketLabel(points[hover].start_ms, daily)}
-					</div>
-					<div className="font-medium text-fg">
-						{points[hover].pct < 0
-							? m.dashboard_no_data()
-							: `${points[hover].pct.toFixed(1)}%`}
-					</div>
-					{points[hover].sessions > 0 ? (
-						<div className="text-muted">
-							{points[hover].sessions.toLocaleString()}
-						</div>
-					) : null}
-				</div>
-			) : null}
-		</div>
+					{points.map((p) => (
+						<Cell key={p.start_ms} fill={crashFreeFill(p.pct)} />
+					))}
+				</Bar>
+			</BarChart>
+		</ChartContainer>
 	);
 }
 
-function crashFreeColor(pct: number): string {
-	if (pct < 0) return "bg-border";
-	if (pct >= 99.5) return "bg-success";
-	if (pct >= 95) return "bg-warning";
-	return "bg-error";
+function crashFreeFill(pct: number): string {
+	if (pct < 0) return "var(--color-border)";
+	if (pct >= 99.5) return "var(--color-success)";
+	if (pct >= 95) return "var(--color-warning)";
+	return "var(--color-error)";
 }
 
 export function levelDot(level: string): string {

@@ -1,0 +1,27 @@
+import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
+import { Check } from "lucide-react";
+import type { ComponentProps } from "react";
+import { cn } from "#/lib/cn";
+
+// shadcn/ui-style checkbox on Radix, themed with the app's tokens.
+export function Checkbox({
+	className,
+	...props
+}: ComponentProps<typeof CheckboxPrimitive.Root>) {
+	return (
+		<CheckboxPrimitive.Root
+			className={cn(
+				"peer size-4 shrink-0 cursor-pointer rounded border border-border bg-bg",
+				"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+				"disabled:cursor-not-allowed disabled:opacity-50",
+				"data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-accent-fg",
+				className,
+			)}
+			{...props}
+		>
+			<CheckboxPrimitive.Indicator className="flex items-center justify-center">
+				<Check className="size-3.5" strokeWidth={3} />
+			</CheckboxPrimitive.Indicator>
+		</CheckboxPrimitive.Root>
+	);
+}

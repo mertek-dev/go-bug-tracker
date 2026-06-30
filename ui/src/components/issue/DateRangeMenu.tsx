@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CalendarRange } from "#/components/ui/calendar-range";
+import { Input } from "#/components/ui/input";
 import { cn } from "#/lib/cn";
 import { RELATIVE_PRESETS, type TimeRange } from "#/lib/timerange";
 import { m } from "#/translate/messages.js";
@@ -130,14 +131,14 @@ export function DateRangeMenu({
 			<button
 				type="button"
 				onClick={() => setOpen((v) => !v)}
-				className="inline-flex max-w-[14rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 font-medium text-fg text-sm hover:border-accent/50"
+				className="inline-flex max-w-[14rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-bg px-2.5 py-1.5 font-medium text-fg text-sm hover:border-accent/50"
 			>
 				<span className="truncate">{rangeLabel(value)}</span>
 				<ChevronDown className="size-3.5 shrink-0 text-muted" />
 			</button>
 
 			{open ? (
-				<div className="absolute left-0 z-30 mt-1 rounded-md border border-border bg-surface p-1 shadow-lg">
+				<div className="absolute left-0 z-30 mt-1 rounded-md border border-border bg-bg p-1 shadow-lg">
 					{!custom ? (
 						<div className="w-48">
 							{RELATIVE_PRESETS.map((p) => (
@@ -171,20 +172,20 @@ export function DateRangeMenu({
 							<div className="mt-3 flex items-end gap-3 border-border border-t pt-3">
 								<label className="flex flex-col gap-1 text-[11px] text-muted">
 									{m.date_range_start()}
-									<input
+									<Input
 										type="time"
 										value={startTime}
 										onChange={(e) => setStartTime(e.target.value)}
-										className="rounded-md border border-border bg-bg px-2 py-1 text-fg text-sm outline-none focus:ring-2 focus:ring-accent/50"
+										className="h-8 w-auto"
 									/>
 								</label>
 								<label className="flex flex-col gap-1 text-[11px] text-muted">
 									{m.date_range_end()}
-									<input
+									<Input
 										type="time"
 										value={endTime}
 										onChange={(e) => setEndTime(e.target.value)}
-										className="rounded-md border border-border bg-bg px-2 py-1 text-fg text-sm outline-none focus:ring-2 focus:ring-accent/50"
+										className="h-8 w-auto"
 									/>
 								</label>
 								<div className="flex flex-1 justify-end gap-2">

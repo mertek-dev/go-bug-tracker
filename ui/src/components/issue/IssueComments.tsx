@@ -8,6 +8,7 @@ import {
 } from "react";
 import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
+import { Textarea } from "#/components/ui/textarea";
 import { ApiError, api, type Comment, type User } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { mentionHandle, splitMentions } from "#/lib/mentions";
@@ -171,20 +172,17 @@ export function IssueComments({ issueId }: { issueId: string }) {
 
 			<form onSubmit={submit} className="space-y-2">
 				<div className="relative">
-					<textarea
+					<Textarea
 						ref={taRef}
 						value={body}
 						onChange={onChange}
 						onKeyDown={onKeyDown}
 						placeholder={m.issue_comment_placeholder()}
 						rows={3}
-						className={cn(
-							"w-full resize-y rounded-md border border-border bg-bg px-3 py-2 text-fg text-sm",
-							"placeholder:text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-						)}
+						className="resize-y"
 					/>
 					{mention && matches.length > 0 ? (
-						<ul className="absolute z-10 mt-1 max-h-56 w-64 overflow-auto rounded-md border border-border bg-surface py-1 shadow-lg">
+						<ul className="absolute z-10 mt-1 max-h-56 w-64 overflow-auto rounded-md border border-border bg-bg py-1 shadow-lg">
 							{matches.map((u, i) => (
 								<li key={u.id}>
 									<button
@@ -194,7 +192,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
 											pick(u);
 										}}
 										className={cn(
-											"flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-sm",
+											"flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-sm",
 											i === active ? "bg-elevated text-fg" : "text-muted",
 										)}
 									>

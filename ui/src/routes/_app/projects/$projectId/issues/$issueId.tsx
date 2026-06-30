@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+	Bell,
+	BellOff,
 	Check,
 	ChevronDown,
 	ChevronLeft,
@@ -8,20 +10,20 @@ import {
 	ChevronsRight,
 	Eye,
 	EyeOff,
+	PanelRightClose,
+	PanelRightOpen,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
+import { AssigneePicker } from "#/components/issue/AssigneePicker";
 import { IssueComments } from "#/components/issue/IssueComments";
 import { IssuePeople } from "#/components/issue/IssuePeople";
 import { IssueSeriesChart } from "#/components/issue/IssueSeriesChart";
-import { SeverityDot } from "#/components/issue/SeverityDot";
+import { PriorityControl } from "#/components/issue/PriorityControl";
 import { Sparkline } from "#/components/issue/Sparkline";
 import { Stacktrace } from "#/components/issue/Stacktrace";
-import { StatusBadge } from "#/components/issue/StatusBadge";
-import { SubstatusBadge } from "#/components/issue/SubstatusBadge";
 import { TagDistribution } from "#/components/issue/TagDistribution";
 import { TraceWaterfall } from "#/components/issue/TraceWaterfall";
-import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import {
@@ -31,14 +33,15 @@ import {
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { Input } from "#/components/ui/input";
-import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
+import { Tooltip } from "#/components/ui/tooltip";
 import {
 	ApiError,
 	api,
 	type Bucket,
 	type EventDetail,
 	type Issue,
+	type IssuePeople as IssuePeopleData,
 	type IssueTagKey,
 	type SentryBreadcrumb,
 	type TurningPoint,
@@ -50,6 +53,7 @@ import {
 	formatContextValue,
 	humanizeKey,
 } from "#/lib/contextformat";
+import { formatCompact } from "#/lib/format";
 import { markSeen } from "#/lib/seen";
 import { levelColor } from "#/lib/severity";
 import { relativeTime } from "#/lib/time";
@@ -72,9 +76,31 @@ function IssueDetailPage() {
 	const [stats, setStats] = useState<Bucket[]>([]);
 	const [tagDist, setTagDist] = useState<IssueTagKey[]>([]);
 	const [users, setUsers] = useState<User[]>([]);
+	const [people, setPeople] = useState<IssuePeopleData | null>(null);
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
+	const [subBusy, setSubBusy] = useState(false);
+	// Sidebar open/closed (large screens only), remembered across issues.
+	const [sidebarOpen, setSidebarOpen] = useState(() => {
+		try {
+			return localStorage.getItem("issue-sidebar-collapsed") !== "1";
+		} catch {
+			return true;
+		}
+	});
 	useDocumentTitle(issue?.type, project?.name);
+
+	function toggleSidebar() {
+		setSidebarOpen((open) => {
+			const next = !open;
+			try {
+				localStorage.setItem("issue-sidebar-collapsed", next ? "0" : "1");
+			} catch {
+				/* private mode / no storage — keep in-memory only */
+			}
+			return next;
+		});
+	}
 
 	useEffect(() => {
 		let active = true;
@@ -115,10 +141,31 @@ function IssueDetailPage() {
 			.listUsers()
 			.then((u) => active && setUsers(u ?? []))
 			.catch(() => {});
+		// Record the view (so the current user appears in seen-by), then load the
+		// participants/viewers + subscription state for the sidebar People panel.
+		api
+			.markIssueSeen(issueId)
+			.catch(() => {})
+			.then(() => api.issuePeople(issueId))
+			.then((p) => active && p && setPeople(p))
+			.catch(() => {});
 		return () => {
 			active = false;
 		};
 	}, [issueId]);
+
+	async function toggleSubscribe() {
+		if (!people || subBusy) return;
+		setSubBusy(true);
+		try {
+			await api.setIssueSubscription(issueId, !people.subscribed);
+			setPeople(await api.issuePeople(issueId));
+		} catch {
+			// leave state unchanged on failure
+		} finally {
+			setSubBusy(false);
+		}
+	}
 
 	async function assign(userID: string) {
 		setBusy(true);
@@ -183,377 +230,506 @@ function IssueDetailPage() {
 				]}
 			/>
 
-			<div className="mt-2 flex items-start justify-between gap-4">
-				<div className="min-w-0">
-					<div className="flex items-center gap-2">
-						<SeverityDot level={issue.level} />
+			<header className="mt-3">
+				{/* Title + headline stats. Mirrors Sentry's issue header: big type on
+				    the left, lifetime Events/Users totals on the right. */}
+				<div className="flex items-start justify-between gap-6">
+					<div className="min-w-0">
+						<h1 className="truncate font-semibold text-fg text-xl">
+							{issue.type}
+						</h1>
 						{issue.value ? (
-							<span className="truncate font-medium text-fg text-sm">
-								{issue.value}
-							</span>
-						) : null}
-						<StatusBadge status={issue.status} />
-						<SubstatusBadge substatus={issue.substatus} />
-					</div>
-					<p className="mt-1 text-muted text-xs">
-						{issue.culprit} · <span className="tabular">#{issue.short_id}</span>
-					</p>
-				</div>
-				<div className="flex shrink-0 gap-2">
-					<Button
-						variant={resolved ? "primary" : "secondary"}
-						size="sm"
-						disabled={busy}
-						onClick={() =>
-							act(() =>
-								resolved
-									? api.unmuteIssue(issue.id)
-									: api.resolveIssue(issue.id),
-							)
-						}
-					>
-						<Check className="size-4" />
-						{m.issue_resolve()}
-					</Button>
-					{issue.substatus === "new" ? (
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={() => act(() => api.reviewIssue(issue.id))}
-						>
-							<Check className="size-4" />
-							{m.issue_mark_reviewed()}
-						</Button>
-					) : null}
-					{ignored ? (
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busy}
-							onClick={() => act(() => api.unmuteIssue(issue.id))}
-						>
-							<Eye className="size-4" />
-							{m.issue_unarchive()}
-						</Button>
-					) : (
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<Button variant="ghost" size="sm" disabled={busy}>
-									<EyeOff className="size-4" />
-									{m.issue_archive()}
-									<ChevronDown className="size-3.5 text-muted" />
-								</Button>
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align="end">
-								<DropdownMenuItem
-									onSelect={() => act(() => api.archiveIssue(issue.id))}
-								>
-									{m.issue_archive_until_escalating()}
-								</DropdownMenuItem>
-								<DropdownMenuItem
-									onSelect={() =>
-										act(() => api.archiveIssue(issue.id, { until_count: 10 }))
-									}
-								>
-									{m.issue_archive_until_events({ count: 10 })}
-								</DropdownMenuItem>
-								<DropdownMenuItem
-									onSelect={() =>
-										act(() =>
-											api.archiveIssue(issue.id, {
-												until: new Date(
-													Date.now() + 7 * 86_400_000,
-												).toISOString(),
-											}),
-										)
-									}
-								>
-									{m.issue_archive_for_week()}
-								</DropdownMenuItem>
-								<DropdownMenuItem
-									onSelect={() =>
-										act(() => api.archiveIssue(issue.id, { forever: true }))
-									}
-								>
-									{m.issue_archive_forever()}
-								</DropdownMenuItem>
-							</DropdownMenuContent>
-						</DropdownMenu>
-					)}
-					{(() => {
-						const assignee = users.find((u) => u.id === issue.assignee_id);
-						return assignee ? (
-							<UserAvatar
-								name={assignee.display_name || assignee.email}
-								size={28}
-								className="self-center"
-							/>
-						) : null;
-					})()}
-					<Select
-						aria-label={m.issue_assignee()}
-						className="w-40 cursor-pointer"
-						disabled={busy}
-						value={issue.assignee_id ?? ""}
-						onChange={(e) => assign(e.target.value)}
-					>
-						<option value="">{m.issue_unassigned()}</option>
-						{users.map((u) => (
-							<option key={u.id} value={u.id}>
-								{u.display_name}
-							</option>
-						))}
-					</Select>
-				</div>
-			</div>
-
-			<IssuePeople issueId={issueId} />
-
-			<Card className="mt-6 flex divide-x divide-border">
-				<Stat
-					label={m.issue_times_seen()}
-					value={issue.times_seen.toLocaleString()}
-				/>
-				<Stat
-					label={m.issue_first_seen()}
-					value={relativeTime(issue.first_seen)}
-				/>
-				<Stat
-					label={m.issue_last_seen()}
-					value={relativeTime(issue.last_seen)}
-				/>
-				{stats.length > 0 ? (
-					<div className="flex-1 px-4 py-3">
-						<div className="text-muted text-xs">{m.issue_volume()}</div>
-						<Sparkline buckets={stats} className="mt-1.5" />
-					</div>
-				) : null}
-			</Card>
-
-			<IssueSeriesChart issueId={issueId} />
-
-			<section className="mt-6">
-				<div className="mb-3 flex items-center justify-between gap-3">
-					<h2 className="font-medium text-sm">{m.issue_stacktrace()}</h2>
-					{event?.neighbors && event.neighbors.total > 1 ? (
-						<div className="flex items-center gap-1">
-							<EventNavButton
-								label={m.issue_event_oldest()}
-								disabled={!event.neighbors.older_id}
-								onClick={() => goEvent(event.neighbors?.oldest_id)}
-							>
-								<ChevronsLeft className="size-4" />
-							</EventNavButton>
-							<EventNavButton
-								label={m.issue_event_older()}
-								disabled={!event.neighbors.older_id}
-								onClick={() => goEvent(event.neighbors?.older_id)}
-							>
-								<ChevronLeft className="size-4" />
-							</EventNavButton>
-							<span className="px-1 text-muted text-xs tabular-nums">
-								{m.issue_event_position({
-									index: event.neighbors.index,
-									total: event.neighbors.total,
-								})}
-							</span>
-							<EventNavButton
-								label={m.issue_event_newer()}
-								disabled={!event.neighbors.newer_id}
-								onClick={() => goEvent(event.neighbors?.newer_id)}
-							>
-								<ChevronRight className="size-4" />
-							</EventNavButton>
-							<EventNavButton
-								label={m.issue_event_latest()}
-								disabled={!event.neighbors.newer_id}
-								onClick={() => goEvent(event.neighbors?.latest_id)}
-							>
-								<ChevronsRight className="size-4" />
-							</EventNavButton>
-						</div>
-					) : null}
-				</div>
-				{exceptions.length > 0 ? (
-					<Stacktrace exceptions={exceptions} />
-				) : (
-					<p className="text-muted text-sm">{m.issue_no_event()}</p>
-				)}
-			</section>
-
-			{tagDist.length > 0 ? (
-				<section className="mt-6">
-					<h2 className="mb-2 font-medium text-sm">{m.issue_tags()}</h2>
-					<TagDistribution tags={tagDist} />
-				</section>
-			) : null}
-
-			{breadcrumbs.length > 0 ? (
-				<section className="mt-6">
-					<h2 className="mb-2 font-medium text-sm">{m.issue_breadcrumbs()}</h2>
-					<ul className="overflow-hidden rounded-md border border-border">
-						{breadcrumbs.map((b) => (
-							<li
-								key={`${b.timestamp ?? ""}-${b.category ?? ""}-${b.message ?? ""}`}
-								className={cn(
-									"flex items-baseline gap-3 border-border border-b px-3 py-2 text-xs last:border-b-0",
-									breadcrumbTint(b.level),
-								)}
-							>
+							<div className="mt-1 flex items-start gap-2">
 								<span
+									aria-hidden
 									className={cn(
-										"size-2 shrink-0 self-center rounded-full bg-current",
-										levelColor(b.level || "info"),
+										"mt-1 h-3.5 w-1 shrink-0 rounded-full bg-current",
+										levelColor(issue.level),
 									)}
 								/>
-								<span className="w-24 shrink-0 truncate text-muted">
-									{b.category || b.type || "—"}
+								<span className="min-w-0 truncate text-fg text-sm">
+									{issue.value}
 								</span>
-								<span className="min-w-0 flex-1 truncate font-mono text-fg">
-									{breadcrumbText(b)}
-								</span>
-								{b.level ? (
-									<span
+							</div>
+						) : null}
+						<div className="mt-1.5 flex items-center gap-1.5 text-muted text-xs">
+							<span className="font-medium text-fg">{statusWord(issue)}</span>
+							<span className="text-border">|</span>
+							<span className="truncate">{issue.culprit}</span>
+							<span className="tabular shrink-0">· #{issue.short_id}</span>
+						</div>
+					</div>
+					<div className="flex shrink-0 gap-6 text-right">
+						<HeaderStat
+							label={m.issue_events_total()}
+							value={formatCompact(issue.times_seen)}
+						/>
+						<HeaderStat
+							label={m.issue_users()}
+							value={formatCompact(issue.users_seen)}
+						/>
+					</div>
+				</div>
+
+				{/* Action bar. Two button variants only: `default` for the primary
+				    Resolve action, `secondary` for everything else. Priority +
+				    assignee are dedicated controls (not buttons). */}
+				<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-border border-t border-b py-3">
+					<div className="flex flex-wrap items-center gap-2">
+						<Button
+							variant="default"
+							size="sm"
+							disabled={busy}
+							onClick={() =>
+								act(() =>
+									resolved
+										? api.unmuteIssue(issue.id)
+										: api.resolveIssue(issue.id),
+								)
+							}
+						>
+							<Check className="size-4" />
+							{resolved ? m.issue_unresolve() : m.issue_resolve()}
+						</Button>
+						{ignored ? (
+							<Button
+								variant="secondary"
+								size="sm"
+								disabled={busy}
+								onClick={() => act(() => api.unmuteIssue(issue.id))}
+							>
+								<Eye className="size-4" />
+								{m.issue_unarchive()}
+							</Button>
+						) : (
+							<DropdownMenu>
+								<DropdownMenuTrigger asChild>
+									<Button variant="secondary" size="sm" disabled={busy}>
+										<EyeOff className="size-4" />
+										{m.issue_archive()}
+										<ChevronDown className="size-3.5 text-muted" />
+									</Button>
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="start">
+									<DropdownMenuItem
+										onSelect={() => act(() => api.archiveIssue(issue.id))}
+									>
+										{m.issue_archive_until_escalating()}
+									</DropdownMenuItem>
+									<DropdownMenuItem
+										onSelect={() =>
+											act(() => api.archiveIssue(issue.id, { until_count: 10 }))
+										}
+									>
+										{m.issue_archive_until_events({ count: 10 })}
+									</DropdownMenuItem>
+									<DropdownMenuItem
+										onSelect={() =>
+											act(() =>
+												api.archiveIssue(issue.id, {
+													until: new Date(
+														Date.now() + 7 * 86_400_000,
+													).toISOString(),
+												}),
+											)
+										}
+									>
+										{m.issue_archive_for_week()}
+									</DropdownMenuItem>
+									<DropdownMenuItem
+										onSelect={() =>
+											act(() => api.archiveIssue(issue.id, { forever: true }))
+										}
+									>
+										{m.issue_archive_forever()}
+									</DropdownMenuItem>
+								</DropdownMenuContent>
+							</DropdownMenu>
+						)}
+						{people ? (
+							<Tooltip
+								content={
+									people.subscribed ? m.issue_subscribed() : m.issue_subscribe()
+								}
+							>
+								<Button
+									variant="secondary"
+									size="icon-sm"
+									aria-label={
+										people.subscribed
+											? m.issue_subscribed()
+											: m.issue_subscribe()
+									}
+									aria-pressed={people.subscribed}
+									disabled={subBusy}
+									onClick={toggleSubscribe}
+									className={people.subscribed ? "text-accent" : undefined}
+								>
+									{people.subscribed ? (
+										<Bell className="size-4" />
+									) : (
+										<BellOff className="size-4" />
+									)}
+								</Button>
+							</Tooltip>
+						) : null}
+						{issue.substatus === "new" ? (
+							<Button
+								variant="secondary"
+								size="sm"
+								disabled={busy}
+								onClick={() => act(() => api.reviewIssue(issue.id))}
+							>
+								<Check className="size-4" />
+								{m.issue_mark_reviewed()}
+							</Button>
+						) : null}
+					</div>
+					<div className="flex items-center gap-4">
+						<div className="flex items-center gap-2">
+							<span className="text-muted text-xs">
+								{m.issue_set_priority()}
+							</span>
+							<PriorityControl
+								priority={issue.priority}
+								disabled={busy}
+								onChange={(p) => act(() => api.setPriority(issue.id, p))}
+							/>
+						</div>
+						<div className="flex items-center gap-2">
+							<span className="text-muted text-xs">{m.issue_assignee()}</span>
+							<AssigneePicker
+								assigneeId={issue.assignee_id}
+								users={users}
+								disabled={busy}
+								onChange={(id) => assign(id ?? "")}
+							/>
+						</div>
+					</div>
+				</div>
+			</header>
+
+			{/* Two columns on large screens: detail content on the left, a Sentry-
+			    style metadata/activity sidebar on the right (collapsible). */}
+			<div
+				className={cn(
+					"grid gap-x-6",
+					sidebarOpen ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : "lg:grid-cols-1",
+				)}
+			>
+				<div className="min-w-0">
+					<IssueSeriesChart issueId={issueId} />
+
+					<section className="mt-6">
+						<div className="mb-3 flex items-center justify-between gap-3">
+							<h2 className="font-medium text-sm">{m.issue_stacktrace()}</h2>
+							{event?.neighbors && event.neighbors.total > 1 ? (
+								<div className="flex items-center gap-1">
+									<EventNavButton
+										label={m.issue_event_oldest()}
+										disabled={!event.neighbors.older_id}
+										onClick={() => goEvent(event.neighbors?.oldest_id)}
+									>
+										<ChevronsLeft className="size-4" />
+									</EventNavButton>
+									<EventNavButton
+										label={m.issue_event_older()}
+										disabled={!event.neighbors.older_id}
+										onClick={() => goEvent(event.neighbors?.older_id)}
+									>
+										<ChevronLeft className="size-4" />
+									</EventNavButton>
+									<span className="px-1 text-muted text-xs tabular-nums">
+										{m.issue_event_position({
+											index: event.neighbors.index,
+											total: event.neighbors.total,
+										})}
+									</span>
+									<EventNavButton
+										label={m.issue_event_newer()}
+										disabled={!event.neighbors.newer_id}
+										onClick={() => goEvent(event.neighbors?.newer_id)}
+									>
+										<ChevronRight className="size-4" />
+									</EventNavButton>
+									<EventNavButton
+										label={m.issue_event_latest()}
+										disabled={!event.neighbors.newer_id}
+										onClick={() => goEvent(event.neighbors?.latest_id)}
+									>
+										<ChevronsRight className="size-4" />
+									</EventNavButton>
+								</div>
+							) : null}
+						</div>
+						{exceptions.length > 0 ? (
+							<Stacktrace exceptions={exceptions} />
+						) : (
+							<p className="text-muted text-sm">{m.issue_no_event()}</p>
+						)}
+					</section>
+
+					{tagDist.length > 0 ? (
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">{m.issue_tags()}</h2>
+							<TagDistribution tags={tagDist} />
+						</section>
+					) : null}
+
+					{breadcrumbs.length > 0 ? (
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">
+								{m.issue_breadcrumbs()}
+							</h2>
+							<ul className="overflow-hidden rounded-md border border-border">
+								{breadcrumbs.map((b) => (
+									<li
+										key={`${b.timestamp ?? ""}-${b.category ?? ""}-${b.message ?? ""}`}
 										className={cn(
-											"shrink-0 font-medium uppercase",
-											levelColor(b.level || "info"),
+											"flex items-baseline gap-3 border-border border-b px-3 py-2 text-xs last:border-b-0",
+											breadcrumbTint(b.level),
 										)}
 									>
-										{b.level}
-									</span>
-								) : null}
-							</li>
-						))}
-					</ul>
-				</section>
-			) : null}
-
-			{Object.keys(contexts).length > 0 ? (
-				<section className="mt-6">
-					<h2 className="mb-2 font-medium text-sm">{m.issue_context()}</h2>
-					<div className="grid gap-3 sm:grid-cols-2">
-						{Object.entries(contexts).map(([name, fields]) => (
-							<Card key={name} className="p-3">
-								<div className="mb-1 font-medium text-xs capitalize">
-									{contextTitle(name)}
-								</div>
-								<dl className="space-y-0.5">
-									{Object.entries(fields)
-										.filter(([k]) => k !== "type")
-										.map(([k, v]) => (
-											<div
-												key={k}
-												className="flex justify-between gap-2 text-xs"
+										<span
+											className={cn(
+												"size-2 shrink-0 self-center rounded-full bg-current",
+												levelColor(b.level || "info"),
+											)}
+										/>
+										<span className="w-24 shrink-0 truncate text-muted">
+											{b.category || b.type || "—"}
+										</span>
+										<span className="min-w-0 flex-1 truncate font-mono text-fg">
+											{breadcrumbText(b)}
+										</span>
+										{b.level ? (
+											<span
+												className={cn(
+													"shrink-0 font-medium uppercase",
+													levelColor(b.level || "info"),
+												)}
 											>
-												<dt className="text-muted">{humanizeKey(k)}</dt>
-												<dd className="truncate font-mono text-fg">
-													{formatContextValue(k, v)}
-												</dd>
-											</div>
-										))}
+												{b.level}
+											</span>
+										) : null}
+									</li>
+								))}
+							</ul>
+						</section>
+					) : null}
+
+					{Object.keys(contexts).length > 0 ? (
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">{m.issue_context()}</h2>
+							<div className="grid gap-3 sm:grid-cols-2">
+								{Object.entries(contexts).map(([name, fields]) => (
+									<Card key={name} className="p-3">
+										<div className="mb-1 font-medium text-xs capitalize">
+											{contextTitle(name)}
+										</div>
+										<dl className="space-y-0.5">
+											{Object.entries(fields)
+												.filter(([k]) => k !== "type")
+												.map(([k, v]) => (
+													<div
+														key={k}
+														className="flex justify-between gap-2 text-xs"
+													>
+														<dt className="text-muted">{humanizeKey(k)}</dt>
+														<dd className="truncate font-mono text-fg">
+															{formatContextValue(k, v)}
+														</dd>
+													</div>
+												))}
+										</dl>
+									</Card>
+								))}
+							</div>
+						</section>
+					) : null}
+
+					{traceId ? (
+						<TraceWaterfall projectId={projectId} traceId={traceId} />
+					) : null}
+
+					{modules && Object.keys(modules).length > 0 ? (
+						<PackagesSection modules={modules} />
+					) : null}
+
+					{extra && Object.keys(extra).length > 0 ? (
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">
+								{m.issue_additional_data()}
+							</h2>
+							<Card className="p-3">
+								<dl className="space-y-2">
+									{Object.entries(extra).map(([k, v]) => (
+										<div key={k} className="text-xs">
+											<dt className="text-muted">{k}</dt>
+											<dd className="mt-0.5 break-words font-mono text-fg">
+												{typeof v === "object" && v !== null ? (
+													<pre className="overflow-x-auto whitespace-pre-wrap">
+														{JSON.stringify(v, null, 2)}
+													</pre>
+												) : (
+													String(v)
+												)}
+											</dd>
+										</div>
+									))}
 								</dl>
 							</Card>
-						))}
-					</div>
-				</section>
-			) : null}
+						</section>
+					) : null}
 
-			{traceId ? (
-				<TraceWaterfall projectId={projectId} traceId={traceId} />
-			) : null}
+					{request || user || sdk ? (
+						<section className="mt-6 grid gap-3 sm:grid-cols-2">
+							{sdk?.name ? (
+								<Card className="p-3">
+									<div className="mb-1 font-medium text-xs">
+										{m.issue_sdk()}
+									</div>
+									<div className="font-mono text-fg text-xs">
+										{sdk.name}
+										{sdk.version ? ` ${sdk.version}` : ""}
+									</div>
+								</Card>
+							) : null}
+							{request ? (
+								<Card className="p-3">
+									<div className="mb-1 font-medium text-xs">
+										{m.issue_request()}
+									</div>
+									<div className="break-all font-mono text-fg text-xs">
+										{request.method ? `${request.method} ` : ""}
+										{request.url}
+									</div>
+								</Card>
+							) : null}
+							{user ? (
+								<Card className="p-3">
+									<div className="mb-1 font-medium text-xs">
+										{m.issue_user()}
+									</div>
+									<div className="font-mono text-fg text-xs">
+										{user.email ||
+											user.username ||
+											user.id ||
+											user.ip_address ||
+											"—"}
+									</div>
+								</Card>
+							) : null}
+						</section>
+					) : null}
+				</div>
 
-			{modules && Object.keys(modules).length > 0 ? (
-				<PackagesSection modules={modules} />
-			) : null}
-
-			{extra && Object.keys(extra).length > 0 ? (
-				<section className="mt-6">
-					<h2 className="mb-2 font-medium text-sm">
-						{m.issue_additional_data()}
-					</h2>
-					<Card className="p-3">
-						<dl className="space-y-2">
-							{Object.entries(extra).map(([k, v]) => (
-								<div key={k} className="text-xs">
-									<dt className="text-muted">{k}</dt>
-									<dd className="mt-0.5 break-words font-mono text-fg">
-										{typeof v === "object" && v !== null ? (
-											<pre className="overflow-x-auto whitespace-pre-wrap">
-												{JSON.stringify(v, null, 2)}
-											</pre>
-										) : (
-											String(v)
-										)}
-									</dd>
+				<aside
+					className={cn(
+						"relative lg:border-border lg:border-l",
+						sidebarOpen ? "" : "lg:hidden",
+					)}
+				>
+					{/* Collapse handle: straddles the left border (half in / half out),
+					    near the top of the sidebar. */}
+					<Tooltip content={m.issue_sidebar_hide()}>
+						<Button
+							variant="secondary"
+							size="icon-xs"
+							aria-label={m.issue_sidebar_hide()}
+							onClick={toggleSidebar}
+							className="-translate-x-1/2 absolute top-10 left-0 z-10 hidden rounded-full shadow-sm lg:flex"
+						>
+							<PanelRightClose className="size-3.5" />
+						</Button>
+					</Tooltip>
+					<div className="lg:pb-10 lg:pl-6">
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">{m.issue_details()}</h2>
+							<Card className="space-y-3 p-3 text-xs">
+								<div>
+									<div className="text-muted">{m.issue_last_seen()}</div>
+									<div className="mt-0.5 font-medium text-fg text-sm">
+										{relativeTime(issue.last_seen)}
+									</div>
+									{issue.last_release ? (
+										<div className="mt-0.5 truncate text-muted">
+											{m.issue_in_release({ release: issue.last_release })}
+										</div>
+									) : null}
 								</div>
-							))}
-						</dl>
-					</Card>
-				</section>
-			) : null}
-
-			{request || user || sdk ? (
-				<section className="mt-6 grid gap-3 sm:grid-cols-2">
-					{sdk?.name ? (
-						<Card className="p-3">
-							<div className="mb-1 font-medium text-xs">{m.issue_sdk()}</div>
-							<div className="font-mono text-fg text-xs">
-								{sdk.name}
-								{sdk.version ? ` ${sdk.version}` : ""}
-							</div>
-						</Card>
-					) : null}
-					{request ? (
-						<Card className="p-3">
-							<div className="mb-1 font-medium text-xs">
-								{m.issue_request()}
-							</div>
-							<div className="break-all font-mono text-fg text-xs">
-								{request.method ? `${request.method} ` : ""}
-								{request.url}
-							</div>
-						</Card>
-					) : null}
-					{user ? (
-						<Card className="p-3">
-							<div className="mb-1 font-medium text-xs">{m.issue_user()}</div>
-							<div className="font-mono text-fg text-xs">
-								{user.email ||
-									user.username ||
-									user.id ||
-									user.ip_address ||
-									"—"}
-							</div>
-						</Card>
-					) : null}
-				</section>
-			) : null}
-
-			{activity.length > 0 ? (
-				<section className="mt-6">
-					<h2 className="mb-2 font-medium text-sm">{m.issue_activity()}</h2>
-					<ul className="space-y-2">
-						{activity.map((a) => (
-							<li
-								key={`${a.kind}-${a.at}`}
-								className="flex items-center gap-2 text-sm"
-							>
-								<span className="size-1.5 rounded-full bg-muted" />
-								<span className="text-fg">{activityLabel(a.kind)}</span>
-								{a.release ? (
-									<span className="text-muted text-xs">in {a.release}</span>
+								<div>
+									<div className="text-muted">{m.issue_first_seen()}</div>
+									<div className="mt-0.5 font-medium text-fg text-sm">
+										{relativeTime(issue.first_seen)}
+									</div>
+									{issue.first_release ? (
+										<div className="mt-0.5 truncate text-muted">
+											{m.issue_in_release({ release: issue.first_release })}
+										</div>
+									) : null}
+								</div>
+								{stats.length > 0 ? (
+									<div className="border-border border-t pt-2.5">
+										<div className="text-muted">{m.issue_volume()}</div>
+										<Sparkline buckets={stats} className="mt-1.5" />
+									</div>
 								) : null}
-								<span className="ml-auto text-muted text-xs">
-									{relativeTime(a.at)}
-								</span>
-							</li>
-						))}
-					</ul>
-				</section>
-			) : null}
+							</Card>
+						</section>
 
-			<IssueComments issueId={issueId} />
+						<IssueComments issueId={issueId} />
+
+						{activity.length > 0 ? (
+							<section className="mt-6">
+								<h2 className="mb-2 font-medium text-sm">
+									{m.issue_activity()}
+								</h2>
+								<ul className="space-y-2">
+									{activity.map((a) => (
+										<li
+											key={`${a.kind}-${a.at}`}
+											className="flex items-center gap-2 text-sm"
+										>
+											<span className="size-1.5 rounded-full bg-muted" />
+											<span className="text-fg">{activityLabel(a.kind)}</span>
+											{a.release ? (
+												<span className="text-muted text-xs">
+													in {a.release}
+												</span>
+											) : null}
+											<span className="ml-auto text-muted text-xs">
+												{relativeTime(a.at)}
+											</span>
+										</li>
+									))}
+								</ul>
+							</section>
+						) : null}
+
+						{people ? (
+							<section className="mt-6">
+								<h2 className="mb-2 font-medium text-sm">{m.issue_people()}</h2>
+								<IssuePeople people={people} />
+							</section>
+						) : null}
+					</div>
+				</aside>
+				{/* Reopen handle: straddles the right edge of the screen when collapsed. */}
+				{!sidebarOpen ? (
+					<Tooltip content={m.issue_sidebar_show()}>
+						<Button
+							variant="secondary"
+							size="icon-sm"
+							aria-label={m.issue_sidebar_show()}
+							onClick={toggleSidebar}
+							className="-translate-y-1/2 fixed top-1/2 right-2 z-20 hidden rounded-full shadow-md lg:flex"
+						>
+							<PanelRightOpen className="size-4" />
+						</Button>
+					</Tooltip>
+				) : null}
+			</div>
 		</div>
 	);
 }
@@ -647,11 +823,42 @@ function breadcrumbText(b: SentryBreadcrumb): string {
 		.join("  ");
 }
 
-function Stat({ label, value }: { label: string; value: ReactNode }) {
+// Single word describing the issue's current triage state, for the header
+// metadata line (Sentry shows "Ongoing", "New", "Resolved", "Archived", …).
+function statusWord(issue: Issue): string {
+	if (issue.status === "resolved") return m.issue_status_resolved();
+	if (issue.status === "ignored") {
+		switch (issue.substatus) {
+			case "archived_until_escalating":
+				return m.substatus_archived_until_escalating();
+			case "archived_until_condition_met":
+				return m.substatus_archived_until_condition();
+			case "archived_forever":
+				return m.substatus_archived_forever();
+			default:
+				return m.issue_status_ignored();
+		}
+	}
+	switch (issue.substatus) {
+		case "new":
+			return m.substatus_new();
+		case "regressed":
+			return m.substatus_regressed();
+		case "escalating":
+			return m.substatus_escalating();
+		default:
+			return m.issue_status_ongoing();
+	}
+}
+
+// A headline metric in the issue header (Events total / Users).
+function HeaderStat({ label, value }: { label: string; value: string }) {
 	return (
-		<div className="flex-1 px-4 py-3">
+		<div>
 			<div className="text-muted text-xs">{label}</div>
-			<div className="mt-0.5 font-medium text-sm">{value}</div>
+			<div className="mt-0.5 font-semibold text-fg text-lg tabular">
+				{value}
+			</div>
 		</div>
 	);
 }
@@ -668,15 +875,17 @@ function EventNavButton({
 	children: ReactNode;
 }) {
 	return (
-		<button
-			type="button"
-			aria-label={label}
-			title={label}
-			disabled={disabled}
-			onClick={onClick}
-			className="rounded p-1 text-muted hover:bg-elevated hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
-		>
-			{children}
-		</button>
+		<Tooltip content={label}>
+			<Button
+				variant="ghost"
+				size="sm"
+				aria-label={label}
+				disabled={disabled}
+				onClick={onClick}
+				className="size-7 px-0"
+			>
+				{children}
+			</Button>
+		</Tooltip>
 	);
 }

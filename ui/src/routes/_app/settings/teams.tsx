@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
+import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { Checkbox } from "#/components/ui/checkbox";
 import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
-import { ApiError, api, type Team } from "#/lib/api";
+import { ApiError, api, type Team, type User } from "#/lib/api";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/settings/teams")({
@@ -20,6 +22,12 @@ function TeamsPage() {
 	const [editName, setEditName] = useState("");
 	const [name, setName] = useState("");
 	const [creating, setCreating] = useState(false);
+	// Member management: which team's roster is open, the selected user ids, and
+	// the org users to choose from.
+	const [users, setUsers] = useState<User[]>([]);
+	const [memberTeam, setMemberTeam] = useState<string | null>(null);
+	const [memberSel, setMemberSel] = useState<string[]>([]);
+	const [memberBusy, setMemberBusy] = useState(false);
 
 	async function reload() {
 		setTeams((await api.listTeams()) ?? []);
@@ -71,6 +79,47 @@ function TeamsPage() {
 		setEditing(null);
 	}
 
+	async function openMembers(t: Team) {
+		if (memberTeam === t.id) {
+			setMemberTeam(null);
+			return;
+		}
+		setError("");
+		try {
+			const [u, mem] = await Promise.all([
+				users.length ? Promise.resolve(users) : api.listUsers(),
+				api.listTeamMembers(t.id),
+			]);
+			if (!users.length) setUsers(u ?? []);
+			setMemberSel(mem.user_ids ?? []);
+			setMemberTeam(t.id);
+		} catch (e) {
+			setError(e instanceof ApiError ? e.message : m.common_error_network());
+		}
+	}
+
+	function toggleMember(userId: string) {
+		setMemberSel((sel) =>
+			sel.includes(userId)
+				? sel.filter((id) => id !== userId)
+				: [...sel, userId],
+		);
+	}
+
+	async function saveMembers() {
+		if (!memberTeam) return;
+		setMemberBusy(true);
+		setError("");
+		try {
+			await api.setTeamMembers(memberTeam, memberSel);
+			setMemberTeam(null);
+		} catch (e) {
+			setError(e instanceof ApiError ? e.message : m.common_error_generic());
+		} finally {
+			setMemberBusy(false);
+		}
+	}
+
 	if (teams === null) {
 		return (
 			<div className="grid place-items-center py-16">
@@ -88,58 +137,120 @@ function TeamsPage() {
 				<p className="mt-0.5 mb-4 text-muted text-sm">{m.teams_desc()}</p>
 				<ul className="divide-y divide-border">
 					{teams.map((t) => (
-						<li key={t.id} className="flex items-center gap-3 py-3">
-							{editing === t.id ? (
-								<>
-									<Input
-										value={editName}
-										onChange={(e) => setEditName(e.target.value)}
-										className="max-w-xs"
-									/>
-									<Button
-										size="sm"
-										disabled={busy === t.id}
-										onClick={() => saveEdit(t.id)}
-									>
-										{m.teams_save()}
-									</Button>
-									<Button
-										variant="ghost"
-										size="sm"
-										onClick={() => setEditing(null)}
-									>
-										{m.teams_cancel()}
-									</Button>
-								</>
-							) : (
-								<>
-									<div className="min-w-0 flex-1">
-										<div className="truncate font-medium text-sm">{t.name}</div>
-										<div className="truncate text-muted text-xs">
-											{t.slug} ·{" "}
-											{m.teams_projects_count({ count: t.project_count ?? 0 })}
+						<li key={t.id} className="py-3">
+							<div className="flex items-center gap-3">
+								{editing === t.id ? (
+									<>
+										<Input
+											value={editName}
+											onChange={(e) => setEditName(e.target.value)}
+											className="max-w-xs"
+										/>
+										<Button
+											size="sm"
+											disabled={busy === t.id}
+											onClick={() => saveEdit(t.id)}
+										>
+											{m.teams_save()}
+										</Button>
+										<Button
+											variant="ghost"
+											size="sm"
+											onClick={() => setEditing(null)}
+										>
+											{m.teams_cancel()}
+										</Button>
+									</>
+								) : (
+									<>
+										<div className="min-w-0 flex-1">
+											<div className="truncate font-medium text-sm">
+												{t.name}
+											</div>
+											<div className="truncate text-muted text-xs">
+												{t.slug} ·{" "}
+												{m.teams_projects_count({
+													count: t.project_count ?? 0,
+												})}
+											</div>
 										</div>
+										<Button
+											variant="ghost"
+											size="sm"
+											onClick={() => openMembers(t)}
+										>
+											{m.teams_members()}
+										</Button>
+										<Button
+											variant="ghost"
+											size="sm"
+											onClick={() => startEdit(t)}
+										>
+											{m.teams_rename()}
+										</Button>
+										<Button
+											variant="ghost"
+											size="sm"
+											disabled={busy === t.id}
+											onClick={() => {
+												if (confirm(m.teams_confirm_delete()))
+													act(t.id, () => api.deleteTeam(t.id));
+											}}
+										>
+											{m.teams_delete()}
+										</Button>
+									</>
+								)}
+							</div>
+							{memberTeam === t.id ? (
+								<div className="mt-3 rounded-md border border-border p-3">
+									<div className="mb-2 font-medium text-muted text-xs">
+										{m.teams_members_title()}
 									</div>
-									<Button
-										variant="ghost"
-										size="sm"
-										onClick={() => startEdit(t)}
-									>
-										{m.teams_rename()}
-									</Button>
-									<Button
-										variant="ghost"
-										size="sm"
-										disabled={busy === t.id}
-										onClick={() => {
-											if (confirm(m.teams_confirm_delete()))
-												act(t.id, () => api.deleteTeam(t.id));
-										}}
-									>
-										{m.teams_delete()}
-									</Button>
-								</>
-							)}
+									{users.length === 0 ? (
+										<p className="text-muted text-sm">
+											{m.teams_members_none()}
+										</p>
+									) : (
+										<div className="grid gap-1.5 sm:grid-cols-2">
+											{users.map((u) => (
+												<label
+													key={u.id}
+													className="flex cursor-pointer items-center gap-2 text-sm"
+												>
+													<Checkbox
+														checked={memberSel.includes(u.id)}
+														onCheckedChange={() => toggleMember(u.id)}
+													/>
+													<UserAvatar
+														name={u.display_name || u.email}
+														size={20}
+													/>
+													<span className="min-w-0 flex-1 truncate">
+														{u.display_name || u.email}
+													</span>
+												</label>
+											))}
+										</div>
+									)}
+									<div className="mt-3 flex justify-end gap-2">
+										<Button
+											variant="ghost"
+											size="sm"
+											onClick={() => setMemberTeam(null)}
+										>
+											{m.teams_cancel()}
+										</Button>
+										<Button
+											size="sm"
+											disabled={memberBusy}
+											onClick={saveMembers}
+										>
+											{m.teams_save()}
+										</Button>
+									</div>
+								</div>
+							) : null}
 						</li>
 					))}
 				</ul>

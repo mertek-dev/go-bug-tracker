@@ -1,7 +1,12 @@
-import { useState } from "react";
+import { Bar, BarChart, Cell, XAxis, YAxis } from "recharts";
+import {
+	ChartContainer,
+	ChartTooltip,
+	ChartTooltipContent,
+	chartCursor,
+} from "#/components/ui/chart";
 import type { UptimeDay } from "#/lib/api";
-import { cn } from "#/lib/cn";
-import { uptimeBarColor } from "#/lib/monitorStatus";
+import { uptimeFill } from "#/lib/monitorStatus";
 import { m } from "#/translate/messages.js";
 
 const DAY_LABEL: Record<string, () => string> = {
@@ -20,69 +25,42 @@ function fmtDate(d: string): string {
 	}).format(new Date(`${d}T12:00:00`));
 }
 
-// A status-page-style daily uptime bar chart (one bar per day, colored by
-// status) with a hover tooltip showing that day's detail.
+// A status-page-style daily uptime bar chart (Recharts): one full-height bar per
+// day, colored by status, with a hover tooltip showing that day's detail.
 export function UptimeBars({ buckets }: { buckets: UptimeDay[] }) {
-	const [hover, setHover] = useState<number | null>(null);
-	const active = hover !== null ? buckets[hover] : null;
-
 	return (
-		<div className="relative">
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: clears the tooltip when the pointer leaves the strip; per-bar focus/hover drives it */}
-			<div
-				className="flex h-8 items-stretch gap-[2px]"
-				onMouseLeave={() => setHover(null)}
+		<ChartContainer height={32}>
+			<BarChart
+				accessibilityLayer
+				data={buckets}
+				margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+				barCategoryGap={2}
 			>
-				{buckets.map((b, i) => (
-					<button
-						type="button"
-						key={b.date}
-						aria-label={b.date}
-						onMouseEnter={() => setHover(i)}
-						onFocus={() => setHover(i)}
-						className={cn(
-							"min-w-[2px] flex-1 cursor-default rounded-[1px] outline-none transition-opacity hover:opacity-80",
-							uptimeBarColor(b.status),
-							hover !== null && hover !== i && "opacity-60",
-						)}
-					/>
-				))}
-			</div>
-
-			{active ? (
-				// Anchor proportionally to the hovered bar's position so the tooltip
-				// stays within the card at both ends (left edge → 0, right edge → full).
-				<div
-					className="pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-[16rem]"
-					style={{
-						left: `${(((hover ?? 0) + 0.5) / buckets.length) * 100}%`,
-						transform: `translateX(-${(((hover ?? 0) + 0.5) / buckets.length) * 100}%)`,
-					}}
-				>
-					<div className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs shadow-lg">
-						<div className="font-medium text-fg">{fmtDate(active.date)}</div>
-						<div className="mt-0.5 flex items-center gap-1.5">
-							<span
-								className={cn(
-									"size-2 shrink-0 rounded-[2px]",
-									uptimeBarColor(active.status),
-								)}
-							/>
-							<span className="text-muted">
-								{(DAY_LABEL[active.status] ?? DAY_LABEL.nodata)()}
-							</span>
-						</div>
-						{active.total > 0 ? (
-							<div className="mt-0.5 text-muted">
-								{m.monitor_uptime_pct_label({
-									pct: active.uptime_pct.toFixed(1),
-								})}{" "}
-								· {m.monitor_bar_checks({ n: active.total })}
-							</div>
-						) : null}
-					</div>
-				</div>
-			) : null}
-		</div>
+				<XAxis dataKey="date" hide />
+				<YAxis hide domain={[0, 1]} />
+				<ChartTooltip
+					cursor={chartCursor}
+					content={
+						<ChartTooltipContent
+							labelFormatter={(label) => fmtDate(String(label))}
+							valueFormatter={(_v, entry) => {
+								const d = entry.payload as unknown as UptimeDay;
+								const label = (DAY_LABEL[d.status] ?? DAY_LABEL.nodata)();
+								if (d.total <= 0) return label;
+								return `${label} · ${m.monitor_uptime_pct_label({
+									pct: d.uptime_pct.toFixed(1),
+								})} · ${m.monitor_bar_checks({ n: d.total })}`;
+							}}
+						/>
+					}
+				/>
+				{/* All bars full height; status drives the color. */}
+				<Bar dataKey={() => 1} radius={[1, 1, 1, 1]} isAnimationActive={false}>
+					{buckets.map((b) => (
+						<Cell key={b.date} fill={uptimeFill(b.status)} />
+					))}
+				</Bar>
+			</BarChart>
+		</ChartContainer>
 	);
 }

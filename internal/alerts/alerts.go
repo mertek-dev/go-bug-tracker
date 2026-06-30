@@ -30,6 +30,10 @@ type Enqueuer interface {
 // RecipientFunc resolves the org member emails (the email channel's "members" target).
 type RecipientFunc func(ctx context.Context) ([]string, error)
 
+// EmailsByIDsFunc resolves emails for a set of user ids (for member-targeted
+// channels) or, when passed team ids, the emails of those teams' members.
+type EmailsByIDsFunc func(ctx context.Context, ids []string) ([]string, error)
+
 // ProjectNameFunc resolves a project's display name for message subjects.
 type ProjectNameFunc func(ctx context.Context, projectID string) (string, error)
 
@@ -40,6 +44,10 @@ type Config struct {
 	Sender             notify.Sender
 	BaseURL            string
 	Members            RecipientFunc
+	// UserEmails resolves emails for explicit member ids; TeamEmails resolves the
+	// emails of the members of the given teams. Both optional (nil → skipped).
+	UserEmails         EmailsByIDsFunc
+	TeamEmails         EmailsByIDsFunc
 	ProjectName        ProjectNameFunc
 	SlackClientID      string
 	SlackClientSecret  string
@@ -57,6 +65,8 @@ type Service struct {
 	sender      notify.Sender
 	baseURL     string
 	members     RecipientFunc
+	userEmails  EmailsByIDsFunc
+	teamEmails  EmailsByIDsFunc
 	projectName ProjectNameFunc
 	slackID     string
 	slackSecret string
@@ -79,6 +89,8 @@ func NewService(cfg Config) *Service {
 		sender:      cfg.Sender,
 		baseURL:     strings.TrimRight(cfg.BaseURL, "/"),
 		members:     cfg.Members,
+		userEmails:  cfg.UserEmails,
+		teamEmails:  cfg.TeamEmails,
 		projectName: cfg.ProjectName,
 		slackID:     cfg.SlackClientID,
 		slackSecret: cfg.SlackClientSecret,

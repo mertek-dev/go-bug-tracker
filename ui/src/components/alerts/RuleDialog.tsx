@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
+import { Checkbox } from "#/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -9,6 +10,7 @@ import {
 import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
+import { Switch } from "#/components/ui/switch";
 import {
 	channelTypeLabel,
 	LEVELS,
@@ -112,6 +114,10 @@ export function RuleDialog({
 					title={editing ? m.alerts_edit_rule() : m.alerts_new_rule()}
 				/>
 				<div className="space-y-3">
+					<label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
+						<span className="font-medium text-sm">{m.alerts_enabled()}</span>
+						<Switch checked={enabled} onCheckedChange={setEnabled} />
+					</label>
 					<Field id="r-name" label={m.alerts_field_name()}>
 						<Input
 							id="r-name"
@@ -201,12 +207,11 @@ export function RuleDialog({
 								{channels.map((ch) => (
 									<label
 										key={ch.id}
-										className="flex items-center gap-2 text-sm"
+										className="flex cursor-pointer items-center gap-2 text-sm"
 									>
-										<input
-											type="checkbox"
+										<Checkbox
 											checked={selected.includes(ch.id)}
-											onChange={() => toggleChannel(ch.id)}
+											onCheckedChange={() => toggleChannel(ch.id)}
 										/>
 										<span className="text-muted text-xs">
 											[{channelTypeLabel(ch.type)}]
@@ -217,15 +222,6 @@ export function RuleDialog({
 							</div>
 						)}
 					</div>
-
-					<label className="flex items-center gap-2 text-sm">
-						<input
-							type="checkbox"
-							checked={enabled}
-							onChange={(e) => setEnabled(e.target.checked)}
-						/>
-						{m.alerts_enabled()}
-					</label>
 
 					{err ? <p className="text-error text-sm">{err}</p> : null}
 				</div>

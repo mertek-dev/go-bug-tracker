@@ -8,6 +8,7 @@ import { PlatformBadge } from "#/components/issue/PlatformBadge";
 import { PriorityControl } from "#/components/issue/PriorityControl";
 import { StatusBadge } from "#/components/issue/StatusBadge";
 import { PageHeader } from "#/components/PageHeader";
+import { Checkbox } from "#/components/ui/checkbox";
 import { Spinner } from "#/components/ui/spinner";
 import {
 	ApiError,
@@ -329,12 +330,10 @@ function IssueListPage() {
 					    priority/assignee dropdowns can escape the table bounds. */}
 					<div className="relative flex h-11 items-center gap-3 rounded-t-lg border-border border-b bg-elevated/40 px-3 text-[11px] text-muted">
 						<div className="flex w-10 shrink-0 items-center justify-center">
-							<input
-								type="checkbox"
+							<Checkbox
 								aria-label={m.issue_select_all()}
 								checked={allSelected}
-								onChange={toggleAll}
-								className="size-4 shrink-0 cursor-pointer accent-accent"
+								onCheckedChange={toggleAll}
 							/>
 						</div>
 						{selected.size > 0 ? (
@@ -561,13 +560,12 @@ function IssueRow({
 						unread ? "visible" : "invisible",
 					)}
 				/>
-				<input
-					type="checkbox"
+				<Checkbox
 					aria-label={i.title}
 					checked={selected}
-					onChange={onToggle}
+					onCheckedChange={onToggle}
 					className={cn(
-						"size-4 shrink-0 cursor-pointer accent-accent",
+						"shrink-0",
 						selected ? "visible" : "invisible group-hover:visible",
 					)}
 				/>

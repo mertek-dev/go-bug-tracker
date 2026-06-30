@@ -145,6 +145,41 @@ func (s *Service) GetByID(ctx context.Context, id string) (*Team, error) {
 	return s.repo.GetByID(ctx, id)
 }
 
+// ListMembers returns the user ids belonging to a team.
+func (s *Service) ListMembers(ctx context.Context, teamID string) ([]string, error) {
+	if _, err := s.repo.GetByID(ctx, teamID); err != nil {
+		return nil, err
+	}
+	return s.repo.ListMemberIDs(ctx, teamID)
+}
+
+// SetMembers replaces a team's membership with the given user ids (deduped).
+func (s *Service) SetMembers(ctx context.Context, teamID string, userIDs []string) error {
+	if _, err := s.repo.GetByID(ctx, teamID); err != nil {
+		return err
+	}
+	seen := map[string]struct{}{}
+	clean := make([]string, 0, len(userIDs))
+	for _, id := range userIDs {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		clean = append(clean, id)
+	}
+	return s.repo.SetMembers(ctx, teamID, clean)
+}
+
+// MemberIDsForTeams returns the distinct user ids across the given teams (used to
+// resolve alert recipients when a channel targets one or more teams).
+func (s *Service) MemberIDsForTeams(ctx context.Context, teamIDs []string) ([]string, error) {
+	return s.repo.MemberIDsForTeams(ctx, teamIDs)
+}
+
 // DefaultID returns the id of the "default" team (or the first team), creating a
 // default team if none exist. Used to assign a team when the caller omits one.
 func (s *Service) DefaultID(ctx context.Context) (string, error) {

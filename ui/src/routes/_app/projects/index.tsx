@@ -40,7 +40,7 @@ function ProjectsPage() {
 
 	return (
 		<div className="p-3 sm:p-4">
-			<header className="mb-6 flex items-center justify-between">
+			<header className="mb-6 flex items-start justify-between">
 				<Breadcrumbs items={[{ label: m.projects_title() }]} />
 				<Link to="/projects/new" className={newProjectButton}>
 					<Plus className="size-4" />

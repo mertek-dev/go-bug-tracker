@@ -1,4 +1,6 @@
 import { Card } from "#/components/ui/card";
+import { Progress } from "#/components/ui/progress";
+import { Tooltip } from "#/components/ui/tooltip";
 import type { IssueTagKey } from "#/lib/api";
 import { m } from "#/translate/messages.js";
 
@@ -22,18 +24,16 @@ export function TagDistribution({ tags }: { tags: IssueTagKey[] }) {
 					<ul className="space-y-1.5">
 						{t.values.map((v) => (
 							<li key={v.value} className="flex items-center gap-2">
-								<span
-									className="w-28 shrink-0 truncate text-xs"
-									title={v.value}
-								>
-									{v.value || m.issue_tag_empty_value()}
-								</span>
-								<div className="h-2 flex-1 overflow-hidden rounded-full bg-elevated">
-									<div
-										className="h-full rounded-full bg-accent/70"
-										style={{ width: `${Math.max(2, v.pct)}%` }}
-									/>
-								</div>
+								<Tooltip content={v.value || m.issue_tag_empty_value()}>
+									<span className="w-28 shrink-0 truncate text-xs">
+										{v.value || m.issue_tag_empty_value()}
+									</span>
+								</Tooltip>
+								<Progress
+									value={Math.max(2, v.pct)}
+									className="h-2 flex-1"
+									indicatorClassName="bg-accent/70"
+								/>
 								<span className="w-16 shrink-0 text-right tabular-nums text-muted text-xs">
 									{v.pct.toFixed(0)}%
 								</span>

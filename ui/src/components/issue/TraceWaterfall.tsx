@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Card } from "#/components/ui/card";
 import { Spinner } from "#/components/ui/spinner";
+import { Tooltip } from "#/components/ui/tooltip";
 import { api, type TraceData, type TraceSpan } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { formatDuration } from "#/lib/format";
@@ -80,14 +81,17 @@ export function SpanWaterfall({ spans }: { spans: TraceSpan[] }) {
 							</span>
 						</div>
 						<div className="relative h-4 min-w-0 flex-1">
-							<div
-								className={cn(
-									"absolute top-0.5 h-3 rounded-[2px]",
-									opColor(span),
-								)}
-								style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-								title={`${span.op ?? ""} · ${formatDuration(span.duration_ms)}`}
-							/>
+							<Tooltip
+								content={`${span.op ?? ""} · ${formatDuration(span.duration_ms)}`}
+							>
+								<div
+									className={cn(
+										"absolute top-0.5 h-3 rounded-[2px]",
+										opColor(span),
+									)}
+									style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+								/>
+							</Tooltip>
 						</div>
 						<span className="tabular w-16 shrink-0 text-right text-muted">
 							{formatDuration(span.duration_ms)}

@@ -137,6 +137,36 @@ func run(args []string) error {
 		}
 		return emails, nil
 	}
+	// emailsForUserIDs maps a set of user ids to their emails (member-targeted
+	// email channels).
+	emailsForUserIDs := func(ctx context.Context, ids []string) ([]string, error) {
+		if len(ids) == 0 {
+			return nil, nil
+		}
+		users, err := authSvc.ListUsers(ctx)
+		if err != nil {
+			return nil, err
+		}
+		byID := make(map[string]string, len(users))
+		for _, u := range users {
+			byID[u.ID] = u.Email
+		}
+		out := make([]string, 0, len(ids))
+		for _, id := range ids {
+			if e, ok := byID[id]; ok {
+				out = append(out, e)
+			}
+		}
+		return out, nil
+	}
+	// emailsForTeamIDs resolves the emails of the members of the given teams.
+	emailsForTeamIDs := func(ctx context.Context, teamIDs []string) ([]string, error) {
+		ids, err := teamsSvc.MemberIDsForTeams(ctx, teamIDs)
+		if err != nil {
+			return nil, err
+		}
+		return emailsForUserIDs(ctx, ids)
+	}
 	alertProjectName := func(ctx context.Context, projectID string) (string, error) {
 		p, err := projectsSvc.Get(ctx, projectID)
 		if err != nil {
@@ -170,6 +200,8 @@ func run(args []string) error {
 		Sender:              alertSender,
 		BaseURL:             cfg.BaseURL,
 		Members:             alertMembers,
+		UserEmails:          emailsForUserIDs,
+		TeamEmails:          emailsForTeamIDs,
 		ProjectName:         alertProjectName,
 		SlackClientID:       cfg.SlackClientID,
 		SlackClientSecret:   cfg.SlackClientSecret,

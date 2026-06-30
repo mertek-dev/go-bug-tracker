@@ -56,6 +56,23 @@ export function checkBarColor(s: string): string {
 	}
 }
 
+// checkFill is the CSS-variable color (for Recharts <Cell fill>) matching checkBarColor.
+export function checkFill(s: string): string {
+	switch (s) {
+		case "ok":
+		case "up":
+			return "var(--color-success)";
+		case "timeout":
+			return "var(--color-warning)";
+		case "in_progress":
+			return "var(--color-info)";
+		case "nodata":
+			return "var(--color-border)";
+		default:
+			return "var(--color-error)";
+	}
+}
+
 // Bar color for the uptime status-page chart.
 export function uptimeBarColor(s: string): string {
 	switch (s) {
@@ -67,6 +84,20 @@ export function uptimeBarColor(s: string): string {
 			return "bg-error";
 		default:
 			return "bg-border";
+	}
+}
+
+// uptimeFill is the CSS-variable color (for Recharts <Cell fill>) matching uptimeBarColor.
+export function uptimeFill(s: string): string {
+	switch (s) {
+		case "up":
+			return "var(--color-success)";
+		case "degraded":
+			return "var(--color-warning)";
+		case "down":
+			return "var(--color-error)";
+		default:
+			return "var(--color-border)";
 	}
 }
 

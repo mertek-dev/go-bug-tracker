@@ -6,10 +6,12 @@ import { CodeBlock } from "#/components/CodeBlock";
 import { PlatformSelect } from "#/components/PlatformSelect";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import { Checkbox } from "#/components/ui/checkbox";
 import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
 import { FullscreenSpinner } from "#/components/ui/spinner";
+import { Textarea } from "#/components/ui/textarea";
 import { ApiError, api, type Project, type Team } from "#/lib/api";
 import { sdkSamples } from "#/lib/sdkSamples";
 import { slugify, slugifyInput } from "#/lib/slug";
@@ -154,32 +156,31 @@ function DataScrubbingSection({
 			<p className="mt-1 text-muted text-sm">{m.scrub_desc()}</p>
 			{isAdmin ? (
 				<div className="mt-3 max-w-md space-y-4">
-					<label className="flex items-start gap-2 text-sm">
-						<input
-							type="checkbox"
+					<label className="flex cursor-pointer items-start gap-2 text-sm">
+						<Checkbox
 							checked={defaults}
-							onChange={(e) => setDefaults(e.target.checked)}
+							onCheckedChange={(v) => setDefaults(v === true)}
 							className="mt-0.5"
 						/>
 						<span>{m.scrub_defaults_label()}</span>
 					</label>
 					<Field id="scrub-fields" label={m.scrub_fields_label()}>
-						<textarea
+						<Textarea
 							id="scrub-fields"
 							value={fields}
 							onChange={(e) => setFields(e.target.value)}
 							rows={3}
-							className="w-full rounded-md border border-border bg-bg px-3 py-2 font-mono text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+							className="font-mono"
 							placeholder={"x_session\ninternal_token"}
 						/>
 					</Field>
 					<Field id="scrub-regexes" label={m.scrub_regexes_label()}>
-						<textarea
+						<Textarea
 							id="scrub-regexes"
 							value={regexes}
 							onChange={(e) => setRegexes(e.target.value)}
 							rows={3}
-							className="w-full rounded-md border border-border bg-bg px-3 py-2 font-mono text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+							className="font-mono"
 							placeholder={"ORD-\\d+"}
 						/>
 					</Field>

@@ -50,7 +50,7 @@ export function IssueTrend({
 	return (
 		<div className="w-full">
 			<div className="flex items-end gap-1">
-				<Bars slots={slots} daily={daily} className="flex-1" />
+				<Bars slots={slots} daily={daily} className="min-w-0 flex-1" />
 				{total > 0 ? (
 					<span className="text-[10px] text-muted tabular leading-none">
 						{formatCompact(total)}

@@ -494,8 +494,16 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   **Badge**; crash-free kept as a themed bar strip. `WidgetCard` uses `CardHeader`/`CardContent`.
   Verified with 27 seeded events (harness now ingests envelopes): area chart, KPIs, badges, table —
   light + dark.
-- [ ] **Phase 3 — issues list → shadcn DataTable** (`@tanstack/react-table`), preserving all bespoke
-  behavior (toolbar/filters/saved-searches/bulk actions/sparkline/assignee/priority/unread).
+- [x] **Phase 3 — issues list → shadcn DataTable**: new `IssuesDataTable` on `@tanstack/react-table`
+  (core row model + row selection) rendered with the shadcn `Table`. Column defs for select/issue/
+  last-seen/age/trend/events/users/priority/assignee with responsive `hidden … table-cell` classes;
+  header swaps to the bulk-action bar while rows are selected. All bespoke behavior preserved: server
+  toolbar/filters/saved-searches/keyset "load more", optimistic priority+assignee, 6 bulk actions
+  (priority/resolve/mute/unmute/merge/clear), unread dots, per-level bar, batch sparkline + 24h/14d
+  toggle. Row navigates on click except within `[data-no-rownav]` islands; the title is a real Link.
+  Route selection moved from a `Set` to TanStack `rowSelection`. dnd row-drag intentionally omitted
+  (issues are server-sorted). Gates green; headless-verified: render, select-all→bulk-bar swap,
+  row-click nav, light+dark.
 - [ ] **Phase 4 — issue-detail redesign**: Badges + Tabs + right-rail Cards + mobile Sheet.
 - [ ] **Phase 5 — sweep remaining surfaces** (MonitorStatusBadge/SubstatusBadge/SeverityDot/Avatar/
   tables/empties/skeleton) + sonner Toaster at root + docs (`ui-style-spec.md`) + i18n.

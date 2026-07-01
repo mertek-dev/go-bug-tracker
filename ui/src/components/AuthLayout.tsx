@@ -1,5 +1,12 @@
 import { Bug } from "lucide-react";
 import type { ReactNode } from "react";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "#/components/ui/card";
 import { m } from "#/translate/messages.js";
 
 // Two-column auth chrome modeled on shadcn's `login-02` block: a brand mark
@@ -19,26 +26,18 @@ export function AuthLayout({
 	return (
 		<div className="grid min-h-svh lg:grid-cols-2">
 			<div className="flex flex-col gap-4 p-6 md:p-10">
-				<div className="flex justify-center gap-2 md:justify-start">
-					<span className="flex items-center gap-2 font-medium">
-						<span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-							<Bug className="size-4" />
-						</span>
-						{m.app_name()}
-					</span>
-				</div>
 				<div className="flex flex-1 items-center justify-center">
-					<div className="flex w-full max-w-sm flex-col gap-6">
-						<div className="flex flex-col items-center gap-1 text-center">
-							<h1 className="font-bold text-2xl">{title}</h1>
+					<Card className="w-full max-w-sm">
+						<CardHeader className="text-center">
+							<CardTitle className="text-2xl">{title}</CardTitle>
 							{subtitle ? (
-								<p className="text-balance text-muted-foreground text-sm">
+								<CardDescription className="text-balance">
 									{subtitle}
-								</p>
+								</CardDescription>
 							) : null}
-						</div>
-						{children}
-					</div>
+						</CardHeader>
+						<CardContent>{children}</CardContent>
+					</Card>
 				</div>
 			</div>
 			<div className="relative hidden overflow-hidden bg-muted lg:block">

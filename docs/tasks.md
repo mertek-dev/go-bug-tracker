@@ -577,3 +577,14 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   - OpenAPI: the 3 endpoints documented. Tests: 6 new `auth` service tests (flow, no-enumeration,
     expiry, weak-pw non-consuming, supersede, garbage token). Gates green; **E2E-verified** (forgot
     → scrape logged link → validate → reset → old-pw 401 / new-pw 200; token single-use).
+- [x] **Phase 12 — email templates → Go templates + reusable components**: new
+  `internal/notify/email` package renders every email (password reset, issue/monitor/mention
+  alerts, and the Phase-11 alert-channel emails) from ONE reusable component set — a `notification`
+  template composed of `{{define}}` header/footer/button partials — driven by a structured
+  `email.Notification{Heading, Body, Meta, Button, Footnote}`. Styling mirrors the neutral shadcn
+  palette but is table markup + fully-inline CSS so it survives legacy clients (Outlook). Each render
+  emits BOTH HTML and a plain-text fallback; `notify.Sender` now takes a `Message{Subject, HTML,
+  Text}` and ships **multipart/alternative** (text-only when no HTML). `notify` + `alerts` both map
+  their events onto `email.Notification`. HTML auto-escapes user content (issue titles). Tests: email
+  render/escaping/button-omission + multipart `buildMessage`; updated notify/alerts sender fakes.
+  Visually verified (headless render of reset + issue emails); reset E2E still green.

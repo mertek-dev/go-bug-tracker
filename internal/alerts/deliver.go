@@ -14,6 +14,9 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"go-bug-tracker/internal/notify"
+	"go-bug-tracker/internal/notify/email"
 )
 
 // JobKind is the queue kind for "deliver one alert".
@@ -89,8 +92,13 @@ func (s *Service) sendEmail(ctx context.Context, ch Channel, ev Event) (string, 
 	if len(to) == 0 {
 		return target, errors.New("no recipients")
 	}
-	subject := subjectFor(ev, s.projectNameOr(ctx, ev.ProjectID))
-	if err := s.sender.Send(ctx, to, subject, s.bodyText(ev)); err != nil {
+	project := s.projectNameOr(ctx, ev.ProjectID)
+	subject := subjectFor(ev, project)
+	html, text, err := email.Render(s.notification(ev, project))
+	if err != nil {
+		return target, err
+	}
+	if err := s.sender.Send(ctx, to, notify.Message{Subject: subject, HTML: html, Text: text}); err != nil {
 		return target, err
 	}
 	return target, nil
@@ -241,33 +249,58 @@ func (s *Service) sentryPayload(ev Event) map[string]any {
 }
 
 // bodyText is the plain-text email body.
-func (s *Service) bodyText(ev Event) string {
-	var b strings.Builder
+// notification maps an alert Event onto the shared email component. The button
+// is dropped when no link can be built (e.g. no BASE_URL).
+func (s *Service) notification(ev Event, project string) email.Notification {
+	var n email.Notification
 	switch ev.Trigger {
 	case TriggerMonitorFail:
 		name := ev.MonitorName
 		if name == "" {
 			name = ev.MonitorSlug
 		}
-		fmt.Fprintf(&b, "%s\n\n", name)
+		n.Heading = "Monitor alert in " + project
+		n.Body = name
 		if ev.Detail != "" {
-			fmt.Fprintf(&b, "%s\n", ev.Detail)
+			n.Meta = append(n.Meta, email.MetaRow{Label: "Detail", Value: ev.Detail})
 		}
+		n.ButtonLabel = "View monitor"
 	case TriggerVolumeSpike:
-		fmt.Fprintf(&b, "%s\n", ev.Detail)
+		n.Heading = "Volume spike in " + project
+		n.Body = ev.Detail
+		if ev.Count > 0 {
+			n.Meta = append(n.Meta, email.MetaRow{Label: "Events", Value: fmt.Sprintf("%d", ev.Count)})
+		}
+		n.ButtonLabel = "View project"
 	default:
-		fmt.Fprintf(&b, "%s\n", titleOr(ev.Title))
+		verb := map[string]string{
+			TriggerNewIssue:   "New issue",
+			TriggerRegression: "Regression",
+			TriggerUnmute:     "Unmuted",
+		}[ev.Trigger]
+		if verb == "" {
+			verb = "Alert"
+		}
+		n.Heading = verb + " in " + project
+		n.Body = titleOr(ev.Title)
+		if ev.Environment != "" {
+			n.Meta = append(n.Meta, email.MetaRow{Label: "Environment", Value: ev.Environment})
+		}
 		if ev.Culprit != "" {
-			fmt.Fprintf(&b, "Culprit: %s\n", ev.Culprit)
+			n.Meta = append(n.Meta, email.MetaRow{Label: "Culprit", Value: ev.Culprit})
 		}
 		if ev.Level != "" {
-			fmt.Fprintf(&b, "Level: %s\n", ev.Level)
+			n.Meta = append(n.Meta, email.MetaRow{Label: "Level", Value: ev.Level})
 		}
+		n.ButtonLabel = "View issue"
 	}
+	n.Preheader = n.Heading
 	if url := s.issueURL(ev); url != "" {
-		fmt.Fprintf(&b, "\n%s\n", url)
+		n.ButtonURL = url
+	} else {
+		n.ButtonLabel = ""
 	}
-	return b.String()
+	return n
 }
 
 // recordResult updates the delivery row after a send attempt.

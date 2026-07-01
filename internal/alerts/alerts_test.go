@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"go-bug-tracker/internal/notify"
 	"go-bug-tracker/internal/storage/sqlite"
 	"go-bug-tracker/migrations"
 )
@@ -38,14 +39,16 @@ func (f *fakeEnq) last() string {
 }
 
 type fakeSender struct {
-	mu      sync.Mutex
-	sent    int
-	lastTo  []string
-	lastSub string
-	fail    bool
+	mu       sync.Mutex
+	sent     int
+	lastTo   []string
+	lastSub  string
+	lastHTML string
+	lastText string
+	fail     bool
 }
 
-func (f *fakeSender) Send(_ context.Context, to []string, subject, _ string) error {
+func (f *fakeSender) Send(_ context.Context, to []string, msg notify.Message) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail {
@@ -53,7 +56,9 @@ func (f *fakeSender) Send(_ context.Context, to []string, subject, _ string) err
 	}
 	f.sent++
 	f.lastTo = to
-	f.lastSub = subject
+	f.lastSub = msg.Subject
+	f.lastHTML = msg.HTML
+	f.lastText = msg.Text
 	return nil
 }
 

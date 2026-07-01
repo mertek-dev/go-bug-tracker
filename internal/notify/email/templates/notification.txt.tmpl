@@ -1,0 +1,11 @@
+{{.Heading}}
+{{if .Body}}
+{{.Body}}
+{{end}}{{if .Meta}}{{range .Meta}}
+{{.Label}}: {{.Value}}{{end}}
+{{end}}{{if .ButtonURL}}
+{{if .ButtonLabel}}{{.ButtonLabel}}: {{end}}{{.ButtonURL}}
+{{end}}{{if .Footnote}}
+{{.Footnote}}
+{{end}}
+{{template "email_footer_txt" .}}

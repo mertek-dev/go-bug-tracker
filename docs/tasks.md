@@ -504,6 +504,15 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   Route selection moved from a `Set` to TanStack `rowSelection`. dnd row-drag intentionally omitted
   (issues are server-sorted). Gates green; headless-verified: render, select-all→bulk-bar swap,
   row-click nav, light+dark.
-- [ ] **Phase 4 — issue-detail redesign**: Badges + Tabs + right-rail Cards + mobile Sheet.
+- [x] **Phase 4 — issue-detail redesign**: decluttered the 983-line page. Header meta line now uses
+  shadcn **Badges** (level color-coded + status/substatus) instead of hand-rolled pills. The long
+  left-column stack is organized into **Tabs** — Stack trace (highlights + stacktrace + event-nav +
+  attachments), Breadcrumbs, Tags, Context (feature-flags + contexts grid + trace waterfall +
+  packages + extra + request/user/sdk), Grouping — with triggers shown only when that section has
+  content (`hasContext` flag; breadcrumbs/tags/grouping conditional). The Events&Users series chart +
+  action bar stay above the tabs; the right rail (Details/Comments/Activity/People/Similar) is
+  unchanged (already collapsible + mobile Drawer). Gates green; headless-verified: header badges,
+  tab switching (aria-selected + panel content), light+dark. _Right-rail Sheet swap deferred — the
+  existing Drawer works._
 - [ ] **Phase 5 — sweep remaining surfaces** (MonitorStatusBadge/SubstatusBadge/SeverityDot/Avatar/
   tables/empties/skeleton) + sonner Toaster at root + docs (`ui-style-spec.md`) + i18n.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Card } from "#/components/ui/card";
+import { RailSection } from "#/components/issue/RailSection";
 import { api, type Feedback } from "#/lib/api";
 import { relativeTime } from "#/lib/time";
 import { m } from "#/translate/messages.js";
@@ -21,11 +21,10 @@ export function IssueFeedback({ issueId }: { issueId: string }) {
 
 	if (!items || items.length === 0) return null;
 	return (
-		<section className="mt-6">
-			<h2 className="mb-2 font-medium text-sm">{m.issue_feedback()}</h2>
-			<Card className="divide-y divide-border">
+		<RailSection title={m.issue_feedback()} contentClassName="p-0">
+			<div className="divide-y divide-border/60">
 				{items.map((f) => (
-					<div key={f.id} className="px-3 py-2 text-xs">
+					<div key={f.id} className="px-4 py-2 text-xs">
 						<div className="flex items-baseline gap-2">
 							<span className="font-medium text-foreground">
 								{f.name || m.feedback_anonymous()}
@@ -44,7 +43,7 @@ export function IssueFeedback({ issueId }: { issueId: string }) {
 						</p>
 					</div>
 				))}
-			</Card>
-		</section>
+			</div>
+		</RailSection>
 	);
 }

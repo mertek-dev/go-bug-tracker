@@ -3,10 +3,10 @@
 Canonical design reference. Tokens live in `ui/src/styles.css` as Tailwind v4 `@theme` variables;
 this doc explains intent. The product is a **dense developer tool** (Sentry/Linear lineage):
 information-rich, fast, calm. Dark-first, with a light theme. Visual language follows
-**shadcn/ui (latest)**, base color **"mauve"** (near-monochrome with a subtle plum undertone):
-a light mauve-gray canvas with **white, softly-rounded cards** (light) / near-black canvas with
-slightly-lighter cards (dark), a **dark-plum primary** (inverts to light on dark), and a generous
-radius scale. Values are OKLCH from shadcn's `r/colors/mauve.json`.
+**shadcn/ui (latest)**, base color **"neutral"** (pure grayscale, zero chroma):
+a light neutral-gray canvas with **white, softly-rounded cards** (light) / near-black canvas with
+slightly-lighter cards (dark), a **near-black primary** (inverts to light gray on dark), and a
+generous radius scale. Values are OKLCH from shadcn's `r/colors/neutral.json`.
 
 ## Personality
 
@@ -17,20 +17,20 @@ Monospace is a first-class type — stacktraces, IDs, code, payloads. Motion is 
 ## Color tokens (shadcn standard vocabulary — dark-first `@theme`; light overrides under `:root[data-theme="light"]`)
 
 Token names follow shadcn/ui **exactly** so the official Sidebar/Chart/Table/Badge/Tabs/etc drop in
-unchanged. All OKLCH (shadcn "mauve"). Dark = `@theme` default; light overrides.
+unchanged. All OKLCH (shadcn "neutral" — zero chroma). Dark = `@theme` default; light overrides.
 
 | Token | Dark | Light | Role |
 |-------|------|-------|------|
-| `--color-background`        | `0.145 0.008 326` | `0.965 0.003 325.6` | app canvas |
-| `--color-card` / `--color-popover` | `0.212 0.019 322.12` | `1 0 0` (white) | cards / dialogs / menus / tooltips |
-| `--color-muted` / `--color-accent` | `0.263 0.024 320.12` | `0.93 0.005 325.6` | subtle fill / **hover** surface (NOT the brand) |
-| `--color-border` / `--color-input` | `1 0 0 / 12%` | `0.915 0.005 325.62` | borders / dividers / input outline |
-| `--color-foreground`        | `0.985 0 0` | `0.205 0.015 322` | primary text |
-| `--color-muted-foreground`  | `0.711 0.019 323.02` | `0.542 0.034 322.5` | secondary text |
-| `--color-primary`           | `0.922 0.005 325.62` | `0.212 0.019 322.12` | **brand** (dark-plum; inverts to light on dark) |
-| `--color-primary-foreground`| `0.212 0.019 322.12` | `0.985 0 0` | text on primary |
-| `--color-ring`              | `0.556 0.02 322` | `0.708 0.02 322` | focus ring |
-| `--color-sidebar*` (8)      | plum-tinted set | white-ish set | the shadcn Sidebar family |
+| `--color-background`        | `0.145 0 0` | `0.948 0 0` | app canvas |
+| `--color-card` / `--color-popover` | `0.212 0 0` | `1 0 0` (white) | cards / dialogs / menus / tooltips |
+| `--color-muted` / `--color-accent` | `0.263 0 0` | `0.93 0 0` | subtle fill / **hover** surface (NOT the brand) |
+| `--color-border` / `--color-input` | `1 0 0 / 14%` , `/ 22%` | `0.915 0 0` , `0.875 0 0` | borders / dividers / input outline |
+| `--color-foreground`        | `0.985 0 0` | `0.205 0 0` | primary text |
+| `--color-muted-foreground`  | `0.711 0 0` | `0.542 0 0` | secondary text |
+| `--color-primary`           | `0.922 0 0` | `0.212 0 0` | **brand** (near-black; inverts to light gray on dark) |
+| `--color-primary-foreground`| `0.212 0 0` | `0.985 0 0` | text on primary |
+| `--color-ring`              | `0.556 0 0` | `0.708 0 0` | focus ring |
+| `--color-sidebar*` (8)      | neutral-gray set | white-ish gray set | the shadcn Sidebar family |
 | `--chart-1..5`              | multi-hue palette | (darker variants) | chart series colors |
 
 > **Naming note:** shadcn's `accent` is a *muted hover background*, and the brand color is `primary`
@@ -38,8 +38,8 @@ unchanged. All OKLCH (shadcn "mauve"). Dark = `@theme` default; light overrides.
 > migrated to the standard vocabulary; app-specific **severity** + **code-syntax** tokens (below) are
 > kept as-is (no shadcn equivalent, no clash).
 
-Light = **white cards on a light mauve-gray canvas** (inputs/code use `bg-background` so they read as
-inset wells on the white card). Dark = slightly-lighter cards on a near-black canvas.
+Light = **white cards on a light neutral-gray canvas** (inputs/code use `bg-background` so they read
+as inset wells on the white card). Dark = slightly-lighter cards on a near-black canvas.
 
 ## Components (shadcn/ui, dashboard-01 conventions)
 

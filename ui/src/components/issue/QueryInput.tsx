@@ -352,7 +352,7 @@ export function QueryInput({
 									}}
 									onMouseEnter={() => setActive(i)}
 									className={cn(
-										"flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-sm",
+										"flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-left text-sm",
 										i === active ? "bg-accent" : "hover:bg-accent/60",
 									)}
 								>
@@ -400,7 +400,7 @@ function Chip({
 	const key = i > 0 ? token.slice(0, i) : "";
 	const val = i > 0 ? token.slice(i + 1) : token;
 	return (
-		<span className="inline-flex items-center gap-1 rounded bg-accent px-1.5 py-0.5 font-mono text-xs">
+		<span className="inline-flex items-center gap-1 rounded-sm bg-accent px-1.5 py-0.5 font-mono text-xs">
 			<button
 				type="button"
 				onClick={onEdit}

@@ -1,6 +1,6 @@
 import { Flag } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Card } from "#/components/ui/card";
+import { RailSection } from "#/components/issue/RailSection";
 import { api, type SuspectFlag } from "#/lib/api";
 import { relativeTime } from "#/lib/time";
 import { m } from "#/translate/messages.js";
@@ -34,13 +34,12 @@ export function SuspectFlags({ issueId }: { issueId: string }) {
 
 	if (!items || items.length === 0) return null;
 	return (
-		<section className="mt-6">
-			<h2 className="mb-2 font-medium text-sm">{m.issue_suspect_flags()}</h2>
-			<Card className="divide-y divide-border">
+		<RailSection title={m.issue_suspect_flags()} contentClassName="p-0">
+			<div className="divide-y divide-border/60">
 				{items.map((f) => (
 					<div
 						key={`${f.flag}-${f.changed_at}`}
-						className="flex items-start gap-2 px-3 py-2 text-xs"
+						className="flex items-start gap-2 px-4 py-2 text-xs"
 					>
 						<Flag className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 						<div className="min-w-0 flex-1">
@@ -57,7 +56,7 @@ export function SuspectFlags({ issueId }: { issueId: string }) {
 						</div>
 					</div>
 				))}
-			</Card>
-		</section>
+			</div>
+		</RailSection>
 	);
 }

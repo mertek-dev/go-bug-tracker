@@ -1,8 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Gauge } from "lucide-react";
 import { useEffect, useState } from "react";
+import { EmptyState } from "#/components/EmptyState";
 import { PageHeader } from "#/components/PageHeader";
 import { Spinner } from "#/components/ui/spinner";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "#/components/ui/table";
 import { ApiError, api, type TxStat } from "#/lib/api";
+import { cn } from "#/lib/cn";
 import { formatDuration } from "#/lib/format";
 import { useProject } from "#/lib/useProject";
 import { m } from "#/translate/messages.js";
@@ -42,7 +53,7 @@ function PerformancePage() {
 				crumbs={[
 					{ label: m.nav_projects(), to: "/projects" },
 					{
-						label: project?.name ?? projectId,
+						label: project?.name,
 						to: "/projects/$projectId",
 						params: { projectId },
 					},
@@ -57,35 +68,29 @@ function PerformancePage() {
 					<Spinner />
 				</div>
 			) : stats.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
-					<h2 className="font-medium">{m.perf_empty_title()}</h2>
-					<p className="mt-1 max-w-sm text-muted-foreground text-sm">
-						{m.perf_empty_desc()}
-					</p>
-				</div>
+				<EmptyState
+					icon={Gauge}
+					title={m.perf_empty_title()}
+					description={m.perf_empty_desc()}
+				/>
 			) : (
-				<div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
-					<table className="w-full text-sm">
-						<thead>
-							<tr className="border-border border-b bg-accent/40 text-[11px] text-muted-foreground uppercase tracking-wide">
-								<th className="px-3 py-2 text-left font-medium">
-									{m.perf_col_transaction()}
-								</th>
+				<div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>{m.perf_col_transaction()}</TableHead>
 								<Th>{m.perf_col_count()}</Th>
 								<Th>{m.perf_col_p50()}</Th>
 								<Th>{m.perf_col_p75()}</Th>
 								<Th>{m.perf_col_p95()}</Th>
 								<Th>{m.perf_col_p99()}</Th>
 								<Th>{m.perf_col_tpm()}</Th>
-							</tr>
-						</thead>
-						<tbody>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
 							{stats.map((t) => (
-								<tr
-									key={t.transaction}
-									className="border-border border-b last:border-b-0 hover:bg-accent/30"
-								>
-									<td className="px-3 py-2">
+								<TableRow key={t.transaction}>
+									<TableCell>
 										<div className="truncate font-medium font-mono">
 											{t.transaction}
 										</div>
@@ -94,7 +99,7 @@ function PerformancePage() {
 												{t.op}
 											</div>
 										) : null}
-									</td>
+									</TableCell>
 									<Td>{t.count.toLocaleString()}</Td>
 									<Td>{formatDuration(t.p50)}</Td>
 									<Td>{formatDuration(t.p75)}</Td>
@@ -103,10 +108,10 @@ function PerformancePage() {
 									</Td>
 									<Td>{formatDuration(t.p99)}</Td>
 									<Td>{t.tpm.toFixed(2)}</Td>
-								</tr>
+								</TableRow>
 							))}
-						</tbody>
-					</table>
+						</TableBody>
+					</Table>
 				</div>
 			)}
 		</div>
@@ -114,7 +119,7 @@ function PerformancePage() {
 }
 
 function Th({ children }: { children: React.ReactNode }) {
-	return <th className="px-3 py-2 text-right font-medium">{children}</th>;
+	return <TableHead className="text-right">{children}</TableHead>;
 }
 
 function Td({
@@ -125,10 +130,10 @@ function Td({
 	className?: string;
 }) {
 	return (
-		<td
-			className={`tabular px-3 py-2 text-right text-muted-foreground ${className ?? ""}`}
+		<TableCell
+			className={cn("text-right text-muted-foreground tabular", className)}
 		>
 			{children}
-		</td>
+		</TableCell>
 	);
 }

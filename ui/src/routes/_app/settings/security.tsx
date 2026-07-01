@@ -79,7 +79,7 @@ function SessionsCard() {
 										{s.user_agent || m.settings_session_unknown()}
 									</span>
 									{s.current ? (
-										<span className="whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+										<span className="whitespace-nowrap rounded-sm bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
 											{m.settings_session_current()}
 										</span>
 									) : null}
@@ -296,7 +296,7 @@ function TwoFactorCard() {
 							height={180}
 						/>
 					) : null}
-					<code className="block break-all rounded border border-border bg-background px-2 py-1 font-mono text-foreground text-xs">
+					<code className="block break-all rounded-sm border border-border bg-background px-2 py-1 font-mono text-foreground text-xs">
 						{enroll.secret}
 					</code>
 					<TotpInput value={code} onChange={setCode} />

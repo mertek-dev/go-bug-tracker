@@ -26,6 +26,7 @@ import { IssueFeedback } from "#/components/issue/IssueFeedback";
 import { IssuePeople } from "#/components/issue/IssuePeople";
 import { IssueSeriesChart } from "#/components/issue/IssueSeriesChart";
 import { PriorityControl } from "#/components/issue/PriorityControl";
+import { RailSection } from "#/components/issue/RailSection";
 import { RawEventDialog } from "#/components/issue/RawEventDialog";
 import { SimilarIssues } from "#/components/issue/SimilarIssues";
 import { Sparkline } from "#/components/issue/Sparkline";
@@ -52,7 +53,6 @@ import {
 } from "#/components/ui/dropdown-menu";
 import { Input } from "#/components/ui/input";
 import { FullscreenSpinner } from "#/components/ui/spinner";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { Tooltip } from "#/components/ui/tooltip";
 import {
 	ApiError,
@@ -246,60 +246,49 @@ function IssueDetailPage() {
 	);
 	const resolved = issue.status === "resolved";
 	const ignored = issue.status === "ignored";
-	// Whether the Context tab has anything to show (contexts / request / user /
-	// sdk / packages / extra data / feature flags).
-	const hasContext =
-		Object.keys(otherContexts).length > 0 ||
-		!!request ||
-		!!user ||
-		!!sdk ||
-		(!!modules && Object.keys(modules).length > 0) ||
-		(!!extra && Object.keys(extra).length > 0) ||
-		flagEvals.length > 0;
 
 	// Sidebar content is shared by the desktop column and the mobile Drawer
 	// (only one is mounted at a time, chosen by viewport).
 	const sidebarContent = (
 		<>
-			<section className="mt-6">
-				<h2 className="mb-2 font-medium text-sm">{m.issue_details()}</h2>
-				<Card className="space-y-3 p-3 text-xs">
-					<div>
-						<div className="text-muted-foreground">{m.issue_last_seen()}</div>
-						<div className="mt-0.5 font-medium text-foreground text-sm">
-							{relativeTime(issue.last_seen)}
-						</div>
-						{issue.last_release ? (
-							<div className="mt-0.5 truncate text-muted-foreground">
-								{m.issue_in_release({ release: issue.last_release })}
-							</div>
-						) : null}
+			<RailSection
+				title={m.issue_details()}
+				contentClassName="space-y-3 text-xs"
+			>
+				<div>
+					<div className="text-muted-foreground">{m.issue_last_seen()}</div>
+					<div className="mt-0.5 font-medium text-foreground text-sm">
+						{relativeTime(issue.last_seen)}
 					</div>
-					<div>
-						<div className="text-muted-foreground">{m.issue_first_seen()}</div>
-						<div className="mt-0.5 font-medium text-foreground text-sm">
-							{relativeTime(issue.first_seen)}
-						</div>
-						{issue.first_release ? (
-							<div className="mt-0.5 truncate text-muted-foreground">
-								{m.issue_in_release({ release: issue.first_release })}
-							</div>
-						) : null}
-					</div>
-					{stats.length > 0 ? (
-						<div className="border-border border-t pt-2.5">
-							<div className="text-muted-foreground">{m.issue_volume()}</div>
-							<Sparkline buckets={stats} className="mt-1.5" />
+					{issue.last_release ? (
+						<div className="mt-0.5 truncate text-muted-foreground">
+							{m.issue_in_release({ release: issue.last_release })}
 						</div>
 					) : null}
-				</Card>
-			</section>
+				</div>
+				<div>
+					<div className="text-muted-foreground">{m.issue_first_seen()}</div>
+					<div className="mt-0.5 font-medium text-foreground text-sm">
+						{relativeTime(issue.first_seen)}
+					</div>
+					{issue.first_release ? (
+						<div className="mt-0.5 truncate text-muted-foreground">
+							{m.issue_in_release({ release: issue.first_release })}
+						</div>
+					) : null}
+				</div>
+				{stats.length > 0 ? (
+					<div className="border-border border-t pt-2.5">
+						<div className="text-muted-foreground">{m.issue_volume()}</div>
+						<Sparkline buckets={stats} className="mt-1.5" />
+					</div>
+				) : null}
+			</RailSection>
 
 			<IssueComments issueId={issueId} />
 
 			{activity.length > 0 ? (
-				<section className="mt-6">
-					<h2 className="mb-2 font-medium text-sm">{m.issue_activity()}</h2>
+				<RailSection title={m.issue_activity()}>
 					<ul className="space-y-2">
 						{activity.map((a) => (
 							<li
@@ -319,14 +308,13 @@ function IssueDetailPage() {
 							</li>
 						))}
 					</ul>
-				</section>
+				</RailSection>
 			) : null}
 
 			{people ? (
-				<section className="mt-6">
-					<h2 className="mb-2 font-medium text-sm">{m.issue_people()}</h2>
+				<RailSection title={m.issue_people()}>
 					<IssuePeople people={people} />
-				</section>
+				</RailSection>
 			) : null}
 
 			<IssueFeedback issueId={issueId} />
@@ -345,7 +333,7 @@ function IssueDetailPage() {
 				items={[
 					{ label: m.nav_projects(), to: "/projects" },
 					{
-						label: project?.name ?? projectId,
+						label: project?.name,
 						to: "/projects/$projectId",
 						params: { projectId },
 					},
@@ -353,10 +341,10 @@ function IssueDetailPage() {
 				]}
 			/>
 
-			<header className="mt-3">
+			<Card className="mt-3 p-4">
 				{/* Title + headline stats. Mirrors Sentry's issue header: big type on
 				    the left, lifetime Events/Users totals on the right. */}
-				<div className="flex items-start justify-between gap-6">
+				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
 					<div className="min-w-0">
 						<h1 className="truncate font-semibold text-foreground text-xl">
 							{issue.type}
@@ -375,31 +363,38 @@ function IssueDetailPage() {
 								</span>
 							</div>
 						) : null}
-						<div className="mt-2 flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
+						{/* Badges + #id stay on one line; the culprit wraps to its own
+						    full-width line on mobile (so it's fully readable) and sits inline
+						    after the status on desktop. Tighter gaps on mobile. */}
+						<div className="mt-2 flex flex-wrap items-center gap-1.5 text-muted-foreground text-xs sm:gap-2">
 							<Badge
 								variant="outline"
-								className={cn("capitalize", levelColor(issue.level))}
+								className={cn("shrink-0 capitalize", levelColor(issue.level))}
 							>
 								{issue.level}
 							</Badge>
-							<Badge variant="secondary">{statusWord(issue)}</Badge>
+							<Badge variant="secondary" className="shrink-0">
+								{statusWord(issue)}
+							</Badge>
 							{issue.culprit ? (
-								<span className="truncate font-mono">{issue.culprit}</span>
+								<span className="order-last w-full min-w-0 truncate font-mono sm:order-none sm:w-auto">
+									{issue.culprit}
+								</span>
 							) : null}
 							<span className="tabular shrink-0">#{issue.short_id}</span>
 						</div>
 						{resolved && issue.resolved_in_release ? (
 							<div className="mt-1.5">
-								<span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-medium text-success text-xs">
+								<Badge className="gap-1 border-transparent bg-success/15 text-success">
 									<Check className="size-3" />
 									{m.issue_resolved_in_release({
 										release: issue.resolved_in_release,
 									})}
-								</span>
+								</Badge>
 							</div>
 						) : null}
 					</div>
-					<div className="flex shrink-0 gap-6 text-right">
+					<div className="flex shrink-0 gap-6 sm:text-right">
 						<HeaderStat
 							label={m.issue_events_total()}
 							value={formatCompact(issue.times_seen)}
@@ -414,18 +409,28 @@ function IssueDetailPage() {
 				{/* Action bar. Two button variants only: `default` for the primary
 				    Resolve action, `secondary` for everything else. Priority +
 				    assignee are dedicated controls (not buttons). */}
-				<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-border border-t border-b py-3">
+				<div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-border border-t pt-4">
 					<div className="flex flex-wrap items-center gap-2">
+						{/* Resolve/Unresolve + Archive + subscribe bell stay on one line
+						    together (this cluster never wraps); only Mark reviewed may wrap
+						    below on narrow screens. */}
+						<div className="flex items-center gap-2">
 						{resolved ? (
-							<Button
-								variant="default"
-								size="sm"
-								disabled={busy}
-								onClick={() => act(() => api.unmuteIssue(issue.id))}
-							>
-								<Check className="size-4" />
-								{m.issue_unresolve()}
-							</Button>
+							// Resolved: a green status label, then an Unresolve button beside it.
+							<>
+								<span className="inline-flex items-center gap-1.5 font-medium text-success text-sm">
+									<Check className="size-4" />
+									{m.issue_status_resolved()}
+								</span>
+								<Button
+									variant="outline"
+									size="sm"
+									disabled={busy}
+									onClick={() => act(() => api.unmuteIssue(issue.id))}
+								>
+									{m.issue_unresolve()}
+								</Button>
+							</>
 						) : (
 							// Split button: primary resolve + a caret for "resolve in
 							// next release" (both `default` variant — at most two variants).
@@ -484,10 +489,22 @@ function IssueDetailPage() {
 						) : (
 							<DropdownMenu>
 								<DropdownMenuTrigger asChild>
-									<Button variant="secondary" size="sm" disabled={busy}>
+									<Button
+										variant="secondary"
+										size="sm"
+										disabled={busy}
+										aria-label={m.issue_archive()}
+										// Mobile: square icon button matching the subscribe bell's
+										// icon-sm (size-8); desktop restores the labelled sm width.
+										className="max-sm:w-8 max-sm:px-0!"
+									>
 										<EyeOff className="size-4" />
-										{m.issue_archive()}
-										<ChevronDown className="size-3.5 text-muted-foreground" />
+										{/* Icon-only on mobile to keep the action cluster from
+										    overflowing; label + caret return at sm. */}
+										<span className="hidden sm:inline">
+											{m.issue_archive()}
+										</span>
+										<ChevronDown className="hidden size-3.5 text-muted-foreground sm:inline" />
 									</Button>
 								</DropdownMenuTrigger>
 								<DropdownMenuContent align="start">
@@ -553,6 +570,7 @@ function IssueDetailPage() {
 								</Button>
 							</Tooltip>
 						) : null}
+						</div>
 						{issue.substatus === "new" ? (
 							<Button
 								variant="secondary"
@@ -565,28 +583,20 @@ function IssueDetailPage() {
 							</Button>
 						) : null}
 					</div>
-					<div className="flex items-center gap-4">
-						<div className="flex items-center gap-2">
-							<span className="text-muted-foreground text-xs">
-								{m.issue_set_priority()}
-							</span>
-							<PriorityControl
-								priority={issue.priority}
-								disabled={busy}
-								onChange={(p) => act(() => api.setPriority(issue.id, p))}
-							/>
-						</div>
-						<div className="flex items-center gap-2">
-							<span className="text-muted-foreground text-xs">
-								{m.issue_assignee()}
-							</span>
-							<AssigneePicker
-								assigneeId={issue.assignee_id}
-								users={users}
-								disabled={busy}
-								onChange={(id) => assign(id ?? "")}
-							/>
-						</div>
+					<div className="flex items-center gap-2">
+						<PriorityControl
+							priority={issue.priority}
+							disabled={busy}
+							showLabel
+							onChange={(p) => act(() => api.setPriority(issue.id, p))}
+						/>
+						<AssigneePicker
+							assigneeId={issue.assignee_id}
+							users={users}
+							disabled={busy}
+							showLabel
+							onChange={(id) => assign(id ?? "")}
+						/>
 						{/* Mobile only: opens the details Drawer. On desktop the toggle is
 						    pinned to the sidebar itself (top-left), rendered below. */}
 						{!isDesktop ? (
@@ -603,7 +613,7 @@ function IssueDetailPage() {
 						) : null}
 					</div>
 				</div>
-			</header>
+			</Card>
 
 			{/* Two columns on large screens: detail content on the left, a Sentry-
 			    style metadata/activity sidebar on the right. The sidebar is an inline,
@@ -615,254 +625,213 @@ function IssueDetailPage() {
 						headerClass={!sidebarOpen ? "pr-6" : ""}
 					/>
 
-					<Tabs defaultValue="stacktrace" className="mt-6">
-						<TabsList>
-							<TabsTrigger value="stacktrace">
-								{m.issue_stacktrace()}
-							</TabsTrigger>
-							{breadcrumbs.length > 0 ? (
-								<TabsTrigger value="breadcrumbs">
-									{m.issue_breadcrumbs()}
-								</TabsTrigger>
-							) : null}
-							{tagDist.length > 0 ? (
-								<TabsTrigger value="tags">{m.issue_tags()}</TabsTrigger>
-							) : null}
-							{hasContext ? (
-								<TabsTrigger value="context">{m.issue_context()}</TabsTrigger>
-							) : null}
-							{event?.grouping ? (
-								<TabsTrigger value="grouping">{m.issue_grouping()}</TabsTrigger>
-							) : null}
-						</TabsList>
+					{event ? (
+						<Highlights data={event.data} paths={project?.highlights?.paths} />
+					) : null}
 
-						<TabsContent value="stacktrace" className="mt-4 space-y-6">
+					<Card className="mt-6">
+						<div className="flex items-center gap-3 border-border border-b px-4 py-2.5">
+							<h2 className="font-medium text-sm">{m.issue_stacktrace()}</h2>
 							{event ? (
-								<Highlights
-									data={event.data}
-									paths={project?.highlights?.paths}
-								/>
+								<RawEventDialog data={event.data} eventId={event.event_id} />
 							) : null}
-
-							<section>
-								<div className="mb-3 flex items-center gap-3">
-									<h2 className="font-medium text-sm">
-										{m.issue_stacktrace()}
-									</h2>
-
-									{event ? (
-										<RawEventDialog
-											data={event.data}
-											eventId={event.event_id}
-										/>
-									) : null}
-
-									<div className="flex items-center gap-2 ml-auto">
-										{event?.neighbors && event.neighbors.total > 1 ? (
-											<div className="flex items-center gap-1">
-												<EventNavButton
-													label={m.issue_event_oldest()}
-													disabled={!event.neighbors.older_id}
-													onClick={() => goEvent(event.neighbors?.oldest_id)}
-												>
-													<ChevronsLeft className="size-4" />
-												</EventNavButton>
-												<EventNavButton
-													label={m.issue_event_older()}
-													disabled={!event.neighbors.older_id}
-													onClick={() => goEvent(event.neighbors?.older_id)}
-												>
-													<ChevronLeft className="size-4" />
-												</EventNavButton>
-												<span className="px-1 text-muted-foreground text-xs tabular-nums">
-													{m.issue_event_position({
-														index: event.neighbors.index,
-														total: event.neighbors.total,
-													})}
-												</span>
-												<EventNavButton
-													label={m.issue_event_newer()}
-													disabled={!event.neighbors.newer_id}
-													onClick={() => goEvent(event.neighbors?.newer_id)}
-												>
-													<ChevronRight className="size-4" />
-												</EventNavButton>
-												<EventNavButton
-													label={m.issue_event_latest()}
-													disabled={!event.neighbors.newer_id}
-													onClick={() => goEvent(event.neighbors?.latest_id)}
-												>
-													<ChevronsRight className="size-4" />
-												</EventNavButton>
-											</div>
-										) : null}
+							<div className="ml-auto flex items-center gap-2">
+								{event?.neighbors && event.neighbors.total > 1 ? (
+									<div className="flex items-center gap-1">
+										<EventNavButton
+											label={m.issue_event_oldest()}
+											disabled={!event.neighbors.older_id}
+											onClick={() => goEvent(event.neighbors?.oldest_id)}
+										>
+											<ChevronsLeft className="size-4" />
+										</EventNavButton>
+										<EventNavButton
+											label={m.issue_event_older()}
+											disabled={!event.neighbors.older_id}
+											onClick={() => goEvent(event.neighbors?.older_id)}
+										>
+											<ChevronLeft className="size-4" />
+										</EventNavButton>
+										<span className="px-1 text-muted-foreground text-xs tabular-nums">
+											{m.issue_event_position({
+												index: event.neighbors.index,
+												total: event.neighbors.total,
+											})}
+										</span>
+										<EventNavButton
+											label={m.issue_event_newer()}
+											disabled={!event.neighbors.newer_id}
+											onClick={() => goEvent(event.neighbors?.newer_id)}
+										>
+											<ChevronRight className="size-4" />
+										</EventNavButton>
+										<EventNavButton
+											label={m.issue_event_latest()}
+											disabled={!event.neighbors.newer_id}
+											onClick={() => goEvent(event.neighbors?.latest_id)}
+										>
+											<ChevronsRight className="size-4" />
+										</EventNavButton>
 									</div>
-								</div>
-								{exceptions.length > 0 ? (
-									<Stacktrace
-										exceptions={exceptions}
-										codeMapping={project?.code_mapping}
-									/>
-								) : (
-									<p className="text-muted-foreground text-sm">
-										{m.issue_no_event()}
-									</p>
+								) : null}
+							</div>
+						</div>
+						<div className="p-4">
+							{exceptions.length > 0 ? (
+								<Stacktrace
+									exceptions={exceptions}
+									codeMapping={project?.code_mapping}
+								/>
+							) : (
+								<p className="text-muted-foreground text-sm">
+									{m.issue_no_event()}
+								</p>
+							)}
+						</div>
+					</Card>
+
+					{event?.event_id ? (
+						<EventAttachments projectId={projectId} eventId={event.event_id} />
+					) : null}
+
+					{breadcrumbs.length > 0 ? (
+						<BreadcrumbList breadcrumbs={breadcrumbs} />
+					) : null}
+
+					{tagDist.length > 0 ? (
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">{m.issue_tags()}</h2>
+							<TagDistribution tags={tagDist} />
+						</section>
+					) : null}
+
+					{event?.grouping ? (
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">{m.issue_grouping()}</h2>
+							<GroupingInfoPanel grouping={event.grouping} />
+						</section>
+					) : null}
+
+					<FeatureFlags flags={flagEvals} />
+
+					{Object.keys(otherContexts).length > 0 ? (
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">{m.issue_context()}</h2>
+							<div className="grid gap-3 sm:grid-cols-2">
+								{orderContextEntries(Object.entries(otherContexts)).map(
+									([name, fields]) => (
+										<Card key={name} className="p-3">
+											<div className="mb-1 font-medium text-xs capitalize">
+												{contextTitle(name)}
+											</div>
+											<dl className="space-y-0.5">
+												{Object.entries(fields)
+													.filter(([k]) => k !== "type")
+													.map(([k, v]) => (
+														<div
+															key={k}
+															className="flex justify-between gap-2 text-xs"
+														>
+															<dt className="text-muted-foreground">
+																{humanizeKey(k)}
+															</dt>
+															<dd className="truncate font-mono text-foreground">
+																{formatContextValue(k, v)}
+															</dd>
+														</div>
+													))}
+											</dl>
+										</Card>
+									),
 								)}
-							</section>
+							</div>
+						</section>
+					) : null}
 
-							{event?.event_id ? (
-								<EventAttachments
-									projectId={projectId}
-									eventId={event.event_id}
-								/>
-							) : null}
-						</TabsContent>
+					{traceId ? (
+						<TraceWaterfall projectId={projectId} traceId={traceId} />
+					) : null}
 
-						<TabsContent value="tags" className="mt-4">
-							{tagDist.length > 0 ? <TagDistribution tags={tagDist} /> : null}
-						</TabsContent>
+					{modules && Object.keys(modules).length > 0 ? (
+						<PackagesSection modules={modules} />
+					) : null}
 
-						<TabsContent value="grouping" className="mt-4">
-							{event?.grouping ? (
-								<GroupingInfoPanel grouping={event.grouping} />
-							) : null}
-						</TabsContent>
+					{extra && Object.keys(extra).length > 0 ? (
+						<section className="mt-6">
+							<h2 className="mb-2 font-medium text-sm">
+								{m.issue_additional_data()}
+							</h2>
+							<Card className="p-3">
+								<dl className="space-y-2">
+									{Object.entries(extra).map(([k, v]) => (
+										<div key={k} className="text-xs">
+											<dt className="text-muted-foreground">{k}</dt>
+											<dd className="mt-0.5 break-words font-mono text-foreground">
+												{typeof v === "object" && v !== null ? (
+													<pre className="overflow-x-auto whitespace-pre-wrap">
+														{JSON.stringify(v, null, 2)}
+													</pre>
+												) : (
+													String(v)
+												)}
+											</dd>
+										</div>
+									))}
+								</dl>
+							</Card>
+						</section>
+					) : null}
 
-						<TabsContent value="breadcrumbs" className="mt-4">
-							{breadcrumbs.length > 0 ? (
-								<BreadcrumbList breadcrumbs={breadcrumbs} />
-							) : null}
-						</TabsContent>
-
-						<TabsContent value="context" className="mt-4 space-y-6">
-							<FeatureFlags flags={flagEvals} />
-
-							{Object.keys(otherContexts).length > 0 ? (
-								<section className="mt-6">
-									<h2 className="mb-2 font-medium text-sm">
-										{m.issue_context()}
-									</h2>
-									<div className="grid gap-3 sm:grid-cols-2">
-										{orderContextEntries(Object.entries(otherContexts)).map(
-											([name, fields]) => (
-												<Card key={name} className="p-3">
-													<div className="mb-1 font-medium text-xs capitalize">
-														{contextTitle(name)}
-													</div>
-													<dl className="space-y-0.5">
-														{Object.entries(fields)
-															.filter(([k]) => k !== "type")
-															.map(([k, v]) => (
-																<div
-																	key={k}
-																	className="flex justify-between gap-2 text-xs"
-																>
-																	<dt className="text-muted-foreground">
-																		{humanizeKey(k)}
-																	</dt>
-																	<dd className="truncate font-mono text-foreground">
-																		{formatContextValue(k, v)}
-																	</dd>
-																</div>
-															))}
-													</dl>
-												</Card>
-											),
-										)}
+					{request || user || sdk ? (
+						<section className="mt-6 grid gap-3 sm:grid-cols-2">
+							{sdk?.name ? (
+								<Card className="p-3">
+									<div className="mb-1 font-medium text-xs">
+										{m.issue_sdk()}
 									</div>
-								</section>
+									<div className="font-mono text-foreground text-xs">
+										{sdk.name}
+										{sdk.version ? ` ${sdk.version}` : ""}
+									</div>
+								</Card>
 							) : null}
-
-							{traceId ? (
-								<TraceWaterfall projectId={projectId} traceId={traceId} />
+							{request ? (
+								<Card className="p-3">
+									<div className="mb-1 font-medium text-xs">
+										{m.issue_request()}
+									</div>
+									<div className="break-all font-mono text-foreground text-xs">
+										{request.method ? `${request.method} ` : ""}
+										{request.url}
+									</div>
+								</Card>
 							) : null}
-
-							{modules && Object.keys(modules).length > 0 ? (
-								<PackagesSection modules={modules} />
-							) : null}
-
-							{extra && Object.keys(extra).length > 0 ? (
-								<section className="mt-6">
-									<h2 className="mb-2 font-medium text-sm">
-										{m.issue_additional_data()}
-									</h2>
-									<Card className="p-3">
-										<dl className="space-y-2">
-											{Object.entries(extra).map(([k, v]) => (
-												<div key={k} className="text-xs">
-													<dt className="text-muted-foreground">{k}</dt>
-													<dd className="mt-0.5 break-words font-mono text-foreground">
-														{typeof v === "object" && v !== null ? (
-															<pre className="overflow-x-auto whitespace-pre-wrap">
-																{JSON.stringify(v, null, 2)}
-															</pre>
-														) : (
-															String(v)
-														)}
-													</dd>
-												</div>
-											))}
-										</dl>
-									</Card>
-								</section>
-							) : null}
-
-							{request || user || sdk ? (
-								<section className="mt-6 grid gap-3 sm:grid-cols-2">
-									{sdk?.name ? (
-										<Card className="p-3">
-											<div className="mb-1 font-medium text-xs">
-												{m.issue_sdk()}
-											</div>
-											<div className="font-mono text-foreground text-xs">
-												{sdk.name}
-												{sdk.version ? ` ${sdk.version}` : ""}
-											</div>
-										</Card>
+							{user ? (
+								<Card className="p-3">
+									<div className="mb-1 font-medium text-xs">
+										{m.issue_user()}
+									</div>
+									<div className="font-mono text-foreground text-xs">
+										{user.email ||
+											user.username ||
+											user.id ||
+											user.ip_address ||
+											"—"}
+									</div>
+									{user.geo && (user.geo.country_name || user.geo.city) ? (
+										<div className="mt-1 text-muted-foreground text-xs">
+											{[user.geo.city, user.geo.region, user.geo.country_name]
+												.filter(Boolean)
+												.join(", ")}
+											{user.geo.country_code
+												? ` (${user.geo.country_code})`
+												: ""}
+										</div>
 									) : null}
-									{request ? (
-										<Card className="p-3">
-											<div className="mb-1 font-medium text-xs">
-												{m.issue_request()}
-											</div>
-											<div className="break-all font-mono text-foreground text-xs">
-												{request.method ? `${request.method} ` : ""}
-												{request.url}
-											</div>
-										</Card>
-									) : null}
-									{user ? (
-										<Card className="p-3">
-											<div className="mb-1 font-medium text-xs">
-												{m.issue_user()}
-											</div>
-											<div className="font-mono text-foreground text-xs">
-												{user.email ||
-													user.username ||
-													user.id ||
-													user.ip_address ||
-													"—"}
-											</div>
-											{user.geo && (user.geo.country_name || user.geo.city) ? (
-												<div className="mt-1 text-muted-foreground text-xs">
-													{[
-														user.geo.city,
-														user.geo.region,
-														user.geo.country_name,
-													]
-														.filter(Boolean)
-														.join(", ")}
-													{user.geo.country_code
-														? ` (${user.geo.country_code})`
-														: ""}
-												</div>
-											) : null}
-										</Card>
-									) : null}
-								</section>
+								</Card>
 							) : null}
-						</TabsContent>
-					</Tabs>
+						</section>
+					) : null}
 				</div>
 
 				{/* Desktop: an inline, width-animated collapsible column. Mobile: a
@@ -890,7 +859,7 @@ function IssueDetailPage() {
 							)}
 							aria-hidden={!sidebarOpen}
 						>
-							<div className="h-full w-[22rem] border-border border-l pb-10 pl-6 [&>:first-child]:mt-0">
+							<div className="h-full w-[22rem] border-border border-l p-6 [&>:first-child]:mt-0">
 								{sidebarContent}
 							</div>
 						</aside>

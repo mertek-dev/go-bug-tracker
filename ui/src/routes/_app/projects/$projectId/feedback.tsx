@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
+import { EmptyState } from "#/components/EmptyState";
 import { PageHeader } from "#/components/PageHeader";
 import { Card } from "#/components/ui/card";
 import { Spinner } from "#/components/ui/spinner";
@@ -43,7 +45,7 @@ function FeedbackPage() {
 				crumbs={[
 					{ label: m.nav_projects(), to: "/projects" },
 					{
-						label: project?.name ?? projectId,
+						label: project?.name,
 						to: "/projects/$projectId",
 						params: { projectId },
 					},
@@ -57,12 +59,11 @@ function FeedbackPage() {
 					<Spinner />
 				</div>
 			) : items.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
-					<h2 className="font-medium">{m.feedback_empty_title()}</h2>
-					<p className="mt-1 max-w-sm text-muted-foreground text-sm">
-						{m.feedback_empty_desc()}
-					</p>
-				</div>
+				<EmptyState
+					icon={MessageSquare}
+					title={m.feedback_empty_title()}
+					description={m.feedback_empty_desc()}
+				/>
 			) : (
 				<div className="max-w-2xl space-y-2">
 					{items.map((f) => (

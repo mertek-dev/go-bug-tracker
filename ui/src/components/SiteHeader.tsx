@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { Separator } from "#/components/ui/separator";
 import { SidebarTrigger } from "#/components/ui/sidebar";
+import { Skeleton } from "#/components/ui/skeleton";
 import { cn } from "#/lib/cn";
 import { useHeader } from "#/stores/header";
 
@@ -11,14 +12,17 @@ import { useHeader } from "#/stores/header";
 export function SiteHeader() {
 	const crumbs = useHeader((s) => s.crumbs);
 	return (
-		<header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-border border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+		<header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-border border-b bg-card px-3">
 			<SidebarTrigger className="-ml-1" />
 			<Separator
 				orientation="vertical"
 				className="mr-1 data-[orientation=vertical]:h-4"
 			/>
 			<h1
-				aria-label={crumbs.map((c) => c.label).join(" / ")}
+				aria-label={crumbs
+					.map((c) => c.label)
+					.filter(Boolean)
+					.join(" / ")}
 				className="flex min-w-0 items-center gap-1.5 font-semibold text-sm"
 			>
 				{crumbs.map((c, i) => {
@@ -32,7 +36,9 @@ export function SiteHeader() {
 							{i > 0 ? (
 								<ChevronRight className="size-3.5 shrink-0 font-normal text-muted-foreground/50" />
 							) : null}
-							{c.to && !last ? (
+							{!c.label ? (
+								<Skeleton className="h-4 w-24 rounded-sm" />
+							) : c.to && !last ? (
 								<Link
 									to={c.to}
 									params={c.params}

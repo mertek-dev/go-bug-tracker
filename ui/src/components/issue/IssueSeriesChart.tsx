@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { Bars } from "#/components/issue/Bars";
-import { Button } from "#/components/ui/button";
-import { Card } from "#/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import { api, type IssueSeries } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { m } from "#/translate/messages.js";
 
+// Compact labels ("24h"…"30d") so the segmented control fits on mobile; the
+// long "Last 24 hours" phrasing stays in the DateRangeMenu dropdown.
 const PERIODS: { minutes: number; label: () => string }[] = [
-	{ minutes: 1440, label: () => m.period_24h() },
-	{ minutes: 10080, label: () => m.period_7d() },
-	{ minutes: 20160, label: () => m.period_14d() },
-	{ minutes: 43200, label: () => m.period_30d() },
+	{ minutes: 1440, label: () => m.period_short_24h() },
+	{ minutes: 10080, label: () => m.period_short_7d() },
+	{ minutes: 20160, label: () => m.period_short_14d() },
+	{ minutes: 43200, label: () => m.period_short_30d() },
 ];
 
 // Per-issue events + distinct-users-affected over a selectable window. On wide
@@ -49,45 +51,58 @@ export function IssueSeriesChart({
 		<section className="mt-6">
 			<div
 				className={cn(
-					"mb-3 flex items-center justify-between gap-3",
+					"mb-3 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3",
 					headerClass,
 				)}
 			>
 				<h2 className="font-medium text-sm">{m.issue_series_title()}</h2>
-				<div className="flex gap-1 rounded-md border border-border p-0.5">
+				<ToggleGroup
+					type="single"
+					variant="outline"
+					size="sm"
+					value={String(minutes)}
+					onValueChange={(v) => v && setMinutes(Number(v))}
+					className="max-w-full flex-wrap"
+				>
 					{PERIODS.map((p) => (
-						<Button
+						<ToggleGroupItem
 							key={p.minutes}
-							size="sm"
-							variant={p.minutes === minutes ? "secondary" : "ghost"}
-							className="h-6 px-2 text-[11px]"
-							onClick={() => setMinutes(p.minutes)}
+							value={String(p.minutes)}
+							className="bg-card px-2.5 text-[11px]"
 						>
 							{p.label()}
-						</Button>
+						</ToggleGroupItem>
 					))}
-				</div>
+				</ToggleGroup>
 			</div>
 			<div className="grid gap-4 lg:grid-cols-2">
-				<Card className="p-3">
-					<div className="mb-1 text-muted-foreground text-xs">
-						{m.issue_series_events()}
-					</div>
-					<Bars slots={eventSlots} daily={daily} heightPx={104} axes />
+				<Card className="gap-2 py-4">
+					<CardHeader className="pb-0">
+						<CardTitle className="font-normal text-muted-foreground text-xs">
+							{m.issue_series_events()}
+						</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<Bars slots={eventSlots} daily={daily} heightPx={104} axes />
+					</CardContent>
 				</Card>
-				<Card className="p-3">
-					<div className="mb-1 text-muted-foreground text-xs">
-						{m.issue_series_users()}
-						{totalUsers > 0 ? ` · ${totalUsers.toLocaleString()}` : ""}
-					</div>
-					<Bars
-						slots={userSlots}
-						daily={daily}
-						heightPx={104}
-						axes
-						color="var(--color-success)"
-						countLabel={(n) => m.issue_series_user_count({ count: n })}
-					/>
+				<Card className="gap-2 py-4">
+					<CardHeader className="pb-0">
+						<CardTitle className="font-normal text-muted-foreground text-xs">
+							{m.issue_series_users()}
+							{totalUsers > 0 ? ` · ${totalUsers.toLocaleString()}` : ""}
+						</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<Bars
+							slots={userSlots}
+							daily={daily}
+							heightPx={104}
+							axes
+							color="var(--color-success)"
+							countLabel={(n) => m.issue_series_user_count({ count: n })}
+						/>
+					</CardContent>
 				</Card>
 			</div>
 		</section>

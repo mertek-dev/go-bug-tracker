@@ -78,7 +78,7 @@ function ReleaseDetailPage() {
 				items={[
 					{ label: m.nav_projects(), to: "/projects" },
 					{
-						label: project?.name ?? projectId,
+						label: project?.name,
 						to: "/projects/$projectId",
 						params: { projectId },
 					},
@@ -269,7 +269,7 @@ function DeploysSection({
 					{deploys.map((d) => (
 						<li key={d.id}>
 							<Card className="flex items-center gap-3 px-4 py-3">
-								<span className="rounded bg-accent px-2 py-0.5 font-medium font-mono text-xs">
+								<span className="rounded-sm bg-accent px-2 py-0.5 font-medium font-mono text-xs">
 									{d.environment}
 								</span>
 								<div className="min-w-0 flex-1 truncate text-sm">

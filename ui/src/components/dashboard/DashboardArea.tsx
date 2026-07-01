@@ -109,7 +109,7 @@ export function DashboardArea({ projectId }: { projectId?: string }) {
 		: [
 				{ label: m.nav_projects(), to: "/projects" as const },
 				{
-					label: project?.name ?? projectId,
+					label: project?.name,
 					to: "/projects/$projectId" as const,
 					params: { projectId },
 				},

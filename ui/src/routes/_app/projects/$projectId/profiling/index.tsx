@@ -1,8 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Flame } from "lucide-react";
 import { useEffect, useState } from "react";
+import { EmptyState } from "#/components/EmptyState";
 import { PageHeader } from "#/components/PageHeader";
 import { Spinner } from "#/components/ui/spinner";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "#/components/ui/table";
 import { ApiError, api, type ProfileSummary } from "#/lib/api";
+import { cn } from "#/lib/cn";
 import { formatDuration } from "#/lib/format";
 import { relativeTime } from "#/lib/time";
 import { useProject } from "#/lib/useProject";
@@ -43,7 +54,7 @@ function ProfilingPage() {
 				crumbs={[
 					{ label: m.nav_projects(), to: "/projects" },
 					{
-						label: project?.name ?? projectId,
+						label: project?.name,
 						to: "/projects/$projectId",
 						params: { projectId },
 					},
@@ -58,33 +69,27 @@ function ProfilingPage() {
 					<Spinner />
 				</div>
 			) : profiles.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
-					<h2 className="font-medium">{m.prof_empty_title()}</h2>
-					<p className="mt-1 max-w-sm text-muted-foreground text-sm">
-						{m.prof_empty_desc()}
-					</p>
-				</div>
+				<EmptyState
+					icon={Flame}
+					title={m.prof_empty_title()}
+					description={m.prof_empty_desc()}
+				/>
 			) : (
-				<div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
-					<table className="w-full text-sm">
-						<thead>
-							<tr className="border-border border-b bg-accent/40 text-[11px] text-muted-foreground uppercase tracking-wide">
-								<th className="px-3 py-2 text-left font-medium">
-									{m.prof_col_transaction()}
-								</th>
+				<div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead>{m.prof_col_transaction()}</TableHead>
 								<Th>{m.prof_col_duration()}</Th>
 								<Th>{m.prof_col_samples()}</Th>
 								<Th>{m.prof_col_threads()}</Th>
 								<Th>{m.prof_col_received()}</Th>
-							</tr>
-						</thead>
-						<tbody>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
 							{profiles.map((p) => (
-								<tr
-									key={p.id}
-									className="border-border border-b last:border-b-0 hover:bg-accent/30"
-								>
-									<td className="px-3 py-2">
+								<TableRow key={p.id}>
+									<TableCell>
 										<Link
 											to="/projects/$projectId/profiling/$profileId"
 											params={{ projectId, profileId: p.id }}
@@ -97,17 +102,17 @@ function ProfilingPage() {
 												{p.platform}
 											</div>
 										) : null}
-									</td>
+									</TableCell>
 									<Td className="font-medium text-foreground">
 										{formatDuration(p.duration_ms)}
 									</Td>
 									<Td>{p.sample_count.toLocaleString()}</Td>
 									<Td>{p.thread_count}</Td>
 									<Td>{relativeTime(new Date(p.received_at).toISOString())}</Td>
-								</tr>
+								</TableRow>
 							))}
-						</tbody>
-					</table>
+						</TableBody>
+					</Table>
 				</div>
 			)}
 		</div>
@@ -115,7 +120,7 @@ function ProfilingPage() {
 }
 
 function Th({ children }: { children: React.ReactNode }) {
-	return <th className="px-3 py-2 text-right font-medium">{children}</th>;
+	return <TableHead className="text-right">{children}</TableHead>;
 }
 
 function Td({
@@ -126,10 +131,10 @@ function Td({
 	className?: string;
 }) {
 	return (
-		<td
-			className={`tabular px-3 py-2 text-right text-muted-foreground ${className ?? ""}`}
+		<TableCell
+			className={cn("text-right text-muted-foreground tabular", className)}
 		>
 			{children}
-		</td>
+		</TableCell>
 	);
 }

@@ -79,7 +79,7 @@ function ProjectSettingsPage() {
 							<span className="text-muted-foreground">
 								{m.project_dsn_key_label()}:
 							</span>
-							<code className="rounded border border-border bg-background px-2 py-0.5 font-mono text-code-string">
+							<code className="rounded-sm border border-border bg-background px-2 py-0.5 font-mono text-code-string">
 								{publicKey}
 							</code>
 						</div>

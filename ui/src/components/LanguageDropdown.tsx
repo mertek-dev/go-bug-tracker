@@ -80,7 +80,7 @@ export function LanguageDropdown() {
 									role="option"
 									aria-selected={selected}
 									onClick={() => (selected ? setOpen(false) : setLocale(l))}
-									className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-foreground text-sm hover:bg-accent"
+									className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-foreground text-sm hover:bg-accent"
 								>
 									<Flag className={FLAG_CLASS} />
 									<span className="flex-1 truncate">{it.name}</span>

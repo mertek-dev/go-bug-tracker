@@ -289,7 +289,7 @@ export function CustomDashboard({
 										onClick={() =>
 											setWidgets((ws) => ws.filter((_, j) => j !== i))
 										}
-										className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-error"
+										className="cursor-pointer rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-error"
 									>
 										<X className="size-4" />
 									</button>

@@ -19,7 +19,7 @@ export function GroupingInfoPanel({ grouping }: { grouping: GroupingInfo }) {
 				<span className="text-muted-foreground text-xs">
 					{m.grouping_method()}
 				</span>
-				<span className="rounded bg-accent px-1.5 py-0.5 font-medium text-foreground text-xs">
+				<span className="rounded-sm bg-accent px-1.5 py-0.5 font-medium text-foreground text-xs">
 					{METHOD_LABEL[grouping.method]()}
 				</span>
 			</div>

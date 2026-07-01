@@ -1,8 +1,6 @@
-import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { DateRangeMenu } from "#/components/issue/DateRangeMenu";
-import { PlatformBadge } from "#/components/issue/PlatformBadge";
 import { QueryInput } from "#/components/issue/QueryInput";
 import {
 	DropdownMenu,
@@ -12,7 +10,7 @@ import {
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { Input } from "#/components/ui/input";
-import type { Project, SavedSearch } from "#/lib/api";
+import type { SavedSearch } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import type { TimeRange } from "#/lib/timerange";
 import { m } from "#/translate/messages.js";
@@ -42,8 +40,6 @@ export interface ToolbarState {
 
 export function IssuesToolbar({
 	projectId,
-	projects,
-	project,
 	environments,
 	state,
 	onChange,
@@ -53,8 +49,6 @@ export function IssuesToolbar({
 	onDelete,
 }: {
 	projectId: string;
-	projects: Project[];
-	project: Project | null;
 	environments: string[];
 	state: ToolbarState;
 	onChange: (next: Partial<ToolbarState>) => void;
@@ -63,47 +57,11 @@ export function IssuesToolbar({
 	onApply: (s: SavedSearch) => void;
 	onDelete: (id: string) => void;
 }) {
-	const navigate = useNavigate();
 	const sortLabel =
 		SORTS.find((s) => s.value === state.sort)?.label() ?? m.sort_last_seen();
 
 	return (
 		<div className="mb-4 flex flex-wrap items-center gap-2">
-			{/* Project selector */}
-			<Menu
-				trigger={
-					<Trigger
-						icon={
-							project?.platform ? (
-								<PlatformBadge platform={project.platform} size={16} />
-							) : undefined
-						}
-						label={project?.name ?? projectId}
-					/>
-				}
-			>
-				<DropdownMenuLabel>{m.toolbar_project()}</DropdownMenuLabel>
-				{projects.map((p) => (
-					<DropdownMenuItem
-						key={p.id}
-						onSelect={() =>
-							navigate({
-								to: "/projects/$projectId",
-								params: { projectId: p.id },
-							})
-						}
-						className={
-							p.id === projectId ? "text-foreground" : "text-muted-foreground"
-						}
-					>
-						<span className="flex w-4 justify-center">
-							<PlatformBadge platform={p.platform} size={16} />
-						</span>
-						{p.name}
-					</DropdownMenuItem>
-				))}
-			</Menu>
-
 			{/* Environment */}
 			<Menu trigger={<Trigger label={state.environment || m.env_all()} />}>
 				<DropdownMenuItem onSelect={() => onChange({ environment: "" })}>
@@ -295,7 +253,7 @@ function SaveAs({
 							{savedSearches.map((s) => (
 								<li
 									key={s.id}
-									className="group flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent"
+									className="group flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
 								>
 									<button
 										type="button"

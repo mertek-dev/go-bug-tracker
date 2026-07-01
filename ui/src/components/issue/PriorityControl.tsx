@@ -43,6 +43,7 @@ export function PriorityControl({
 	onChange,
 	disabled,
 	triggerLabel,
+	showLabel,
 }: {
 	priority: Priority;
 	onChange: (p: Priority) => void;
@@ -50,27 +51,31 @@ export function PriorityControl({
 	/** When set, the trigger shows this label (e.g. bulk "Set priority") instead
 	 *  of being icon-only. */
 	triggerLabel?: string;
+	/** Render the current priority's own label inside the trigger, styled as a
+	 *  secondary button (used in the issue-detail header action bar). */
+	showLabel?: boolean;
 }) {
 	const [open, setOpen] = useState(false);
 	const ref = useRef<HTMLDivElement>(null);
+	const label = triggerLabel ?? (showLabel ? META[priority].label() : null);
 
 	return (
 		<div ref={ref} className="relative inline-flex">
-			<Tooltip content={triggerLabel ?? META[priority].label()}>
+			<Tooltip content={label ?? META[priority].label()}>
 				<button
 					type="button"
 					disabled={disabled}
 					onClick={() => setOpen((v) => !v)}
-					aria-label={triggerLabel ?? META[priority].label()}
+					aria-label={label ?? META[priority].label()}
 					className={cn(
-						"inline-flex cursor-pointer items-center gap-1 rounded-md border border-border py-1 text-foreground hover:border-primary/50 disabled:opacity-50",
-						triggerLabel ? "px-2 text-xs" : "px-1.5",
+						"inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card text-foreground disabled:opacity-50",
+						label ? "px-2.5 text-xs hover:bg-accent" : "px-2 hover:border-primary/50",
 					)}
 					aria-haspopup="listbox"
 					aria-expanded={open}
 				>
 					<PriorityBars priority={priority} />
-					{triggerLabel ? <span>{triggerLabel}</span> : null}
+					{label ? <span>{label}</span> : null}
 					<ChevronDown className="size-3 text-muted-foreground" />
 				</button>
 			</Tooltip>
@@ -95,7 +100,7 @@ export function PriorityControl({
 									if (p !== priority) onChange(p);
 								}}
 								className={cn(
-									"flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent",
+									"flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent",
 									p === priority ? "text-foreground" : "text-muted-foreground",
 								)}
 							>

@@ -42,7 +42,7 @@ export function Flamegraph({ root }: { root: FlameNode }) {
 				<button
 					type="button"
 					onClick={() => setFocus(root)}
-					className="mb-2 cursor-pointer rounded border border-border px-2 py-0.5 text-muted-foreground text-xs hover:bg-accent"
+					className="mb-2 cursor-pointer rounded-sm border border-border px-2 py-0.5 text-muted-foreground text-xs hover:bg-accent"
 				>
 					{m.flame_reset_zoom()}
 				</button>

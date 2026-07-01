@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(:root:not([data-theme="light"]) *));
 
 /* Design tokens — shadcn/ui standard vocabulary (new-york), themed with the
-   app's "mauve" palette (near-monochrome, subtle plum undertone). Dark-first:
+   shadcn "neutral" palette (pure grayscale, zero chroma). Dark-first:
    @theme holds the dark palette; the light block below overrides it (set via the
    no-flash inline script in index.html). See docs/ui-style-spec.md.
 
@@ -13,44 +13,44 @@
    ring, the sidebar-* family, and chart-1..5. App-specific severity + code-syntax
    tokens (no shadcn equivalent, no clash) are kept as-is. */
 @theme {
-  /* Dark palette (mauve). Primary inverts to a light mauve on dark, per shadcn. */
-  --color-background: oklch(0.145 0.008 326);
+  /* Dark palette (neutral gray). Primary inverts to light gray on dark, per shadcn. */
+  --color-background: oklch(0.145 0 0);
   --color-foreground: oklch(0.985 0 0);
 
-  --color-card: oklch(0.212 0.019 322.12);
+  --color-card: oklch(0.212 0 0);
   --color-card-foreground: oklch(0.985 0 0);
-  --color-popover: oklch(0.212 0.019 322.12);
+  --color-popover: oklch(0.212 0 0);
   --color-popover-foreground: oklch(0.985 0 0);
 
-  --color-primary: oklch(0.922 0.005 325.62);
-  --color-primary-foreground: oklch(0.212 0.019 322.12);
+  --color-primary: oklch(0.922 0 0);
+  --color-primary-foreground: oklch(0.212 0 0);
 
-  --color-secondary: oklch(0.263 0.024 320.12);
+  --color-secondary: oklch(0.263 0 0);
   --color-secondary-foreground: oklch(0.985 0 0);
 
-  --color-muted: oklch(0.263 0.024 320.12);
-  --color-muted-foreground: oklch(0.711 0.019 323.02);
+  --color-muted: oklch(0.263 0 0);
+  --color-muted-foreground: oklch(0.711 0 0);
 
   /* accent = subtle hover/active surface (shadcn semantics), NOT the brand. */
-  --color-accent: oklch(0.263 0.024 320.12);
+  --color-accent: oklch(0.263 0 0);
   --color-accent-foreground: oklch(0.985 0 0);
 
   --color-destructive: oklch(0.637 0.208 25.33);
   --color-destructive-foreground: oklch(0.985 0 0);
 
-  --color-border: oklch(1 0 0 / 12%);
-  --color-input: oklch(1 0 0 / 15%);
-  --color-ring: oklch(0.556 0.02 322);
+  --color-border: oklch(1 0 0 / 14%);
+  --color-input: oklch(1 0 0 / 22%);
+  --color-ring: oklch(0.556 0 0);
 
   /* Sidebar family (shadcn Sidebar reads these directly). */
-  --color-sidebar: oklch(0.205 0.018 322);
+  --color-sidebar: oklch(0.205 0 0);
   --color-sidebar-foreground: oklch(0.985 0 0);
-  --color-sidebar-primary: oklch(0.922 0.005 325.62);
-  --color-sidebar-primary-foreground: oklch(0.212 0.019 322.12);
-  --color-sidebar-accent: oklch(0.269 0.024 320.12);
+  --color-sidebar-primary: oklch(0.922 0 0);
+  --color-sidebar-primary-foreground: oklch(0.212 0 0);
+  --color-sidebar-accent: oklch(0.269 0 0);
   --color-sidebar-accent-foreground: oklch(0.985 0 0);
   --color-sidebar-border: oklch(1 0 0 / 12%);
-  --color-sidebar-ring: oklch(0.556 0.02 322);
+  --color-sidebar-ring: oklch(0.556 0 0);
 
   /* Chart palette — a real multi-hue set so multi-series charts read; the
      single-series volume chart uses --primary. Both `var(--chart-N)` (chart
@@ -97,45 +97,45 @@
 }
 
 /* Light theme — applied when <html data-theme="light">. White cards on a light
-   mauve-gray canvas, dark-plum primary. Overrides the dark vars above. */
+   neutral-gray canvas, near-black primary. Overrides the dark vars above. */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --color-background: oklch(0.965 0.003 325.6);
-  --color-foreground: oklch(0.205 0.015 322);
+  --color-background: oklch(0.948 0 0);
+  --color-foreground: oklch(0.205 0 0);
 
   --color-card: oklch(1 0 0);
-  --color-card-foreground: oklch(0.205 0.015 322);
+  --color-card-foreground: oklch(0.205 0 0);
   --color-popover: oklch(1 0 0);
-  --color-popover-foreground: oklch(0.205 0.015 322);
+  --color-popover-foreground: oklch(0.205 0 0);
 
-  --color-primary: oklch(0.212 0.019 322.12);
+  --color-primary: oklch(0.212 0 0);
   --color-primary-foreground: oklch(0.985 0 0);
 
-  --color-secondary: oklch(0.93 0.005 325.6);
-  --color-secondary-foreground: oklch(0.205 0.015 322);
+  --color-secondary: oklch(0.93 0 0);
+  --color-secondary-foreground: oklch(0.205 0 0);
 
-  --color-muted: oklch(0.93 0.005 325.6);
-  --color-muted-foreground: oklch(0.542 0.034 322.5);
+  --color-muted: oklch(0.93 0 0);
+  --color-muted-foreground: oklch(0.542 0 0);
 
-  --color-accent: oklch(0.93 0.005 325.6);
-  --color-accent-foreground: oklch(0.205 0.015 322);
+  --color-accent: oklch(0.93 0 0);
+  --color-accent-foreground: oklch(0.205 0 0);
 
   --color-destructive: oklch(0.577 0.222 27.33);
   --color-destructive-foreground: oklch(0.985 0 0);
 
-  --color-border: oklch(0.915 0.005 325.62);
-  --color-input: oklch(0.915 0.005 325.62);
-  --color-ring: oklch(0.708 0.02 322);
+  --color-border: oklch(0.915 0 0);
+  --color-input: oklch(0.875 0 0);
+  --color-ring: oklch(0.708 0 0);
 
-  --color-sidebar: oklch(0.985 0.002 325);
-  --color-sidebar-foreground: oklch(0.205 0.015 322);
-  --color-sidebar-primary: oklch(0.212 0.019 322.12);
+  --color-sidebar: oklch(0.985 0 0);
+  --color-sidebar-foreground: oklch(0.205 0 0);
+  --color-sidebar-primary: oklch(0.212 0 0);
   --color-sidebar-primary-foreground: oklch(0.985 0 0);
-  --color-sidebar-accent: oklch(0.93 0.005 325.6);
-  --color-sidebar-accent-foreground: oklch(0.205 0.015 322);
-  --color-sidebar-border: oklch(0.915 0.005 325.62);
-  --color-sidebar-ring: oklch(0.708 0.02 322);
+  --color-sidebar-accent: oklch(0.93 0 0);
+  --color-sidebar-accent-foreground: oklch(0.205 0 0);
+  --color-sidebar-border: oklch(0.915 0 0);
+  --color-sidebar-ring: oklch(0.708 0 0);
 
   --chart-1: oklch(0.6 0.19 258);
   --chart-2: oklch(0.6 0.15 162);
@@ -181,6 +181,18 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   letter-spacing: -0.003em;
+}
+
+/* Default every border to the token color. Tailwind v4 leaves bare `border-*`
+   utilities at currentColor (the foreground), which renders far too bold — e.g.
+   the sidebar's border-r. Utilities like `border-border`/`border-sidebar-border`
+   still win by specificity. (shadcn's standard base rule.) */
+@layer base {
+  *,
+  ::after,
+  ::before {
+    border-color: var(--color-border);
+  }
 }
 
 /* Tabular numerals for counts/metrics. */

@@ -73,7 +73,7 @@ export function DashboardView({ data }: { data: Dashboard }) {
 // A KPI stat as a shadcn SectionCard (subtle primary gradient wash).
 function Kpi({ label, value }: { label: string; value: string }) {
 	return (
-		<Card className="bg-gradient-to-t from-primary/5 to-card">
+		<Card>
 			<CardHeader>
 				<CardDescription>{label}</CardDescription>
 				<CardTitle className="font-semibold text-2xl tabular-nums">

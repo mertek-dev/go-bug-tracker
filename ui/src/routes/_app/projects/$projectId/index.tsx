@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { RowSelectionState } from "@tanstack/react-table";
-import { Check, EyeOff, GitMerge, RotateCcw, X } from "lucide-react";
+import { Bug, Check, EyeOff, GitMerge, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { EmptyState } from "#/components/EmptyState";
 import { IssuesDataTable } from "#/components/issue/IssuesDataTable";
 import { IssuesToolbar } from "#/components/issue/IssuesToolbar";
 import { PriorityControl } from "#/components/issue/PriorityControl";
 import { PageHeader } from "#/components/PageHeader";
+import { Button } from "#/components/ui/button";
+import { Skeleton } from "#/components/ui/skeleton";
 import { Spinner } from "#/components/ui/spinner";
 import {
 	ApiError,
@@ -39,7 +42,6 @@ function IssueListPage() {
 	const [priorityFilter, setPriorityFilter] = useState("");
 	const [timeRange, setTimeRange] = useState<TimeRange>(DEFAULT_RANGE);
 	const [sort, setSort] = useState("last_seen");
-	const [projects, setProjects] = useState<Project[]>([]);
 	const [environments, setEnvironments] = useState<string[]>([]);
 	const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
 	const [issues, setIssues] = useState<Issue[] | null>(null);
@@ -83,10 +85,6 @@ function IssueListPage() {
 		api
 			.listUsers()
 			.then((u) => active && setUsers(u ?? []))
-			.catch(() => {});
-		api
-			.listProjects()
-			.then((ps) => active && setProjects(ps ?? []))
 			.catch(() => {});
 		api
 			.listEnvironments(projectId)
@@ -264,13 +262,10 @@ function IssueListPage() {
 		}
 	}
 
-	const bulkBtn =
-		"inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-foreground text-xs hover:border-primary/50 disabled:opacity-50";
-
 	// The bulk-action bar shown in the table header while rows are selected.
 	const bulkBar = (
-		<div className="flex items-center gap-2">
-			<span className="text-foreground text-xs">
+		<div className="flex flex-wrap items-center gap-2">
+			<span className="mr-1 font-medium text-foreground text-xs">
 				{m.issue_selected_count({ count: selectedIds.length })}
 			</span>
 			<PriorityControl
@@ -279,53 +274,53 @@ function IssueListPage() {
 				disabled={bulkBusy}
 				onChange={(p) => bulk((id) => api.setPriority(id, p))}
 			/>
-			<button
-				type="button"
-				className={bulkBtn}
+			<Button
+				variant="outline"
+				size="sm"
 				disabled={bulkBusy}
 				onClick={() => bulk((id) => api.resolveIssue(id))}
 			>
 				<Check className="size-3.5" />
 				{m.issue_resolve()}
-			</button>
-			<button
-				type="button"
-				className={bulkBtn}
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
 				disabled={bulkBusy}
 				onClick={() => bulk((id) => api.muteIssue(id))}
 			>
 				<EyeOff className="size-3.5" />
 				{m.issue_mute()}
-			</button>
-			<button
-				type="button"
-				className={bulkBtn}
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
 				disabled={bulkBusy}
 				onClick={() => bulk((id) => api.unmuteIssue(id))}
 			>
 				<RotateCcw className="size-3.5" />
 				{m.issue_unresolve()}
-			</button>
+			</Button>
 			{isAdmin && selectedIds.length >= 2 ? (
-				<button
-					type="button"
-					className={bulkBtn}
+				<Button
+					variant="outline"
+					size="sm"
 					disabled={bulkBusy}
 					onClick={mergeSelected}
 				>
 					<GitMerge className="size-3.5" />
 					{m.issue_merge()}
-				</button>
+				</Button>
 			) : null}
-			<button
-				type="button"
-				className={bulkBtn}
+			<Button
+				variant="ghost"
+				size="sm"
 				disabled={bulkBusy}
 				onClick={() => setRowSelection({})}
 			>
 				<X className="size-3.5" />
 				{m.issue_bulk_clear()}
-			</button>
+			</Button>
 		</div>
 	);
 
@@ -336,7 +331,7 @@ function IssueListPage() {
 				crumbs={[
 					{ label: m.nav_projects(), to: "/projects" },
 					{
-						label: project?.name ?? projectId,
+						label: project?.name,
 						to: "/projects/$projectId",
 						params: { projectId },
 					},
@@ -346,8 +341,6 @@ function IssueListPage() {
 
 			<IssuesToolbar
 				projectId={projectId}
-				projects={projects}
-				project={project}
 				environments={environments}
 				state={{
 					tokens,
@@ -372,16 +365,13 @@ function IssueListPage() {
 			{error ? <p className="mb-4 text-error text-sm">{error}</p> : null}
 
 			{issues === null ? (
-				<div className="grid place-items-center py-16">
-					<Spinner />
-				</div>
+				<IssuesSkeleton />
 			) : issues.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
-					<h2 className="font-medium">{m.issues_empty_title()}</h2>
-					<p className="mt-1 max-w-sm text-muted-foreground text-sm">
-						{m.issues_empty_desc()}
-					</p>
-				</div>
+				<EmptyState
+					icon={Bug}
+					title={m.issues_empty_title()}
+					description={m.issues_empty_desc()}
+				/>
 			) : (
 				<IssuesDataTable
 					issues={issues}
@@ -400,20 +390,46 @@ function IssueListPage() {
 			)}
 			{next ? (
 				<div className="mt-4 grid place-items-center">
-					<button
-						type="button"
+					<Button
+						variant="outline"
+						size="sm"
 						onClick={loadMore}
 						disabled={loadingMore}
-						className="cursor-pointer rounded-md border border-border px-4 py-2 text-muted-foreground text-sm hover:text-foreground disabled:opacity-50"
 					>
 						{loadingMore ? (
 							<Spinner className="size-4" />
 						) : (
 							m.issues_load_more()
 						)}
-					</button>
+					</Button>
 				</div>
 			) : null}
+		</div>
+	);
+}
+
+// Loading placeholder mirroring the issues table (header strip + rows) so the
+// layout doesn't jump when data arrives.
+function IssuesSkeleton() {
+	return (
+		<div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+			<div className="h-11 border-border/60 border-b bg-accent/40" />
+			{Array.from({ length: 8 }).map((_, i) => (
+				<div
+					// biome-ignore lint/suspicious/noArrayIndexKey: fixed-length placeholder rows
+					key={i}
+					className="flex items-center gap-3 border-border/60 border-b px-3 py-3 last:border-b-0"
+				>
+					<Skeleton className="size-4 rounded-[4px]" />
+					<div className="min-w-0 flex-1 space-y-2">
+						<Skeleton className="h-3.5 w-2/5" />
+						<Skeleton className="h-2.5 w-1/4" />
+					</div>
+					<Skeleton className="hidden h-3 w-16 sm:block" />
+					<Skeleton className="hidden h-6 w-24 lg:block" />
+					<Skeleton className="h-3 w-8" />
+				</div>
+			))}
 		</div>
 	);
 }

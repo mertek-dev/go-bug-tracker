@@ -183,7 +183,7 @@ function AppearanceCard() {
 						aria-pressed={theme === o.value}
 						onClick={() => setTheme(o.value)}
 						className={cn(
-							"flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded px-4 py-1.5 font-medium text-sm transition-colors",
+							"flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-4 py-1.5 font-medium text-sm transition-colors",
 							theme === o.value
 								? "bg-primary text-primary-foreground"
 								: "text-muted-foreground hover:text-foreground",

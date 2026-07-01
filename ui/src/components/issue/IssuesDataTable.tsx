@@ -120,7 +120,10 @@ export function IssuesDataTable({
 			},
 			{
 				id: "issue",
-				meta: { cellClass: "min-w-0", headClass: "" } satisfies ColMeta,
+				// max-w-0 makes this the flexible column in a w-full table, so a long
+				// title truncates (with min-w-0 on the flex parents) instead of forcing
+				// the whole table wider than its container.
+				meta: { cellClass: "max-w-0", headClass: "" } satisfies ColMeta,
 				header: () => m.issue_col_issue(),
 				cell: ({ row }) => {
 					const i = row.original;
@@ -130,7 +133,7 @@ export function IssuesDataTable({
 						: `#${i.short_id}`;
 					return (
 						<div className="min-w-0">
-							<div className="flex items-center gap-2">
+							<div className="flex min-w-0 items-center gap-2">
 								{levelBar ? (
 									<span
 										role="img"
@@ -142,12 +145,14 @@ export function IssuesDataTable({
 									to="/projects/$projectId/issues/$issueId"
 									params={{ projectId, issueId: i.id }}
 									onClick={(e) => e.stopPropagation()}
-									className="truncate font-medium text-sm hover:underline"
+									className="min-w-0 truncate font-medium text-sm hover:underline"
 								>
 									{i.title}
 								</Link>
 								{i.status !== "unresolved" ? (
-									<StatusBadge status={i.status} />
+									<span className="shrink-0">
+										<StatusBadge status={i.status} />
+									</span>
 								) : null}
 							</div>
 							{i.culprit ? (
@@ -385,7 +390,7 @@ function TrendToggle({
 			type="button"
 			onClick={() => onChange(h)}
 			className={cn(
-				"cursor-pointer rounded px-1 py-0.5 text-[10px]",
+				"cursor-pointer rounded-sm px-1 py-0.5 text-[10px]",
 				hours === h
 					? "bg-accent text-foreground"
 					: "text-muted-foreground hover:text-foreground",

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Activity, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { EmptyState } from "#/components/EmptyState";
 import { MonitorDialog } from "#/components/monitor/MonitorDialog";
 import { PageHeader } from "#/components/PageHeader";
 import { UptimeBars } from "#/components/UptimeBars";
@@ -9,6 +10,7 @@ import { Card } from "#/components/ui/card";
 import { Spinner } from "#/components/ui/spinner";
 import { ApiError, api, type Monitor, type MonitorUptime } from "#/lib/api";
 import { monitorStatusText, monitorStatusTextColor } from "#/lib/monitorStatus";
+import { useProject } from "#/lib/useProject";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/projects/$projectId/monitors/")({
@@ -17,6 +19,7 @@ export const Route = createFileRoute("/_app/projects/$projectId/monitors/")({
 
 function MonitorsPage() {
 	const { projectId } = Route.useParams();
+	const project = useProject(projectId);
 	const [monitors, setMonitors] = useState<Monitor[] | null>(null);
 	const [uptime, setUptime] = useState<Record<string, MonitorUptime>>({});
 	const [error, setError] = useState("");
@@ -60,7 +63,7 @@ function MonitorsPage() {
 				crumbs={[
 					{ label: m.nav_projects(), to: "/projects" },
 					{
-						label: projectId,
+						label: project?.name,
 						to: "/projects/$projectId",
 						params: { projectId },
 					},
@@ -92,12 +95,11 @@ function MonitorsPage() {
 					<Spinner />
 				</div>
 			) : monitors.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
-					<h2 className="font-medium">{m.monitors_empty_title()}</h2>
-					<p className="mt-1 max-w-md text-muted-foreground text-sm">
-						{m.monitors_empty_desc()}
-					</p>
-				</div>
+				<EmptyState
+					icon={Activity}
+					title={m.monitors_empty_title()}
+					description={m.monitors_empty_desc()}
+				/>
 			) : (
 				<div className="space-y-3">
 					{monitors.map((mon) => (
@@ -150,7 +152,7 @@ function MonitorCard({
 			{uptime && uptime.buckets.length > 0 ? (
 				<UptimeBars buckets={uptime.buckets} />
 			) : (
-				<div className="h-8 rounded bg-accent/40" />
+				<div className="h-8 rounded-sm bg-accent/40" />
 			)}
 
 			<div className="mt-2 flex items-center justify-between text-muted-foreground text-xs">

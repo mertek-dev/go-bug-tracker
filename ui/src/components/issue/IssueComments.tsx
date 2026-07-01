@@ -6,6 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { RailSection } from "#/components/issue/RailSection";
 import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
@@ -144,9 +145,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
 	}
 
 	return (
-		<section className="mt-6">
-			<h2 className="mb-3 font-medium text-sm">{m.issue_comments()}</h2>
-
+		<RailSection title={m.issue_comments()}>
 			{comments.length > 0 ? (
 				<ul className="mb-4 space-y-3">
 					{comments.map((c) => (
@@ -220,6 +219,6 @@ export function IssueComments({ issueId }: { issueId: string }) {
 					</Button>
 				</div>
 			</form>
-		</section>
+		</RailSection>
 	);
 }

@@ -36,7 +36,7 @@ function FlagBadge({ result }: { result: unknown }) {
 		return (
 			<span
 				className={cn(
-					"shrink-0 rounded px-1.5 py-0.5 font-medium",
+					"shrink-0 rounded-sm px-1.5 py-0.5 font-medium",
 					result
 						? "bg-success/15 text-success"
 						: "bg-accent text-muted-foreground",

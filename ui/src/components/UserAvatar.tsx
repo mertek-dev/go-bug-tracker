@@ -16,7 +16,13 @@ export function UserAvatar({
 	className?: string;
 }) {
 	return (
-		<span className={cn("inline-flex shrink-0 leading-none", className)}>
+		<span
+			className={cn(
+				"inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full align-middle leading-none",
+				className,
+			)}
+			style={{ width: size, height: size }}
+		>
 			<Avatar name={name || "?"} size={size} variant="beam" colors={PALETTE} />
 		</span>
 	);

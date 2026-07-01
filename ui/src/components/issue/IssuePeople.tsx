@@ -8,16 +8,16 @@ function AvatarStack({ people, max = 8 }: { people: Person[]; max?: number }) {
 	const shown = people.slice(0, max);
 	const extra = people.length - shown.length;
 	return (
-		<div className="flex items-center">
+		<div className="flex items-center gap-1">
 			{shown.map((p) => (
 				<Tooltip key={p.user_id} content={p.display_name || p.email}>
-					<span className="-ml-1.5 first:ml-0 rounded-full ring-2 ring-bg">
+					<span className="inline-flex">
 						<UserAvatar name={p.display_name || p.email} size={24} />
 					</span>
 				</Tooltip>
 			))}
 			{extra > 0 ? (
-				<span className="-ml-1.5 flex size-6 items-center justify-center rounded-full bg-accent text-[10px] text-muted-foreground ring-2 ring-bg">
+				<span className="flex size-6 items-center justify-center rounded-full bg-accent text-[10px] text-muted-foreground">
 					+{extra}
 				</span>
 			) : null}

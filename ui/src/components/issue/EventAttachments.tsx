@@ -56,7 +56,7 @@ export function EventAttachments({
 									<img
 										src={url}
 										alt={a.name}
-										className="mt-2 max-h-72 w-full cursor-pointer rounded border border-border object-contain"
+										className="mt-2 max-h-72 w-full cursor-pointer rounded-sm border border-border object-contain"
 									/>
 								</a>
 							) : null}

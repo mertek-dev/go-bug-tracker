@@ -39,7 +39,7 @@ export function DropdownMenuItem({
 	return (
 		<DropdownMenuPrimitive.Item
 			className={cn(
-				"flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm outline-none transition-colors",
+				"flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors",
 				"focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
 				variant === "danger"
 					? "text-error focus:bg-error/10"

@@ -2,7 +2,8 @@ import type { LinkProps } from "@tanstack/react-router";
 import { create } from "zustand";
 
 export interface Crumb {
-	label: string;
+	/** Undefined while the label is still loading — the header shows a skeleton. */
+	label?: string;
 	to?: LinkProps["to"];
 	params?: LinkProps["params"];
 	/** Render this crumb's label in a monospace font (e.g. a release version). */

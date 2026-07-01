@@ -518,6 +518,42 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   `Badge` (unified shape; semantic colors kept; fixed a latent `bg-danger`→`bg-error` typo in the
   escalating substatus). `sonner` `<Toaster>` mounted at the app root (`__root.tsx`). Docs updated:
   `ui-style-spec.md` (standard-token table + shadcn/dashboard-01 component conventions) + this file +
-  `roadmap.md`. _Deferred as low-value polish: converting the remaining hand-rolled tables
-  (monitors/releases/settings/perf/profiling/feedback/alerts) to the shadcn `Table`, and `Empty`/
-  `Skeleton` primitives — they already use the standard tokens and read consistently._
+  `roadmap.md`.
+- [x] **Phase 6 — post-review polish** (user feedback pass): fixed the systemic bare-`rounded`=10px
+  bug (radius override made checkboxes/menus render circular) — swept bare `rounded`→`rounded-sm`
+  (24 files) + checkbox `rounded-[4px]`; issues-DataTable bulk-action + load-more buttons → shadcn
+  `Button`; softened table row lines (`border-border/60`, less "gridded"); stronger input outlines
+  (`--color-input` dark 15%→22% / light 0.915→0.875) for readability; issue-detail right rail
+  rebuilt as a cohesive stack of shadcn Cards via a shared `RailSection` (Details/Comments/Activity/
+  People/Suspect commits+flags/Feedback/Similar), removed the redundant "Stack trace" heading, the
+  resolved-in-release + source-mapped pills → `Badge`, and the Events&Users range selector → shadcn
+  `ToggleGroup` with Card composition; converted the last hand-rolled tables (performance, profiling)
+  to the shadcn `Table`. Gates green; headless-verified light+dark. _Remaining nicety: `Empty`/
+  `Skeleton` primitives (existing empty-states already use bordered cards)._
+- [x] **Phase 7 — base color → neutral**: swapped the mauve palette for shadcn's **"neutral"** base
+  (zero-chroma grayscale) per user preference. Stripped the plum chroma/hue from every grayscale
+  token in `styles.css` (both `@theme` dark + `:root[data-theme="light"]`) while preserving all
+  tuned lightness values (grayed light canvas `0.948`, border/input weights, card pop); severity,
+  chart, and code-syntax tokens kept untouched. `ui-style-spec.md` updated. Gates green (tsc/build/
+  vitest); headless-verified dashboard + issues list + issue detail, light+dark.
+- [x] **Phase 8 — overflow + header-card polish** (user feedback): fixed a horizontal page scrollbar
+  on the issues list — a long issue title forced the table past the viewport. Root causes: (1)
+  `SidebarInset` was a flex child without `min-w-0`, so wide content grew the track and scrolled the
+  whole page; added `min-w-0`. (2) The issue-title column didn't truncate — made it the flexible
+  column (`max-w-0` cell) with `min-w-0` on the flex parents so the title ellipsizes. Verified 0
+  page/table overflow at 1024–2560px. Also wrapped the issue-detail **header** (title + stats +
+  action bar) in a `Card`, and turned the Priority & Assignee controls into labeled buttons
+  (`showLabel`, white `bg-card` + border) matching the Resolve/Archive height. Gates green; headless
+  light+dark. Resolved state now renders a green "✓ Resolved" status label + a white `outline`
+  "Unresolve" button beside it (was a single black Unresolve button).
+- [x] **Phase 9 — mobile overflow** (user feedback): the issue-detail "Events & affected users"
+  header (title + 4 long "Last 24 hours"… range buttons in a non-wrapping `justify-between` row)
+  overflowed on mobile. Fixed: header now stacks (`flex-col sm:flex-row`) and the range toggle uses
+  compact labels (`24h`/`7d`/`14d`/`30d` — new `period_short_*` keys en+vi; the long phrasing stays
+  in the DateRangeMenu dropdown) + `max-w-full flex-wrap`. Verified 0 page overflow at 375/390/414px.
+  Also compacted the detail header for mobile: the culprit wraps to its own full-width line on mobile
+  (inline on desktop) so it stays readable, the Resolve/Archive/subscribe-bell cluster no longer
+  wraps (only "Mark reviewed" may drop below), and the Events/Users headline stats stack onto their
+  own line under the title on mobile (`flex-col sm:flex-row`). The Archive button is icon-only on
+  mobile (label + caret `hidden sm:inline`, with an `aria-label`) so the cluster never overflows —
+  sized to a 30×30 square (`max-sm:w-8 max-sm:px-0!`) matching the subscribe bell's `icon-sm`.

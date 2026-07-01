@@ -1,4 +1,5 @@
 import { ExternalLink } from "lucide-react";
+import { Badge } from "#/components/ui/badge";
 import { Tooltip } from "#/components/ui/tooltip";
 import type { CodeMapping, SentryException } from "#/lib/api";
 import { cn } from "#/lib/cn";
@@ -41,9 +42,9 @@ export function Stacktrace({
 								<span className="text-muted-foreground">: {ex.value}</span>
 							) : null}
 							{anyResolved ? (
-								<span className="rounded bg-primary/10 px-1.5 py-0.5 font-sans text-[10px] text-primary">
+								<Badge className="border-transparent bg-primary/10 font-sans text-[10px] text-primary">
 									{m.issue_source_mapped()}
-								</span>
+								</Badge>
 							) : null}
 						</div>
 						{frames.length > 0 ? (
@@ -106,7 +107,7 @@ export function Stacktrace({
 												) : null}
 											</div>
 											{f.context_line || pre.length > 0 ? (
-												<div className="mt-1.5 overflow-x-auto rounded bg-background/60 py-1 text-xs leading-relaxed">
+												<div className="mt-1.5 overflow-x-auto rounded-sm bg-background/60 py-1 text-xs leading-relaxed">
 													{pre.map((l, i) => (
 														<CodeLine
 															// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
@@ -147,7 +148,7 @@ export function Stacktrace({
 															count: Object.keys(f.vars).length,
 														})}
 													</summary>
-													<dl className="mt-1 space-y-0.5 rounded bg-background/60 p-2">
+													<dl className="mt-1 space-y-0.5 rounded-sm bg-background/60 p-2">
 														{Object.entries(f.vars).map(([k, v]) => (
 															<div key={k} className="flex gap-2">
 																<dt className="shrink-0 text-primary">{k}</dt>

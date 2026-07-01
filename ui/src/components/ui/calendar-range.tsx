@@ -135,7 +135,7 @@ export function CalendarRange({
 					type="button"
 					aria-label={m.calendar_prev_month()}
 					onClick={() => setLeft((d) => addMonths(d, -1))}
-					className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+					className="cursor-pointer rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
 				>
 					<ChevronLeft className="size-4" />
 				</button>
@@ -143,7 +143,7 @@ export function CalendarRange({
 					type="button"
 					aria-label={m.calendar_next_month()}
 					onClick={() => setLeft((d) => addMonths(d, 1))}
-					className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+					className="cursor-pointer rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
 				>
 					<ChevronRight className="size-4" />
 				</button>

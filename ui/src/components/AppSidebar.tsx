@@ -21,6 +21,7 @@ import {
 	SlidersHorizontal,
 } from "lucide-react";
 import { type ComponentType, useEffect, useState } from "react";
+import { PlatformBadge } from "#/components/issue/PlatformBadge";
 import { UserAvatar } from "#/components/UserAvatar";
 import {
 	DropdownMenu,
@@ -36,13 +37,14 @@ import {
 	SidebarFooter,
 	SidebarGroup,
 	SidebarGroupContent,
-	SidebarGroupLabel,
 	SidebarHeader,
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
 	useSidebar,
 } from "#/components/ui/sidebar";
+import { Skeleton } from "#/components/ui/skeleton";
+import { api, type Project } from "#/lib/api";
 import {
 	getLastProject,
 	type LastProject,
@@ -65,21 +67,40 @@ export function AppSidebar() {
 	// Available on any /projects/$projectId/* route; undefined elsewhere.
 	const { projectId } = useParams({ strict: false }) as { projectId?: string };
 	const project = useProject(projectId);
+	const [projects, setProjects] = useState<Project[]>([]);
+
+	// The project list powers the sidebar project switcher.
+	useEffect(() => {
+		let active = true;
+		api
+			.listProjects()
+			.then((ps) => active && setProjects(ps ?? []))
+			.catch(() => {});
+		return () => {
+			active = false;
+		};
+	}, []);
 
 	// Remember the last visited project so the sub-nav persists on non-project
-	// routes (/settings, /dashboard) rather than vanishing when you leave it.
+	// routes (/settings, /dashboard). Only cache it once the name is known — never
+	// the raw id — so the switcher never flashes a ULID.
 	const [last, setLast] = useState<LastProject | null>(() => getLastProject());
 	useEffect(() => {
-		if (!projectId) return;
-		const next = { id: projectId, name: project?.name ?? projectId };
+		if (!projectId || !project?.name) return;
+		const next = { id: projectId, name: project.name };
 		setLastProject(next);
 		setLast(next);
 	}, [projectId, project?.name]);
 
 	const navProjectId = projectId ?? last?.id;
-	const navProjectName = projectId
-		? (project?.name ?? last?.name ?? projectId)
-		: (last?.name ?? last?.id);
+	const currentProject = projects.find((p) => p.id === navProjectId);
+	const navPlatform = project?.platform ?? currentProject?.platform;
+	// Best-known display name; undefined while a freshly-opened project's details
+	// are still loading (→ the switcher renders a skeleton instead of the id).
+	const navProjectName =
+		project?.name ??
+		currentProject?.name ??
+		(navProjectId && navProjectId === last?.id ? last?.name : undefined);
 
 	// Detail pages live on sibling paths (issue detail under /issues, the trace
 	// waterfall under /traces), so match each item against the paths it owns.
@@ -162,9 +183,51 @@ export function AppSidebar() {
 
 				{navProjectId ? (
 					<SidebarGroup>
-						<SidebarGroupLabel className="truncate">
-							{navProjectName}
-						</SidebarGroupLabel>
+						<div className="mb-2 group-data-[collapsible=icon]:hidden">
+							<DropdownMenu>
+								<DropdownMenuTrigger className="flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border bg-sidebar px-2 text-left text-sidebar-foreground/80 text-xs outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent">
+									{navPlatform ? (
+										<PlatformBadge platform={navPlatform} size={14} />
+									) : null}
+									{navProjectName ? (
+										<span className="min-w-0 flex-1 truncate font-medium">
+											{navProjectName}
+										</span>
+									) : (
+										<Skeleton className="h-3.5 min-w-0 flex-1" />
+									)}
+									<ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
+								</DropdownMenuTrigger>
+								<DropdownMenuContent
+									align="start"
+									className="max-h-72 w-56 overflow-auto"
+								>
+									<DropdownMenuLabel>{m.toolbar_project()}</DropdownMenuLabel>
+									{projects.map((p) => (
+										<DropdownMenuItem
+											key={p.id}
+											onSelect={() => {
+												navigate({
+													to: "/projects/$projectId",
+													params: { projectId: p.id },
+												});
+												if (isMobile) setOpenMobile(false);
+											}}
+											className={
+												p.id === navProjectId
+													? "text-foreground"
+													: "text-muted-foreground"
+											}
+										>
+											<span className="flex w-4 justify-center">
+												<PlatformBadge platform={p.platform} size={16} />
+											</span>
+											<span className="truncate">{p.name}</span>
+										</DropdownMenuItem>
+									))}
+								</DropdownMenuContent>
+							</DropdownMenu>
+						</div>
 						<SidebarGroupContent>
 							<SidebarMenu>
 								<NavItem

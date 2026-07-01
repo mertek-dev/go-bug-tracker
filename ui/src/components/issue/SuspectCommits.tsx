@@ -1,6 +1,6 @@
 import { GitCommitHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Card } from "#/components/ui/card";
+import { RailSection } from "#/components/issue/RailSection";
 import { Tooltip } from "#/components/ui/tooltip";
 import { api, type SuspectCommit } from "#/lib/api";
 import { m } from "#/translate/messages.js";
@@ -22,11 +22,10 @@ export function SuspectCommits({ issueId }: { issueId: string }) {
 
 	if (!items || items.length === 0) return null;
 	return (
-		<section className="mt-6">
-			<h2 className="mb-2 font-medium text-sm">{m.issue_suspect_commits()}</h2>
-			<Card className="divide-y divide-border">
+		<RailSection title={m.issue_suspect_commits()} contentClassName="p-0">
+			<div className="divide-y divide-border/60">
 				{items.map((c) => (
-					<div key={c.sha} className="flex items-start gap-2 px-3 py-2 text-xs">
+					<div key={c.sha} className="flex items-start gap-2 px-4 py-2 text-xs">
 						<GitCommitHorizontal className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 						<div className="min-w-0 flex-1">
 							<div className="truncate text-foreground">
@@ -47,7 +46,7 @@ export function SuspectCommits({ issueId }: { issueId: string }) {
 						</div>
 					</div>
 				))}
-			</Card>
-		</section>
+			</div>
+		</RailSection>
 	);
 }

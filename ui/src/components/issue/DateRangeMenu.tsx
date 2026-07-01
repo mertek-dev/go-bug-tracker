@@ -147,7 +147,7 @@ export function DateRangeMenu({
 									key={p.key}
 									onClick={() => applyPreset(p.minutes)}
 									className={cn(
-										"flex w-full cursor-pointer items-center rounded px-2 py-1.5 text-left text-sm hover:bg-accent",
+										"flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent",
 										p.minutes === activeMinutes
 											? "text-foreground"
 											: "text-muted-foreground",
@@ -161,7 +161,7 @@ export function DateRangeMenu({
 								type="button"
 								onClick={openCustom}
 								className={cn(
-									"flex w-full cursor-pointer items-center rounded px-2 py-1.5 text-left text-sm hover:bg-accent",
+									"flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent",
 									value.kind === "absolute"
 										? "text-foreground"
 										: "text-muted-foreground",

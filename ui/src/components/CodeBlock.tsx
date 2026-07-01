@@ -34,7 +34,7 @@ export function CodeBlock({
 			<button
 				type="button"
 				onClick={copy}
-				className="absolute top-2 right-2 z-10 inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-accent/80 px-2 py-1 text-[11px] text-muted-foreground opacity-0 backdrop-blur transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+				className="absolute top-2 right-2 z-10 inline-flex cursor-pointer items-center gap-1 rounded-sm border border-border bg-accent/80 px-2 py-1 text-[11px] text-muted-foreground opacity-0 backdrop-blur transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
 			>
 				{copied ? (
 					<Check className="size-3.5" />

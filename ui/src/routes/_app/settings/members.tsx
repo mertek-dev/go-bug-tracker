@@ -118,7 +118,7 @@ function MembersPage() {
 											</span>
 										) : null}
 										{!u.is_active ? (
-											<span className="rounded bg-accent px-1.5 py-0.5 text-[10px] text-muted-foreground uppercase">
+											<span className="rounded-sm bg-accent px-1.5 py-0.5 text-[10px] text-muted-foreground uppercase">
 												{m.members_status_inactive()}
 											</span>
 										) : null}

@@ -164,8 +164,13 @@ function ChartTooltipContent({
 	>) {
 	const { config } = useChart();
 
+	// Legacy compat charts render their own label below (with the raw Recharts
+	// `label`), so skip the official label path — it would call labelFormatter with
+	// the config label, which those formatters don't expect.
+	const legacy = valueFormatter !== undefined || hideSwatch !== undefined;
+
 	const tooltipLabel = React.useMemo(() => {
-		if (hideLabel || !payload?.length) {
+		if (legacy || hideLabel || !payload?.length) {
 			return null;
 		}
 
@@ -191,6 +196,7 @@ function ChartTooltipContent({
 
 		return <div className={cn("font-medium", labelClassName)}>{value}</div>;
 	}, [
+		legacy,
 		label,
 		labelFormatter,
 		payload,

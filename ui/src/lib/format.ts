@@ -41,6 +41,9 @@ export function formatDuration(ms: number): string {
  * show the date ("Jun 25"); hourly buckets add the hour ("Jun 25, 2 PM").
  */
 export function formatBucketLabel(ms: number, daily: boolean): string {
+	// Guard against a bad/missing timestamp so a tooltip formatter can't crash the
+	// chart with "Invalid time value".
+	if (!Number.isFinite(ms)) return "";
 	const opts: Intl.DateTimeFormatOptions = daily
 		? { month: "short", day: "numeric" }
 		: { month: "short", day: "numeric", hour: "numeric" };

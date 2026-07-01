@@ -1,12 +1,30 @@
 import { Link } from "@tanstack/react-router";
-import { Bar, BarChart, Cell, XAxis, YAxis } from "recharts";
-import { Bars } from "#/components/issue/Bars";
 import {
+	Area,
+	AreaChart,
+	Bar,
+	BarChart,
+	CartesianGrid,
+	Cell,
+	XAxis,
+	YAxis,
+} from "recharts";
+import { Badge } from "#/components/ui/badge";
+import {
+	type ChartConfig,
 	ChartContainer,
 	ChartTooltip,
 	ChartTooltipContent,
 	chartCursor,
 } from "#/components/ui/chart";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "#/components/ui/table";
 import type { Dashboard, DashboardCrashPoint, WidgetType } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { formatBucketLabel, formatDuration } from "#/lib/format";
@@ -141,16 +159,7 @@ export function WidgetBody({
 			);
 		case "event_volume":
 			return data.summary.events > 0 ? (
-				<Bars
-					slots={data.volume.map((v) => ({
-						startMs: v.start_ms,
-						count: v.count,
-					}))}
-					daily={data.granularity === "day"}
-					heightPx={160}
-					axes
-					track={false}
-				/>
+				<EventVolumeArea data={data} daily={data.granularity === "day"} />
 			) : (
 				<EmptyChart text={m.dashboard_empty_volume()} />
 			);
@@ -170,6 +179,89 @@ export function WidgetBody({
 		case "projects":
 			return <ProjectsBody data={data} />;
 	}
+}
+
+// Event volume as a filled area chart (shadcn dashboard-01's signature chart).
+// The window is driven by the page's DateRangeMenu, so there's no in-chart range
+// toggle. Colors flow from the chart config (--color-count → --chart-1).
+function EventVolumeArea({ data, daily }: { data: Dashboard; daily: boolean }) {
+	const points = data.volume.map((v) => ({
+		start_ms: v.start_ms,
+		count: v.count,
+	}));
+	const config = {
+		count: { label: m.dashboard_kpi_events(), color: "var(--chart-1)" },
+	} satisfies ChartConfig;
+	const axisTick = {
+		fontSize: 10,
+		fill: "var(--color-muted-foreground)",
+	} as const;
+	return (
+		<ChartContainer config={config} height={220}>
+			<AreaChart
+				data={points}
+				margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+			>
+				<defs>
+					<linearGradient id="fillEvents" x1="0" y1="0" x2="0" y2="1">
+						<stop
+							offset="5%"
+							stopColor="var(--color-count)"
+							stopOpacity={0.8}
+						/>
+						<stop
+							offset="95%"
+							stopColor="var(--color-count)"
+							stopOpacity={0.08}
+						/>
+					</linearGradient>
+				</defs>
+				<CartesianGrid vertical={false} />
+				<XAxis
+					dataKey="start_ms"
+					tickFormatter={(v) => formatBucketLabel(Number(v), daily)}
+					tick={axisTick}
+					tickLine={false}
+					axisLine={false}
+					tickMargin={8}
+					minTickGap={32}
+					interval="preserveStartEnd"
+					height={16}
+				/>
+				<YAxis
+					width={30}
+					allowDecimals={false}
+					tick={axisTick}
+					tickLine={false}
+					axisLine={false}
+				/>
+				<ChartTooltip
+					cursor={false}
+					content={
+						<ChartTooltipContent
+							labelFormatter={(_label, payload) =>
+								formatBucketLabel(
+									Number(
+										(payload?.[0]?.payload as { start_ms?: number } | undefined)
+											?.start_ms,
+									),
+									daily,
+								)
+							}
+						/>
+					}
+				/>
+				<Area
+					dataKey="count"
+					type="natural"
+					stroke="var(--color-count)"
+					strokeWidth={2}
+					fill="url(#fillEvents)"
+					isAnimationActive={false}
+				/>
+			</AreaChart>
+		</ChartContainer>
+	);
 }
 
 function TopIssuesBody({ data, limit }: { data: Dashboard; limit: number }) {
@@ -198,9 +290,9 @@ function TopIssuesBody({ data, limit }: { data: Dashboard; limit: number }) {
 								<span className="text-muted-foreground"> {i.value}</span>
 							) : null}
 						</span>
-						<span className="shrink-0 tabular-nums text-muted-foreground text-xs">
+						<Badge variant="secondary" className="shrink-0 tabular-nums">
 							{fmtInt(i.count)}
-						</span>
+						</Badge>
 					</Link>
 				</li>
 			))}
@@ -244,53 +336,46 @@ function ProjectsBody({ data }: { data: Dashboard }) {
 			</p>
 		);
 	return (
-		<div className="overflow-x-auto">
-			<table className="w-full text-sm">
-				<thead>
-					<tr className="border-border border-b text-[11px] text-muted-foreground uppercase tracking-wide">
-						<th className="px-2 py-1.5 text-left font-medium">
-							{m.dashboard_col_project()}
-						</th>
-						<th className="px-2 py-1.5 text-right font-medium">
-							{m.dashboard_col_events()}
-						</th>
-						<th className="px-2 py-1.5 text-right font-medium">
-							{m.dashboard_col_unresolved()}
-						</th>
-						<th className="px-2 py-1.5 text-right font-medium">
-							{m.dashboard_col_crashfree()}
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{rows.map((p) => (
-						<tr
-							key={p.project_id}
-							className="border-border border-b last:border-b-0 hover:bg-accent/30"
-						>
-							<td className="px-2 py-1.5">
-								<Link
-									to="/projects/$projectId/dashboard"
-									params={{ projectId: p.project_id }}
-									className="truncate font-medium hover:text-primary"
-								>
-									{p.name || p.slug || p.project_id}
-								</Link>
-							</td>
-							<td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">
-								{fmtInt(p.events)}
-							</td>
-							<td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">
-								{fmtInt(p.unresolved_issues)}
-							</td>
-							<td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">
-								{fmtPct(p.crash_free_sessions)}
-							</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
-		</div>
+		<Table>
+			<TableHeader>
+				<TableRow>
+					<TableHead>{m.dashboard_col_project()}</TableHead>
+					<TableHead className="text-right">
+						{m.dashboard_col_events()}
+					</TableHead>
+					<TableHead className="text-right">
+						{m.dashboard_col_unresolved()}
+					</TableHead>
+					<TableHead className="text-right">
+						{m.dashboard_col_crashfree()}
+					</TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{rows.map((p) => (
+					<TableRow key={p.project_id}>
+						<TableCell>
+							<Link
+								to="/projects/$projectId/dashboard"
+								params={{ projectId: p.project_id }}
+								className="truncate font-medium hover:text-primary"
+							>
+								{p.name || p.slug || p.project_id}
+							</Link>
+						</TableCell>
+						<TableCell className="text-right text-muted-foreground tabular-nums">
+							{fmtInt(p.events)}
+						</TableCell>
+						<TableCell className="text-right text-muted-foreground tabular-nums">
+							{fmtInt(p.unresolved_issues)}
+						</TableCell>
+						<TableCell className="text-right text-muted-foreground tabular-nums">
+							{fmtPct(p.crash_free_sessions)}
+						</TableCell>
+					</TableRow>
+				))}
+			</TableBody>
+		</Table>
 	);
 }
 

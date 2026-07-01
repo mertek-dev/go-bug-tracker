@@ -1,16 +1,23 @@
-import { Card } from "#/components/ui/card";
+import type { ReactNode } from "react";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "#/components/ui/card";
 import type { Dashboard } from "#/lib/api";
 import { formatDuration } from "#/lib/format";
 import { m } from "#/translate/messages.js";
 import { fmtInt, fmtPct, WidgetBody } from "./widgets";
 
-// The built-in, curated Overview layout: a fixed KPI row + the standard charts
-// and top lists. Custom dashboards (CustomDashboard) reuse the same WidgetBody
-// renderers but with a user-arranged widget grid.
+// The built-in, curated Overview layout: a SectionCards KPI row + the standard
+// charts and top lists. Custom dashboards (CustomDashboard) reuse the same
+// WidgetBody renderers but with a user-arranged widget grid.
 export function DashboardView({ data }: { data: Dashboard }) {
 	const s = data.summary;
 	return (
-		<div className="space-y-4">
+		<div className="flex flex-col gap-4">
 			<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
 				<Kpi label={m.dashboard_kpi_events()} value={fmtInt(s.events)} />
 				<Kpi
@@ -63,11 +70,16 @@ export function DashboardView({ data }: { data: Dashboard }) {
 	);
 }
 
+// A KPI stat as a shadcn SectionCard (subtle primary gradient wash).
 function Kpi({ label, value }: { label: string; value: string }) {
 	return (
-		<Card className="p-3">
-			<div className="text-muted-foreground text-xs">{label}</div>
-			<div className="mt-1 font-semibold text-xl tabular-nums">{value}</div>
+		<Card className="bg-gradient-to-t from-primary/5 to-card">
+			<CardHeader>
+				<CardDescription>{label}</CardDescription>
+				<CardTitle className="font-semibold text-2xl tabular-nums">
+					{value}
+				</CardTitle>
+			</CardHeader>
 		</Card>
 	);
 }
@@ -77,12 +89,14 @@ function WidgetCard({
 	children,
 }: {
 	title: string;
-	children: React.ReactNode;
+	children: ReactNode;
 }) {
 	return (
-		<Card className="p-4">
-			<h2 className="mb-3 font-medium text-sm">{title}</h2>
-			{children}
+		<Card>
+			<CardHeader>
+				<CardTitle className="text-sm">{title}</CardTitle>
+			</CardHeader>
+			<CardContent>{children}</CardContent>
 		</Card>
 	);
 }

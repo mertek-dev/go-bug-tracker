@@ -486,8 +486,14 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   `stores/header` store, renders nothing) so pages + `PageHeader` keep declaring `<Breadcrumbs items>`
   unchanged. Retired `stores/nav` + the bespoke left Drawer. Gates green; headless-verified expanded /
   icon-collapsed / mobile-Sheet, light+dark, with active states.
-- [ ] **Phase 2 — dashboard**: SectionCards KPI row + interactive AreaChart w/ range toggle +
-  Table/Badge lists.
+- [x] **Phase 2 — dashboard**: KPI row rebuilt as shadcn **SectionCards** (Card composition +
+  subtle `from-primary/5 to-card` gradient); event-volume rebuilt as the signature **filled
+  AreaChart** (official `ChartContainer`/`ChartConfig` → `--color-count`/`--chart-1`, gradient defs,
+  `CartesianGrid`, date `XAxis`, `ChartTooltipContent`) — range driven by the existing `DateRangeMenu`
+  (no redundant in-chart toggle); per-project breakdown → shadcn **Table**; top-issues counts →
+  **Badge**; crash-free kept as a themed bar strip. `WidgetCard` uses `CardHeader`/`CardContent`.
+  Verified with 27 seeded events (harness now ingests envelopes): area chart, KPIs, badges, table —
+  light + dark.
 - [ ] **Phase 3 — issues list → shadcn DataTable** (`@tanstack/react-table`), preserving all bespoke
   behavior (toolbar/filters/saved-searches/bulk actions/sparkline/assignee/priority/unread).
 - [ ] **Phase 4 — issue-detail redesign**: Badges + Tabs + right-rail Cards + mobile Sheet.

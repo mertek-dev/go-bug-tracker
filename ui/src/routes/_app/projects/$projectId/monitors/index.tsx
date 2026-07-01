@@ -92,7 +92,7 @@ function MonitorsPage() {
 					<Spinner />
 				</div>
 			) : monitors.length === 0 ? (
-				<div className="grid place-items-center rounded-lg border border-border px-6 py-16 text-center">
+				<div className="grid place-items-center rounded-xl border border-border bg-surface px-6 py-16 text-center shadow-sm">
 					<h2 className="font-medium">{m.monitors_empty_title()}</h2>
 					<p className="mt-1 max-w-md text-muted text-sm">
 						{m.monitors_empty_desc()}

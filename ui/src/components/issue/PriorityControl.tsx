@@ -78,7 +78,7 @@ export function PriorityControl({
 				open={open}
 				onClose={() => setOpen(false)}
 				anchorRef={ref}
-				className="w-32 overflow-hidden rounded-md border border-border bg-bg p-1 shadow-lg"
+				className="w-32 overflow-hidden rounded-md border border-border bg-surface p-1 shadow-lg"
 			>
 				<ul
 					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul

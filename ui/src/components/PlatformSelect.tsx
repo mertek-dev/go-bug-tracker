@@ -25,7 +25,7 @@ export function PlatformSelect({
 		<DropdownMenu>
 			<DropdownMenuTrigger
 				className={cn(
-					"flex h-9 items-center justify-between gap-2 rounded-md border border-border bg-bg px-3 text-fg text-sm outline-none hover:border-accent/50 focus-visible:ring-2 focus-visible:ring-accent/50",
+					"flex h-9 items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-fg text-sm outline-none hover:border-accent/50 focus-visible:ring-2 focus-visible:ring-accent/50",
 					className,
 				)}
 			>

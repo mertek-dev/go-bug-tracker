@@ -57,7 +57,7 @@ export function AssigneePicker({
 				open={open}
 				onClose={() => setOpen(false)}
 				anchorRef={ref}
-				className="max-h-64 w-52 overflow-auto rounded-md border border-border bg-bg p-1 shadow-lg"
+				className="max-h-64 w-52 overflow-auto rounded-md border border-border bg-surface p-1 shadow-lg"
 			>
 				<ul
 					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul

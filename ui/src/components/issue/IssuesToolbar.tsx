@@ -181,7 +181,7 @@ export function IssuesToolbar({
 
 function Trigger({ icon, label }: { icon?: ReactNode; label: string }) {
 	return (
-		<span className="inline-flex max-w-[12rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-bg px-2.5 py-1.5 font-medium text-fg text-sm hover:border-accent/50">
+		<span className="inline-flex max-w-[12rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 font-medium text-fg text-sm hover:border-accent/50">
 			{icon ? <span className="text-muted">{icon}</span> : null}
 			<span className="truncate">{label}</span>
 			<ChevronDown className="size-3.5 shrink-0 text-muted" />
@@ -261,7 +261,7 @@ function SaveAs({
 				{m.toolbar_save_as()}
 			</button>
 			{open ? (
-				<div className="absolute right-0 z-30 mt-1 w-64 rounded-md border border-border bg-bg p-2 shadow-lg">
+				<div className="absolute right-0 z-30 mt-1 w-64 rounded-md border border-border bg-surface p-2 shadow-lg">
 					<div className="flex gap-1.5">
 						<Input
 							value={name}

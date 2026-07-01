@@ -2,7 +2,11 @@
 
 Canonical design reference. Tokens live in `ui/src/styles.css` as Tailwind v4 `@theme` variables;
 this doc explains intent. The product is a **dense developer tool** (Sentry/Linear lineage):
-information-rich, fast, calm. Dark-first, with a light theme.
+information-rich, fast, calm. Dark-first, with a light theme. Visual language follows
+**shadcn/ui (latest)**, base color **"mauve"** (near-monochrome with a subtle plum undertone):
+a light mauve-gray canvas with **white, softly-rounded cards** (light) / near-black canvas with
+slightly-lighter cards (dark), a **dark-plum primary** (inverts to light on dark), and a generous
+radius scale. Values are OKLCH from shadcn's `r/colors/mauve.json`.
 
 ## Personality
 
@@ -10,18 +14,24 @@ Precise, technical, low-chrome. Color is reserved for **meaning** (severity, sta
 Monospace is a first-class type — stacktraces, IDs, code, payloads. Motion is subtle and respects
 `prefers-reduced-motion`.
 
-## Color tokens (dark-first; mirror in light)
+## Color tokens (dark-first `@theme`; light overrides under `:root[data-theme="light"]`)
 
-| Token | Dark | Role |
-|-------|------|------|
-| `--color-app-bg`        | `#0e0f13` | app background |
-| `--color-surface`       | `#16181f` | cards/panels |
-| `--color-surface-soft`  | `#1d2029` | hover/raised |
-| `--color-line-subtle`   | `#262a35` | borders/dividers |
-| `--color-text-primary`  | `#e7e9ee` | primary text |
-| `--color-text-muted`    | `#9aa1b1` | secondary text |
-| `--color-accent`        | `#5b8cff` | primary action / links |
-| `--color-accent-soft`   | `#1b2540` | accent background |
+All OKLCH (shadcn "mauve"). Dark = `@theme` default; light overrides.
+
+| Token | Dark | Light | Role |
+|-------|------|-------|------|
+| `--color-bg`         | `0.145 0.008 326` | `0.965 0.003 325.6` | app canvas + input fills |
+| `--color-surface`    | `0.212 0.019 322.12` | `1 0 0` (white) | cards / dialogs / menus / tooltips |
+| `--color-elevated`   | `0.263 0.024 320.12` | `0.93 0.005 325.6` | hover / selected / tracks |
+| `--color-border`     | `1 0 0 / 12%` | `0.915 0.005 325.62` | borders / dividers |
+| `--color-fg`         | `0.985 0 0` | `0.205 0.015 322` | primary text |
+| `--color-muted`      | `0.711 0.019 323.02` | `0.542 0.034 322.5` | secondary text |
+| `--color-accent`     | `0.922 0.005 325.62` | `0.212 0.019 322.12` | primary (dark-plum; inverts on dark) |
+| `--color-accent-fg`  | `0.212 0.019 322.12` | `0.985 0 0` | text on accent |
+| `--color-accent-soft`| `0.263 0.024 320.12` | `0.94 0.006 322` | soft accent background |
+
+Light = **white cards on a light-gray canvas** (inputs/code use the gray `--color-bg` so they read
+as inset wells on the white card). Dark = slightly-lighter cards on a near-black canvas.
 
 ### Severity (the load-bearing palette — color + icon + label together)
 | Level | Color | Icon hint |
@@ -53,8 +63,9 @@ Monospace is a first-class type — stacktraces, IDs, code, payloads. Motion is 
 ## Spacing & layout
 
 - 4px spacing base (Tailwind default). Dense tables: 8–10px row padding.
-- Radius: `--radius: 8px` (cards), `6px` (inputs/buttons), `4px` (badges).
-- Shadow: minimal — `0 1px 2px rgba(0,0,0,.4)` on raised surfaces only.
+- Radius: shadcn scale off `--radius: 0.625rem` — `rounded-xl` cards, `rounded-md` inputs/buttons,
+  `rounded-full` pills/badges. (Tailwind's `--radius-sm/md/lg/xl` are remapped in `@theme`.)
+- Shadow: minimal — cards carry `shadow-sm`; menus/dialogs/tooltips `shadow-lg`.
 - App layout: left nav (projects + sections) · main column · optional right detail rail.
 
 ## Components (shadcn/ui base)

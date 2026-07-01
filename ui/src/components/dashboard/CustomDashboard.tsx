@@ -220,7 +220,7 @@ export function CustomDashboard({
 			</div>
 
 			{list.length === 0 ? (
-				<div className="grid place-items-center rounded-lg border border-border border-dashed px-6 py-16 text-center text-muted text-sm">
+				<div className="grid place-items-center rounded-xl border border-border border-dashed bg-surface px-6 py-16 text-center text-muted text-sm">
 					{m.dashboard_empty_widgets()}
 				</div>
 			) : (

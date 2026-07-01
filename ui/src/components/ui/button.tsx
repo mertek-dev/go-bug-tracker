@@ -16,8 +16,8 @@ const buttonVariants = cva(
 				destructive:
 					"bg-error text-white hover:bg-error/90 focus-visible:ring-error/40",
 				outline:
-					"border border-border bg-bg text-fg hover:bg-elevated hover:text-fg",
-				secondary: "border border-border bg-bg text-fg hover:bg-elevated",
+					"border border-border bg-surface text-fg hover:bg-elevated hover:text-fg",
+				secondary: "border border-border bg-surface text-fg hover:bg-elevated",
 				ghost: "text-muted hover:bg-elevated hover:text-fg",
 				link: "text-accent underline-offset-4 hover:underline",
 			},

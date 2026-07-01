@@ -131,14 +131,14 @@ export function DateRangeMenu({
 			<button
 				type="button"
 				onClick={() => setOpen((v) => !v)}
-				className="inline-flex max-w-[14rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-bg px-2.5 py-1.5 font-medium text-fg text-sm hover:border-accent/50"
+				className="inline-flex max-w-[14rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 font-medium text-fg text-sm hover:border-accent/50"
 			>
 				<span className="truncate">{rangeLabel(value)}</span>
 				<ChevronDown className="size-3.5 shrink-0 text-muted" />
 			</button>
 
 			{open ? (
-				<div className="absolute left-0 z-30 mt-1 rounded-md border border-border bg-bg p-1 shadow-lg">
+				<div className="absolute left-0 z-30 mt-1 rounded-md border border-border bg-surface p-1 shadow-lg">
 					{!custom ? (
 						<div className="w-48">
 							{RELATIVE_PRESETS.map((p) => (

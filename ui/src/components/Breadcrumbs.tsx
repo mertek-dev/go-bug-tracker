@@ -33,9 +33,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
 					size="icon-sm"
 					aria-label={m.nav_toggle_sidebar()}
 					className="-ml-1 shrink-0"
-					onClick={() =>
-						isDesktop ? toggleCollapsed() : setMobileOpen(true)
-					}
+					onClick={() => (isDesktop ? toggleCollapsed() : setMobileOpen(true))}
 				>
 					<PanelLeft className="size-4" />
 				</Button>

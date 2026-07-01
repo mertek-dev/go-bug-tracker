@@ -57,7 +57,12 @@ function FeedbackPage() {
 					<Spinner />
 				</div>
 			) : items.length === 0 ? (
-				<p className="text-muted text-sm">{m.feedback_empty()}</p>
+				<div className="grid place-items-center rounded-xl border border-border bg-surface px-6 py-16 text-center shadow-sm">
+					<h2 className="font-medium">{m.feedback_empty_title()}</h2>
+					<p className="mt-1 max-w-sm text-muted text-sm">
+						{m.feedback_empty_desc()}
+					</p>
+				</div>
 			) : (
 				<div className="max-w-2xl space-y-2">
 					{items.map((f) => (

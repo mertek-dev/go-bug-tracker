@@ -339,17 +339,17 @@ function IssueListPage() {
 					<Spinner />
 				</div>
 			) : issues.length === 0 ? (
-				<div className="grid place-items-center rounded-lg border border-border px-6 py-16 text-center">
+				<div className="grid place-items-center rounded-xl border border-border bg-surface px-6 py-16 text-center shadow-sm">
 					<h2 className="font-medium">{m.issues_empty_title()}</h2>
 					<p className="mt-1 max-w-sm text-muted text-sm">
 						{m.issues_empty_desc()}
 					</p>
 				</div>
 			) : (
-				<div className="rounded-lg border border-border">
+				<div className="rounded-xl border border-border bg-surface shadow-sm">
 					{/* Header / bulk toolbar. No overflow-clip on the wrapper so the
 					    priority/assignee dropdowns can escape the table bounds. */}
-					<div className="relative flex h-11 items-center gap-3 rounded-t-lg border-border border-b bg-elevated/40 px-3 text-[11px] text-muted">
+					<div className="relative flex h-11 items-center gap-3 rounded-t-xl border-border border-b bg-elevated/40 px-3 text-[11px] text-muted">
 						<div className="flex w-10 shrink-0 items-center justify-center">
 							<Checkbox
 								aria-label={m.issue_select_all()}

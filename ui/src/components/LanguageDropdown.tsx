@@ -51,7 +51,7 @@ export function LanguageDropdown() {
 				aria-haspopup="listbox"
 				aria-expanded={open}
 				onClick={() => setOpen((o) => !o)}
-				className="flex h-9 w-56 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-bg px-3 text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+				className="flex h-9 w-56 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
 			>
 				<span className="flex items-center gap-2 truncate">
 					<CurFlag className={FLAG_CLASS} />
@@ -64,7 +64,7 @@ export function LanguageDropdown() {
 				<ul
 					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul
 					role="listbox"
-					className="absolute z-20 mt-1 w-56 overflow-hidden rounded-md border border-border bg-bg p-1 shadow-lg"
+					className="absolute z-20 mt-1 w-56 overflow-hidden rounded-md border border-border bg-surface p-1 shadow-lg"
 				>
 					{locales.map((l) => {
 						const it = LOCALES[l] ?? {

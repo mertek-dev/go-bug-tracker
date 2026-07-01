@@ -182,7 +182,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
 						className="resize-y"
 					/>
 					{mention && matches.length > 0 ? (
-						<ul className="absolute z-10 mt-1 max-h-56 w-64 overflow-auto rounded-md border border-border bg-bg py-1 shadow-lg">
+						<ul className="absolute z-10 mt-1 max-h-56 w-64 overflow-auto rounded-md border border-border bg-surface py-1 shadow-lg">
 							{matches.map((u, i) => (
 								<li key={u.id}>
 									<button

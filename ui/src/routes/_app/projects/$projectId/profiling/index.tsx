@@ -58,14 +58,14 @@ function ProfilingPage() {
 					<Spinner />
 				</div>
 			) : profiles.length === 0 ? (
-				<div className="grid place-items-center rounded-lg border border-border px-6 py-16 text-center">
+				<div className="grid place-items-center rounded-xl border border-border bg-surface px-6 py-16 text-center shadow-sm">
 					<h2 className="font-medium">{m.prof_empty_title()}</h2>
 					<p className="mt-1 max-w-sm text-muted text-sm">
 						{m.prof_empty_desc()}
 					</p>
 				</div>
 			) : (
-				<div className="overflow-x-auto rounded-lg border border-border">
+				<div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
 					<table className="w-full text-sm">
 						<thead>
 							<tr className="border-border border-b bg-elevated/40 text-[11px] text-muted uppercase tracking-wide">

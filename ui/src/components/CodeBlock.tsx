@@ -27,7 +27,7 @@ export function CodeBlock({
 	return (
 		<div
 			className={cn(
-				"group relative rounded-md border border-border bg-surface",
+				"group relative rounded-md border border-border bg-bg",
 				className,
 			)}
 		>

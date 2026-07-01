@@ -38,7 +38,7 @@ export function DrawerContent({
 			<DrawerOverlay />
 			<DrawerPrimitive.Content
 				className={cn(
-					"group/drawer-content fixed z-50 flex flex-col bg-bg outline-none",
+					"group/drawer-content fixed z-50 flex flex-col bg-surface outline-none",
 					// Bottom (default): full-width sheet rising from the bottom.
 					"data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-0 data-[vaul-drawer-direction=bottom]:max-h-[85vh] data-[vaul-drawer-direction=bottom]:rounded-t-xl data-[vaul-drawer-direction=bottom]:border-border data-[vaul-drawer-direction=bottom]:border-t",
 					// Right: full-height side panel.

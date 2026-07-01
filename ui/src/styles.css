@@ -1,16 +1,21 @@
 @import "tailwindcss";
 
-/* Dark-first design tokens. See docs/ui-style-spec.md. */
+/* Design tokens — shadcn-inspired: light-gray page, white cards, blue primary,
+   generous radius. Dark-first: @theme holds the dark palette; the light block
+   below overrides it (set via the no-flash inline script in index.html).
+   See docs/ui-style-spec.md. */
 @theme {
-  --color-bg: #0e0f13;
-  --color-surface: #16181f;
-  --color-elevated: #1d2029;
-  --color-border: #262a35;
-  --color-fg: #e7e9ee;
-  --color-muted: #9aa1b1;
-  --color-accent: #5b8cff;
-  --color-accent-fg: #ffffff;
-  --color-accent-soft: #1b2540;
+  /* Dark palette — shadcn "mauve" base (near-monochrome, subtle plum undertone).
+     Primary inverts to a light mauve on dark, per shadcn. */
+  --color-bg: oklch(0.145 0.008 326);
+  --color-surface: oklch(0.212 0.019 322.12);
+  --color-elevated: oklch(0.263 0.024 320.12);
+  --color-border: oklch(1 0 0 / 12%);
+  --color-fg: oklch(0.985 0 0);
+  --color-muted: oklch(0.711 0.019 323.02);
+  --color-accent: oklch(0.922 0.005 325.62);
+  --color-accent-fg: oklch(0.212 0.019 322.12);
+  --color-accent-soft: oklch(0.263 0.024 320.12);
 
   /* severity (paired with icon + label everywhere) */
   --color-fatal: #c026d3;
@@ -32,22 +37,31 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Roboto Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --radius: 0.5rem;
+  /* Radius scale — mapped to Tailwind's rounded-* utilities so the whole app
+     picks up the softer shadcn corners. */
+  --radius: 0.625rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
-/* Light theme — applied when <html data-theme="light">. Dark is the default
-   (the @theme values above), set via the no-flash inline script in index.html. */
+/* Light theme — applied when <html data-theme="light">. Light-gray canvas with
+   white cards, matching the shadcn "new" look. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --color-bg: #ffffff;
-  --color-surface: #f6f7f9;
-  --color-elevated: #eceef2;
-  --color-border: #dce0e6;
-  --color-fg: #1a1d23;
-  --color-muted: #5b6472;
-  --color-accent: #2f6bff;
-  --color-accent-fg: #ffffff;
-  --color-accent-soft: #e7efff;
+  /* shadcn "mauve" base — white cards on a light mauve-gray canvas, dark-plum
+     primary. (Canvas is the muted mauve so cards read as white, per the ask.) */
+  --color-bg: oklch(0.965 0.003 325.6);
+  --color-surface: oklch(1 0 0);
+  --color-elevated: oklch(0.93 0.005 325.6);
+  --color-border: oklch(0.915 0.005 325.62);
+  --color-fg: oklch(0.205 0.015 322);
+  --color-muted: oklch(0.542 0.034 322.5);
+  --color-accent: oklch(0.212 0.019 322.12);
+  --color-accent-fg: oklch(0.985 0 0);
+  --color-accent-soft: oklch(0.94 0.006 322);
 
   --color-fatal: #b21fb0;
   --color-error: #dc2626;

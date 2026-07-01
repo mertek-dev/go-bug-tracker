@@ -66,7 +66,7 @@ export function Stacktrace({
 											key={`${loc}:${f.lineno ?? 0}:${f.function ?? ""}`}
 											className={cn(
 												"border-border border-b px-3 py-2 font-mono text-xs last:border-b-0",
-												inApp ? "bg-surface" : "bg-bg",
+												inApp ? "bg-bg" : "bg-surface",
 											)}
 										>
 											<div className="flex flex-wrap items-baseline gap-x-2">

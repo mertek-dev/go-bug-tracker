@@ -111,7 +111,7 @@ function ProfileDetailPage() {
 			{fg && fg.sample_count > 0 ? (
 				<Flamegraph root={fg.root} />
 			) : (
-				<p className="rounded-md border border-border px-4 py-8 text-center text-muted text-sm">
+				<p className="rounded-xl border border-border bg-surface px-4 py-8 text-center text-muted text-sm shadow-sm">
 					{m.prof_no_samples()}
 				</p>
 			)}

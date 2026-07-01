@@ -28,6 +28,7 @@
   "login_password_label": "Mật khẩu",
   "login_submit": "Đăng nhập",
   "login_totp_label": "Mã hai lớp",
+  "auth_panel_tagline": "Theo dõi lỗi & hiệu năng tương thích Sentry, tự lưu trữ — dữ liệu của bạn, hạ tầng của bạn.",
   "projects_title": "Dự án",
   "projects_new": "Dự án mới",
   "projects_empty_title": "Chưa có dự án nào",

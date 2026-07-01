@@ -28,6 +28,7 @@
   "login_password_label": "Password",
   "login_submit": "Sign in",
   "login_totp_label": "Two-factor code",
+  "auth_panel_tagline": "Self-hosted, Sentry-compatible error & performance tracking — your data, your infrastructure.",
   "projects_title": "Projects",
   "projects_new": "New project",
   "projects_empty_title": "No projects yet",

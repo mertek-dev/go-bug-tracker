@@ -557,3 +557,10 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   own line under the title on mobile (`flex-col sm:flex-row`). The Archive button is icon-only on
   mobile (label + caret `hidden sm:inline`, with an `aria-label`) so the cluster never overflows —
   sized to a 30×30 square (`max-sm:w-8 max-sm:px-0!`) matching the subscribe bell's `icon-sm`.
+- [x] **Phase 10 — auth pages → shadcn `login-02` style**: reworked the shared `AuthLayout` into the
+  two-column `login-02` split — brand top-left + centered form on the left, full-height cover panel
+  on the right (`lg:block`). Cover is a CSP-safe branded gradient (logo + name + `auth_panel_tagline`,
+  en+vi) instead of login-02's external `<img>`. Dropped the block's social/signup/forgot elements
+  (N/A for a self-hosted, invite-based app); kept email/password + TOTP + error handling. Applies to
+  login, setup, and accept-invite. Gates green; headless-verified login (desktop light+dark, mobile)
+  and the setup wizard.

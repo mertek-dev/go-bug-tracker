@@ -54,7 +54,7 @@ function LoginPage() {
 
 	return (
 		<AuthLayout title={m.login_title()} subtitle={m.login_subtitle()}>
-			<form onSubmit={onSubmit} className="space-y-4">
+			<form onSubmit={onSubmit} className="flex flex-col gap-5">
 				<Field id="email" label={m.login_email_label()}>
 					<Input
 						id="email"

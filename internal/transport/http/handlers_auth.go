@@ -83,6 +83,54 @@ func (s *Server) handleLogin(c *fiber.Ctx) error {
 	return ok(c, toUserView(user))
 }
 
+// handleForgotPassword issues a reset link. It always responds 200 (never
+// revealing whether the email is registered) and emails the link only when the
+// account exists and is active.
+func (s *Server) handleForgotPassword(c *fiber.Ctx) error {
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	token, user, err := s.auth.RequestPasswordReset(c.UserContext(), body.Email)
+	if err != nil {
+		return err
+	}
+	if user != nil && token != "" {
+		s.notify.SendPasswordReset(c.UserContext(), user.Email, token)
+		s.recordAuditActor(c, user.ID, user.Email, "auth.password_reset_requested", "user", user.ID, "")
+	}
+	return ok(c, fiber.Map{"ok": true})
+}
+
+// handleValidateResetToken reports whether a reset link is still usable (for the
+// reset page to check on load) without consuming it.
+func (s *Server) handleValidateResetToken(c *fiber.Ctx) error {
+	if err := s.auth.CheckResetToken(c.UserContext(), c.Params("token")); err != nil {
+		return mapAuthError(err)
+	}
+	return ok(c, fiber.Map{"ok": true})
+}
+
+// handleResetPassword consumes a valid reset token and sets the new password.
+// All of the user's sessions are invalidated; the client then signs in afresh.
+func (s *Server) handleResetPassword(c *fiber.Ctx) error {
+	var body struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	user, err := s.auth.ResetPassword(c.UserContext(), body.Token, body.Password)
+	if err != nil {
+		return mapAuthError(err)
+	}
+	s.recordAuditActor(c, user.ID, user.Email, "auth.password_reset", "user", user.ID, "")
+	return ok(c, fiber.Map{"ok": true})
+}
+
 func (s *Server) handleLogout(c *fiber.Ctx) error {
 	if sid := c.Cookies(sessionCookieName); sid != "" {
 		_ = s.auth.Logout(c.UserContext(), sid)
@@ -109,6 +157,8 @@ func mapAuthError(err error) error {
 		return apiErr(fiber.StatusUnprocessableEntity, "weak_password", "password must be at least 8 characters")
 	case errors.Is(err, auth.ErrInvalidEmail):
 		return apiErr(fiber.StatusUnprocessableEntity, "invalid_email", "invalid email address")
+	case errors.Is(err, auth.ErrResetTokenInvalid):
+		return apiErr(fiber.StatusBadRequest, "reset_invalid", "this reset link is invalid or has expired")
 	case errors.Is(err, auth.ErrUserInactive):
 		return apiErr(fiber.StatusForbidden, "user_inactive", "this account is disabled")
 	default:

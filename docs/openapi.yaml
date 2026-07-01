@@ -159,6 +159,99 @@ paths:
               schema: { $ref: "#/components/schemas/UserEnvelope" }
         "401": { $ref: "#/components/responses/Error" }
 
+  /api/_/auth/forgot-password:
+    post:
+      tags: [auth]
+      summary: Request a password-reset link (public)
+      description: >
+        Always responds 200 regardless of whether the email is registered (no
+        account enumeration). When the account exists and is active, a single-use
+        reset link (valid 1 hour) is emailed. With no SMTP configured the link is
+        logged by the server instead.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "200":
+          description: Accepted (link sent if the account exists)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: { ok: { type: boolean } }
+
+  /api/_/auth/reset-password/{token}:
+    get:
+      tags: [auth]
+      summary: Validate a password-reset token (public)
+      description: Reports whether a reset link is still usable, without consuming it.
+      parameters:
+        - { in: path, name: token, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Token is valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: { ok: { type: boolean } }
+        "400":
+          description: Invalid or expired link (error code `reset_invalid`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/_/auth/reset-password:
+    post:
+      tags: [auth]
+      summary: Set a new password using a reset token (public)
+      description: >
+        Consumes a valid reset token and sets the new password. All of the user's
+        existing sessions are invalidated; the client then signs in afresh.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string }
+                password: { type: string, minLength: 8 }
+      responses:
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties: { ok: { type: boolean } }
+        "400":
+          description: Invalid or expired link (error code `reset_invalid`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Password too short (error code `weak_password`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
   /api/_/account/profile:
     patch:
       tags: [account]

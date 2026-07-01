@@ -96,7 +96,8 @@ isolation.** (Lifts the "no invites / no member management" gap; multi-org + per
 **Status:** complete + live + headless-verified — Profile (name/email/password), Security (sessions,
 **2FA TOTP** with QR + login enforcement, **API tokens** + Bearer auth), Members (invite→accept,
 roles, guards), Teams (CRUD + project reassignment), Organization settings, and server-side
-`requireAdmin` authz, plus one-time **2FA recovery codes**.
+`requireAdmin` authz, plus one-time **2FA recovery codes**, and a **forgot/reset-password** flow
+(hashed single-use token, 1h TTL, emailed link, all sessions invalidated on reset).
 - **Settings shell**: a `/settings` area with sub-nav (Profile · Security · Members · Teams ·
   Organization); admin-only sections gated by the global role.
 - **Profile**: change display name + email + password; view + revoke active sessions.

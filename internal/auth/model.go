@@ -43,6 +43,14 @@ type Invitation struct {
 	ExpiresAt time.Time
 }
 
+// PasswordResetToken is a short-lived, single-use token that lets a user set a
+// new password without being signed in. Only the token's hash is persisted.
+type PasswordResetToken struct {
+	UserID    string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
 // Session is a server-side login session referenced by an opaque cookie value.
 type Session struct {
 	ID        string

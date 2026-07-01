@@ -1,9 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { AuthLayout } from "#/components/AuthLayout";
 import { Button } from "#/components/ui/button";
 import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
+import { Label } from "#/components/ui/label";
 import { ApiError } from "#/lib/api";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
@@ -66,7 +67,17 @@ function LoginPage() {
 						autoFocus
 					/>
 				</Field>
-				<Field id="password" label={m.login_password_label()}>
+				<div className="flex flex-col gap-1.5">
+					<div className="flex items-center">
+						<Label htmlFor="password">{m.login_password_label()}</Label>
+						<Link
+							to="/forgot-password"
+							className="ml-auto text-muted-foreground text-sm underline-offset-4 hover:underline"
+							tabIndex={-1}
+						>
+							{m.login_forgot_password()}
+						</Link>
+					</div>
 					<Input
 						id="password"
 						type="password"
@@ -75,7 +86,7 @@ function LoginPage() {
 						onChange={(e) => setPassword(e.target.value)}
 						autoComplete="current-password"
 					/>
-				</Field>
+				</div>
 				{needsTotp ? (
 					<Field id="totp_code" label={m.login_totp_label()}>
 						<Input

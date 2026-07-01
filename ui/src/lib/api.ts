@@ -813,6 +813,19 @@ export const api = {
 	logout: () => request<void>("POST", "/auth/logout"),
 	me: () => request<User>("GET", "/auth/me"),
 
+	forgotPassword: (email: string) =>
+		request<{ ok: boolean }>("POST", "/auth/forgot-password", { email }),
+	checkResetToken: (token: string) =>
+		request<{ ok: boolean }>(
+			"GET",
+			`/auth/reset-password/${encodeURIComponent(token)}`,
+		),
+	resetPassword: (token: string, password: string) =>
+		request<{ ok: boolean }>("POST", "/auth/reset-password", {
+			token,
+			password,
+		}),
+
 	updateProfile: (b: { display_name: string; email: string }) =>
 		request<User>("PATCH", "/account/profile", b),
 	changePassword: (b: { current_password: string; new_password: string }) =>

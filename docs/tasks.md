@@ -564,3 +564,16 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   (N/A for a self-hosted, invite-based app); kept email/password + TOTP + error handling. Applies to
   login, setup, and accept-invite. Gates green; headless-verified login (desktop light+dark, mobile)
   and the setup wizard.
+- [x] **Phase 11 — forgot/reset-password flow** (full-stack): mirrors the invite pattern.
+  - Backend: migration `0043_password_reset_tokens` (only the SHA-256 hash is stored, like
+    sessions/recovery-codes); `auth.RequestPasswordReset` / `CheckResetToken` / `ResetPassword`
+    (single-use, 1h `PasswordResetTTL`, supersedes prior tokens, invalidates ALL sessions on reset
+    via new `DeleteUserSessions`); public routes `POST /auth/forgot-password`, `GET
+    /auth/reset-password/:token`, `POST /auth/reset-password`. Forgot always 200 (no account
+    enumeration). Email via new `notify.SendPasswordReset` (log-only fallback when no SMTP).
+  - Frontend: "Forgot your password?" link on login (login-02 placement), `/forgot-password` +
+    `/reset-password` routes (validate-on-load → form → done/invalid states) in the AuthLayout card;
+    `api.forgotPassword`/`checkResetToken`/`resetPassword`; i18n en+vi.
+  - OpenAPI: the 3 endpoints documented. Tests: 6 new `auth` service tests (flow, no-enumeration,
+    expiry, weak-pw non-consuming, supersede, garbage token). Gates green; **E2E-verified** (forgot
+    → scrape logged link → validate → reset → old-pw 401 / new-pw 200; token single-use).

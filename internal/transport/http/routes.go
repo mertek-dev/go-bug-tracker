@@ -26,6 +26,10 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	api.Post("/auth/login", s.handleLogin)
 	api.Post("/auth/logout", s.handleLogout)
 	api.Get("/auth/me", s.requireAuth, s.handleMe)
+	// Public password-reset flow (no session yet).
+	api.Post("/auth/forgot-password", s.handleForgotPassword)
+	api.Get("/auth/reset-password/:token", s.handleValidateResetToken)
+	api.Post("/auth/reset-password", s.handleResetPassword)
 
 	api.Get("/users", s.requireAuth, s.handleListUsers)
 	api.Get("/dashboard", s.requireAuth, s.handleGlobalDashboard)

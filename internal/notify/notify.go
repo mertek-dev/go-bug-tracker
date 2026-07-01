@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 )
 
@@ -90,6 +91,25 @@ func NewService(cfg Config) *Service {
 		recipients:  cfg.Recipients,
 		projectName: cfg.ProjectName,
 		log:         log,
+	}
+}
+
+// SendPasswordReset emails a single-use reset link built from the base URL. It
+// is transactional (one recipient) and best-effort: a delivery failure is logged
+// but never propagated. When no SMTP is configured the Sender logs the link,
+// which is the intended dev/self-hosted fallback.
+func (s *Service) SendPasswordReset(ctx context.Context, email, token string) {
+	if s.sender == nil {
+		return
+	}
+	link := s.baseURL + "/reset-password?token=" + url.QueryEscape(token)
+	subject := "Reset your password"
+	body := "We received a request to reset the password for your account.\r\n\r\n" +
+		"Open this link to choose a new password:\r\n" + link + "\r\n\r\n" +
+		"This link expires in 1 hour and can be used once. " +
+		"If you didn't request a password reset, you can safely ignore this email.\r\n"
+	if err := s.sender.Send(ctx, []string{email}, subject, body); err != nil {
+		s.log.Warn("password reset email failed", "err", err)
 	}
 }
 

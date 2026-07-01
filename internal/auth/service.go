@@ -25,6 +25,7 @@ var (
 	ErrTOTPRequired       = errors.New("two-factor code required")
 	ErrInvalidTOTP        = errors.New("invalid two-factor code")
 	ErrTOTPNotPending     = errors.New("no pending two-factor enrollment")
+	ErrResetTokenInvalid  = errors.New("reset link is invalid or has expired")
 )
 
 // TOTPIssuer labels the account in authenticator apps.
@@ -35,6 +36,9 @@ const DefaultSessionTTL = 30 * 24 * time.Hour
 
 // InvitationTTL is how long an invite link stays valid.
 const InvitationTTL = 7 * 24 * time.Hour
+
+// PasswordResetTTL is how long a password-reset link stays valid.
+const PasswordResetTTL = 1 * time.Hour
 
 // Service implements authentication: setup, login/logout, and session validation.
 type Service struct {
@@ -156,6 +160,85 @@ func (s *Service) ChangePassword(ctx context.Context, id, current, next string) 
 		return err
 	}
 	return s.repo.UpdatePassword(ctx, id, hash)
+}
+
+// RequestPasswordReset issues a single-use reset token for the account with the
+// given email. To avoid account enumeration it never reveals whether the email
+// exists: an unknown or inactive account yields ("", nil, nil) and the caller
+// still responds success. When a token is returned, the caller emails the link.
+func (s *Service) RequestPasswordReset(ctx context.Context, email string) (string, *User, error) {
+	email = strings.TrimSpace(strings.ToLower(email))
+	u, err := s.repo.GetUserByEmail(ctx, email)
+	if errors.Is(err, ErrUserNotFound) {
+		return "", nil, nil
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	if !u.IsActive {
+		return "", nil, nil
+	}
+	// Only one live token per user: supersede any previous request.
+	if err := s.repo.DeletePasswordResetTokensForUser(ctx, u.ID); err != nil {
+		return "", nil, err
+	}
+	token := newToken()
+	now := s.now()
+	if err := s.repo.CreatePasswordResetToken(ctx, hashToken(token), u.ID, now, now.Add(PasswordResetTTL)); err != nil {
+		return "", nil, err
+	}
+	return token, u, nil
+}
+
+// CheckResetToken reports whether a reset token exists and has not expired,
+// without consuming it (for the reset page to validate the link on load).
+func (s *Service) CheckResetToken(ctx context.Context, token string) error {
+	_, err := s.resolveResetToken(ctx, token)
+	return err
+}
+
+// ResetPassword consumes a valid reset token, sets the new password, deletes any
+// remaining reset tokens for the user, and invalidates all of the user's
+// sessions (so a leaked/old session can't survive a reset). Returns the user.
+func (s *Service) ResetPassword(ctx context.Context, token, newPassword string) (*User, error) {
+	userID, err := s.resolveResetToken(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	if len(newPassword) < 8 {
+		return nil, ErrWeakPassword
+	}
+	hash, err := HashPassword(newPassword)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.UpdatePassword(ctx, userID, hash); err != nil {
+		return nil, err
+	}
+	_ = s.repo.DeletePasswordResetTokensForUser(ctx, userID)
+	_ = s.repo.DeleteUserSessions(ctx, userID)
+	return s.repo.GetUserByID(ctx, userID)
+}
+
+// resolveResetToken returns the user id for a valid, unexpired token, mapping
+// missing/expired tokens to a single ErrResetTokenInvalid (no enumeration).
+func (s *Service) resolveResetToken(ctx context.Context, token string) (string, error) {
+	if strings.TrimSpace(token) == "" {
+		return "", ErrResetTokenInvalid
+	}
+	h := hashToken(token)
+	rt, err := s.repo.GetPasswordResetToken(ctx, h)
+	if errors.Is(err, ErrResetTokenNotFound) {
+		return "", ErrResetTokenInvalid
+	}
+	if err != nil {
+		return "", err
+	}
+	if s.now().After(rt.ExpiresAt) {
+		_ = s.repo.DeletePasswordResetToken(ctx, h)
+		return "", ErrResetTokenInvalid
+	}
+	return rt.UserID, nil
 }
 
 // ListSessions returns a user's active sessions, newest first.

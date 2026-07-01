@@ -14,6 +14,8 @@ var (
 	ErrSessionNotFound = errors.New("session not found")
 	// ErrTokenNotFound is returned when no API token matches.
 	ErrTokenNotFound = errors.New("token not found")
+	// ErrResetTokenNotFound is returned when no password-reset token matches.
+	ErrResetTokenNotFound = errors.New("password reset token not found")
 )
 
 // Repository persists users and sessions.
@@ -48,10 +50,16 @@ type Repository interface {
 	DeleteToken(ctx context.Context, id, userID string) error
 	UserByTokenHash(ctx context.Context, hash string) (*User, error)
 
+	CreatePasswordResetToken(ctx context.Context, tokenHash, userID string, createdAt, expiresAt time.Time) error
+	GetPasswordResetToken(ctx context.Context, tokenHash string) (*PasswordResetToken, error)
+	DeletePasswordResetToken(ctx context.Context, tokenHash string) error
+	DeletePasswordResetTokensForUser(ctx context.Context, userID string) error
+
 	CreateSession(ctx context.Context, s Session) error
 	GetSession(ctx context.Context, id string) (*Session, error)
 	ListSessions(ctx context.Context, userID string) ([]Session, error)
 	DeleteSession(ctx context.Context, id string) error
+	DeleteUserSessions(ctx context.Context, userID string) error
 	DeleteExpiredSessions(ctx context.Context, now time.Time) error
 }
 
@@ -448,8 +456,48 @@ func (r *repo) DeleteSession(ctx context.Context, id string) error {
 	return err
 }
 
+func (r *repo) DeleteUserSessions(ctx context.Context, userID string) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM auth_sessions WHERE user_id = ?`, userID)
+	return err
+}
+
 func (r *repo) DeleteExpiredSessions(ctx context.Context, now time.Time) error {
 	_, err := r.db.ExecContext(ctx, `DELETE FROM auth_sessions WHERE expires_at < ?`, now.UnixMilli())
+	return err
+}
+
+func (r *repo) CreatePasswordResetToken(ctx context.Context, tokenHash, userID string, createdAt, expiresAt time.Time) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO password_reset_tokens (token_hash, user_id, created_at, expires_at)
+		 VALUES (?, ?, ?, ?)`,
+		tokenHash, userID, createdAt.UnixMilli(), expiresAt.UnixMilli())
+	return err
+}
+
+func (r *repo) GetPasswordResetToken(ctx context.Context, tokenHash string) (*PasswordResetToken, error) {
+	var t PasswordResetToken
+	var createdMS, expiresMS int64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT user_id, created_at, expires_at FROM password_reset_tokens WHERE token_hash = ?`, tokenHash).
+		Scan(&t.UserID, &createdMS, &expiresMS)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrResetTokenNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	t.CreatedAt = time.UnixMilli(createdMS)
+	t.ExpiresAt = time.UnixMilli(expiresMS)
+	return &t, nil
+}
+
+func (r *repo) DeletePasswordResetToken(ctx context.Context, tokenHash string) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM password_reset_tokens WHERE token_hash = ?`, tokenHash)
+	return err
+}
+
+func (r *repo) DeletePasswordResetTokensForUser(ctx context.Context, userID string) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM password_reset_tokens WHERE user_id = ?`, userID)
 	return err
 }
 

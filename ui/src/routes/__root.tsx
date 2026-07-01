@@ -1,5 +1,6 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { Toaster } from "#/components/ui/sonner";
 import { FullscreenSpinner } from "#/components/ui/spinner";
 import { TooltipProvider } from "#/components/ui/tooltip";
 import { useAuth } from "#/stores/auth";
@@ -19,6 +20,7 @@ function RootComponent() {
 	return (
 		<TooltipProvider delayDuration={200}>
 			<Outlet />
+			<Toaster />
 		</TooltipProvider>
 	);
 }

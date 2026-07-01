@@ -14,24 +14,48 @@ Precise, technical, low-chrome. Color is reserved for **meaning** (severity, sta
 Monospace is a first-class type — stacktraces, IDs, code, payloads. Motion is subtle and respects
 `prefers-reduced-motion`.
 
-## Color tokens (dark-first `@theme`; light overrides under `:root[data-theme="light"]`)
+## Color tokens (shadcn standard vocabulary — dark-first `@theme`; light overrides under `:root[data-theme="light"]`)
 
-All OKLCH (shadcn "mauve"). Dark = `@theme` default; light overrides.
+Token names follow shadcn/ui **exactly** so the official Sidebar/Chart/Table/Badge/Tabs/etc drop in
+unchanged. All OKLCH (shadcn "mauve"). Dark = `@theme` default; light overrides.
 
 | Token | Dark | Light | Role |
 |-------|------|-------|------|
-| `--color-bg`         | `0.145 0.008 326` | `0.965 0.003 325.6` | app canvas + input fills |
-| `--color-surface`    | `0.212 0.019 322.12` | `1 0 0` (white) | cards / dialogs / menus / tooltips |
-| `--color-elevated`   | `0.263 0.024 320.12` | `0.93 0.005 325.6` | hover / selected / tracks |
-| `--color-border`     | `1 0 0 / 12%` | `0.915 0.005 325.62` | borders / dividers |
-| `--color-fg`         | `0.985 0 0` | `0.205 0.015 322` | primary text |
-| `--color-muted`      | `0.711 0.019 323.02` | `0.542 0.034 322.5` | secondary text |
-| `--color-accent`     | `0.922 0.005 325.62` | `0.212 0.019 322.12` | primary (dark-plum; inverts on dark) |
-| `--color-accent-fg`  | `0.212 0.019 322.12` | `0.985 0 0` | text on accent |
-| `--color-accent-soft`| `0.263 0.024 320.12` | `0.94 0.006 322` | soft accent background |
+| `--color-background`        | `0.145 0.008 326` | `0.965 0.003 325.6` | app canvas |
+| `--color-card` / `--color-popover` | `0.212 0.019 322.12` | `1 0 0` (white) | cards / dialogs / menus / tooltips |
+| `--color-muted` / `--color-accent` | `0.263 0.024 320.12` | `0.93 0.005 325.6` | subtle fill / **hover** surface (NOT the brand) |
+| `--color-border` / `--color-input` | `1 0 0 / 12%` | `0.915 0.005 325.62` | borders / dividers / input outline |
+| `--color-foreground`        | `0.985 0 0` | `0.205 0.015 322` | primary text |
+| `--color-muted-foreground`  | `0.711 0.019 323.02` | `0.542 0.034 322.5` | secondary text |
+| `--color-primary`           | `0.922 0.005 325.62` | `0.212 0.019 322.12` | **brand** (dark-plum; inverts to light on dark) |
+| `--color-primary-foreground`| `0.212 0.019 322.12` | `0.985 0 0` | text on primary |
+| `--color-ring`              | `0.556 0.02 322` | `0.708 0.02 322` | focus ring |
+| `--color-sidebar*` (8)      | plum-tinted set | white-ish set | the shadcn Sidebar family |
+| `--chart-1..5`              | multi-hue palette | (darker variants) | chart series colors |
 
-Light = **white cards on a light-gray canvas** (inputs/code use the gray `--color-bg` so they read
-as inset wells on the white card). Dark = slightly-lighter cards on a near-black canvas.
+> **Naming note:** shadcn's `accent` is a *muted hover background*, and the brand color is `primary`
+> — the opposite of an earlier internal convention where `accent` meant the brand. The whole app was
+> migrated to the standard vocabulary; app-specific **severity** + **code-syntax** tokens (below) are
+> kept as-is (no shadcn equivalent, no clash).
+
+Light = **white cards on a light mauve-gray canvas** (inputs/code use `bg-background` so they read as
+inset wells on the white card). Dark = slightly-lighter cards on a near-black canvas.
+
+## Components (shadcn/ui, dashboard-01 conventions)
+
+The app is built on shadcn's official primitives and `dashboard-01` block shapes:
+- **Shell**: `Sidebar` (`SidebarProvider` + `collapsible="icon"` + `SidebarInset`) — icon-rail on
+  desktop, off-canvas `Sheet` on mobile — with a slim `SiteHeader` (trigger + `Separator` + the
+  breadcrumb trail, published to `stores/header`).
+- **Charts**: the official `Chart` (`ChartContainer`/`ChartConfig`/`ChartTooltipContent`). Event
+  volume is a filled `AreaChart`; the wrapper keeps back-compat shims (`height`/`valueFormatter`/
+  `hideSwatch`/`chartCursor`) for the app's bespoke bar strips.
+- **Dashboard KPIs**: `SectionCards` (Card composition + `from-primary/5 to-card` gradient).
+- **Tables**: shadcn `Table`; the issues list is a `@tanstack/react-table` **DataTable** (row model +
+  selection) with a header that swaps to a bulk-action bar.
+- **Issue detail**: header uses `Badge`s; the long section stack is organized into `Tabs`.
+- **Badges**: `StatusBadge`/`SubstatusBadge`/`MonitorStatusBadge` wrap the shadcn `Badge`.
+- **Toasts**: `sonner` `<Toaster>` mounted at the root.
 
 ### Severity (the load-bearing palette — color + icon + label together)
 | Level | Color | Icon hint |

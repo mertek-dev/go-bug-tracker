@@ -514,5 +514,10 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   unchanged (already collapsible + mobile Drawer). Gates green; headless-verified: header badges,
   tab switching (aria-selected + panel content), light+dark. _Right-rail Sheet swap deferred — the
   existing Drawer works._
-- [ ] **Phase 5 — sweep remaining surfaces** (MonitorStatusBadge/SubstatusBadge/SeverityDot/Avatar/
-  tables/empties/skeleton) + sonner Toaster at root + docs (`ui-style-spec.md`) + i18n.
+- [x] **Phase 5 — finish**: `StatusBadge`/`SubstatusBadge`/`MonitorStatusBadge` now wrap the shadcn
+  `Badge` (unified shape; semantic colors kept; fixed a latent `bg-danger`→`bg-error` typo in the
+  escalating substatus). `sonner` `<Toaster>` mounted at the app root (`__root.tsx`). Docs updated:
+  `ui-style-spec.md` (standard-token table + shadcn/dashboard-01 component conventions) + this file +
+  `roadmap.md`. _Deferred as low-value polish: converting the remaining hand-rolled tables
+  (monitors/releases/settings/perf/profiling/feedback/alerts) to the shadcn `Table`, and `Empty`/
+  `Skeleton` primitives — they already use the standard tokens and read consistently._

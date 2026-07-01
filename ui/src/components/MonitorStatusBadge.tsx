@@ -1,3 +1,4 @@
+import { Badge } from "#/components/ui/badge";
 import { cn } from "#/lib/cn";
 import { monitorStatusColor, monitorStatusLabel } from "#/lib/monitorStatus";
 
@@ -11,13 +12,13 @@ export function MonitorStatusBadge({
 	muted?: boolean;
 }) {
 	return (
-		<span
+		<Badge
 			className={cn(
-				"inline-flex items-center rounded-full px-2 py-0.5 font-medium text-xs",
+				"rounded-full border-transparent",
 				muted ? "bg-accent text-muted-foreground" : monitorStatusColor(status),
 			)}
 		>
 			{monitorStatusLabel(status)}
-		</span>
+		</Badge>
 	);
 }

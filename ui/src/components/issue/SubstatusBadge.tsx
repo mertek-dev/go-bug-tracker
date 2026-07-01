@@ -1,5 +1,5 @@
+import { Badge } from "#/components/ui/badge";
 import type { Substatus } from "#/lib/api";
-import { cn } from "#/lib/cn";
 import { m } from "#/translate/messages.js";
 
 // Triage substatus pill. Renders for the meaningful states (new / regressed /
@@ -8,26 +8,29 @@ import { m } from "#/translate/messages.js";
 const SUBSTATUS: Partial<
 	Record<Substatus, { label: () => string; cls: string }>
 > = {
-	new: { label: () => m.substatus_new(), cls: "bg-primary/15 text-primary" },
+	new: {
+		label: () => m.substatus_new(),
+		cls: "border-transparent bg-primary/15 text-primary",
+	},
 	regressed: {
 		label: () => m.substatus_regressed(),
-		cls: "bg-warning/15 text-warning",
+		cls: "border-transparent bg-warning/15 text-warning",
 	},
 	escalating: {
 		label: () => m.substatus_escalating(),
-		cls: "bg-danger/15 text-danger",
+		cls: "border-transparent bg-error/15 text-error",
 	},
 	archived_until_escalating: {
 		label: () => m.substatus_archived_until_escalating(),
-		cls: "bg-accent text-muted-foreground",
+		cls: "border-transparent bg-accent text-muted-foreground",
 	},
 	archived_until_condition_met: {
 		label: () => m.substatus_archived_until_condition(),
-		cls: "bg-accent text-muted-foreground",
+		cls: "border-transparent bg-accent text-muted-foreground",
 	},
 	archived_forever: {
 		label: () => m.substatus_archived_forever(),
-		cls: "bg-accent text-muted-foreground",
+		cls: "border-transparent bg-accent text-muted-foreground",
 	},
 };
 
@@ -35,11 +38,8 @@ export function SubstatusBadge({ substatus }: { substatus?: Substatus }) {
 	const s = substatus ? SUBSTATUS[substatus] : undefined;
 	if (!s) return null;
 	return (
-		<span
-			className={cn("rounded px-1.5 py-0.5 font-medium text-xs", s.cls)}
-			data-substatus={substatus}
-		>
+		<Badge className={s.cls} data-substatus={substatus}>
 			{s.label()}
-		</span>
+		</Badge>
 	);
 }

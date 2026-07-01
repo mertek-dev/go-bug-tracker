@@ -361,6 +361,18 @@ panel (curated, editable key fields) · **Culture / SDK / session / Trace-detail
 **geo/IP enrichment** of the user · richer **breadcrumb rendering** (search + level/type filter +
 structured fetch/http/db entries) · **resolve-in-next-release** · **"View raw JSON"** event dialog.
 
+### UI: shadcn/ui `dashboard-01` adoption ☑ — DONE
+Whole-app restyle to match shadcn's official `dashboard-01` block. Migrated the entire token system
+to shadcn's **standard vocabulary** (background/card/primary/muted-foreground/accent/sidebar-*/
+chart-1..5) mapped onto the existing "mauve" palette; adopted the real `Sidebar` shell (icon-rail +
+mobile Sheet + `SiteHeader` breadcrumb), the official `Chart` (filled area-chart dashboard),
+`SectionCards` KPIs, a `@tanstack/react-table` **DataTable** for the issues list, a `Tabs`-organized
+**issue-detail** page with `Badge`s, and `sonner` toasts. Shipped in phases (foundations → shell →
+dashboard → issues → issue-detail → sweep), each verified headlessly (light + dark). See
+`docs/ui-style-spec.md` and the "shadcn/ui `dashboard-01` adoption" section in `docs/tasks.md`.
+_Deferred (low-value polish): converting the remaining hand-rolled tables (monitors/releases/
+settings/perf/profiling/feedback/alerts) to the shadcn `Table`, and `Empty`/`Skeleton` primitives._
+
 ### Still explicitly out of scope
 Session Replay · native (dSYM/PDB) symbolication · **AI assistant** (Sentry's "Seer Autofix") ·
 per-team RBAC. See `docs/steering/product-vision.md`.

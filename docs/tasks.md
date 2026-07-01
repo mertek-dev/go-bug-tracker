@@ -478,8 +478,14 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   ChartLegend) extended into a compatible superset (`height`, `valueFormatter`, `hideSwatch`,
   `chartCursor`) so Bars/CrashFreeBars/CheckBars/UptimeBars work unchanged. Gates green (biome/tsc/
   vitest 35/build); headless-verified parity on dashboard (light), settings + issues (dark), login.
-- [ ] **Phase 1 — app shell / sidebar**: rebuild `AppShell` on real `Sidebar` (SidebarProvider/Inset/
-  collapsible/mobile-Sheet) + `SiteHeader` (trigger + separator + breadcrumb) + `NavUser`/`Breadcrumb`.
+- [x] **Phase 1 — app shell / sidebar**: rebuilt `AppShell` on the real shadcn `Sidebar`
+  (`SidebarProvider` + `Sidebar collapsible="icon"` + `SidebarInset`): brand header, global nav
+  (Dashboard/Projects), the active/last project's sub-nav group, global Settings pinned bottom, and an
+  account/logout footer. New `SiteHeader` (sidebar toggle + `Separator` + the page breadcrumb trail)
+  replaces the old inline trigger. `Breadcrumbs` is now a header *registrar* (publishes crumbs to a
+  `stores/header` store, renders nothing) so pages + `PageHeader` keep declaring `<Breadcrumbs items>`
+  unchanged. Retired `stores/nav` + the bespoke left Drawer. Gates green; headless-verified expanded /
+  icon-collapsed / mobile-Sheet, light+dark, with active states.
 - [ ] **Phase 2 — dashboard**: SectionCards KPI row + interactive AreaChart w/ range toggle +
   Table/Badge lists.
 - [ ] **Phase 3 — issues list → shadcn DataTable** (`@tanstack/react-table`), preserving all bespoke

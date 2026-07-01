@@ -92,9 +92,9 @@ function MonitorsPage() {
 					<Spinner />
 				</div>
 			) : monitors.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-surface px-6 py-16 text-center shadow-sm">
+				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
 					<h2 className="font-medium">{m.monitors_empty_title()}</h2>
-					<p className="mt-1 max-w-md text-muted text-sm">
+					<p className="mt-1 max-w-md text-muted-foreground text-sm">
 						{m.monitors_empty_desc()}
 					</p>
 				</div>
@@ -130,7 +130,7 @@ function MonitorCard({
 				<Link
 					to="/projects/$projectId/monitors/$monitorId"
 					params={{ projectId, monitorId: monitor.id }}
-					className="min-w-0 cursor-pointer truncate font-semibold text-fg hover:text-accent"
+					className="min-w-0 cursor-pointer truncate font-semibold text-foreground hover:text-primary"
 				>
 					{monitor.name || monitor.slug}
 				</Link>
@@ -138,7 +138,7 @@ function MonitorCard({
 					className={`shrink-0 font-medium text-sm ${
 						monitor.enabled
 							? monitorStatusTextColor(monitor.status)
-							: "text-muted"
+							: "text-muted-foreground"
 					}`}
 				>
 					{monitor.enabled
@@ -150,12 +150,12 @@ function MonitorCard({
 			{uptime && uptime.buckets.length > 0 ? (
 				<UptimeBars buckets={uptime.buckets} />
 			) : (
-				<div className="h-8 rounded bg-elevated/40" />
+				<div className="h-8 rounded bg-accent/40" />
 			)}
 
-			<div className="mt-2 flex items-center justify-between text-muted text-xs">
+			<div className="mt-2 flex items-center justify-between text-muted-foreground text-xs">
 				<span>{m.monitor_days_ago()}</span>
-				<span className="font-medium text-fg">
+				<span className="font-medium text-foreground">
 					{pct !== undefined && pct > 0
 						? m.monitor_uptime_pct_label({ pct: pct.toFixed(2) })
 						: monitor.type === "cron"

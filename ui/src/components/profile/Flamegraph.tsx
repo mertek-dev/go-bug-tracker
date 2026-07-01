@@ -42,14 +42,14 @@ export function Flamegraph({ root }: { root: FlameNode }) {
 				<button
 					type="button"
 					onClick={() => setFocus(root)}
-					className="mb-2 cursor-pointer rounded border border-border px-2 py-0.5 text-muted text-xs hover:bg-elevated"
+					className="mb-2 cursor-pointer rounded border border-border px-2 py-0.5 text-muted-foreground text-xs hover:bg-accent"
 				>
 					{m.flame_reset_zoom()}
 				</button>
 			) : null}
 
 			<div
-				className="relative w-full overflow-hidden rounded-md border border-border bg-elevated/20 text-[11px]"
+				className="relative w-full overflow-hidden rounded-md border border-border bg-accent/20 text-[11px]"
 				style={{ height: (maxDepth + 1) * ROW }}
 				role="img"
 				aria-label={`flamegraph, ${total} samples`}
@@ -100,20 +100,20 @@ function Tooltip({
 	const selfPct = ((n.self / total) * 100).toFixed(1);
 	return (
 		<div
-			className="pointer-events-none fixed z-50 max-w-xs rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs shadow-lg"
+			className="pointer-events-none fixed z-50 max-w-xs rounded-md border border-border bg-card px-2.5 py-1.5 text-xs shadow-lg"
 			style={{ left: hover.x + 12, top: hover.y + 12 }}
 		>
 			<div className="break-all font-medium font-mono">{n.name}</div>
 			{n.file ? (
-				<div className="break-all text-muted">
+				<div className="break-all text-muted-foreground">
 					{n.file}
 					{n.line ? `:${n.line}` : ""}
 				</div>
 			) : null}
-			<div className="mt-1 text-muted">
+			<div className="mt-1 text-muted-foreground">
 				{m.flame_tooltip_total()}: {pct}% · {m.flame_tooltip_self()}: {selfPct}%
 			</div>
-			<div className="text-muted">
+			<div className="text-muted-foreground">
 				{m.flame_tooltip_samples({ count: n.value })}
 			</div>
 		</div>

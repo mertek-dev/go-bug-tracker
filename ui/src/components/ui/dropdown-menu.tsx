@@ -18,7 +18,7 @@ export function DropdownMenuContent({
 				sideOffset={sideOffset}
 				align={align}
 				className={cn(
-					"z-50 min-w-[12rem] overflow-hidden rounded-md border border-border bg-surface p-1 shadow-lg",
+					"z-50 min-w-[12rem] overflow-hidden rounded-md border border-border bg-card p-1 shadow-lg",
 					className,
 				)}
 				{...props}
@@ -40,8 +40,10 @@ export function DropdownMenuItem({
 		<DropdownMenuPrimitive.Item
 			className={cn(
 				"flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1.5 text-sm outline-none transition-colors",
-				"focus:bg-elevated data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-				variant === "danger" ? "text-error focus:bg-error/10" : "text-fg",
+				"focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+				variant === "danger"
+					? "text-error focus:bg-error/10"
+					: "text-foreground",
 				inset && "pl-8",
 				className,
 			)}
@@ -56,7 +58,7 @@ export function DropdownMenuLabel({
 }: ComponentProps<typeof DropdownMenuPrimitive.Label>) {
 	return (
 		<DropdownMenuPrimitive.Label
-			className={cn("px-2 py-1.5 text-muted text-xs", className)}
+			className={cn("px-2 py-1.5 text-muted-foreground text-xs", className)}
 			{...props}
 		/>
 	);

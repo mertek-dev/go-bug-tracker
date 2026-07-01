@@ -51,20 +51,20 @@ export function LanguageDropdown() {
 				aria-haspopup="listbox"
 				aria-expanded={open}
 				onClick={() => setOpen((o) => !o)}
-				className="flex h-9 w-56 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+				className="flex h-9 w-56 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
 			>
 				<span className="flex items-center gap-2 truncate">
 					<CurFlag className={FLAG_CLASS} />
 					{cur.name}
 				</span>
-				<ChevronDown className="size-4 shrink-0 text-muted" />
+				<ChevronDown className="size-4 shrink-0 text-muted-foreground" />
 			</button>
 
 			{open ? (
 				<ul
 					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul
 					role="listbox"
-					className="absolute z-20 mt-1 w-56 overflow-hidden rounded-md border border-border bg-surface p-1 shadow-lg"
+					className="absolute z-20 mt-1 w-56 overflow-hidden rounded-md border border-border bg-card p-1 shadow-lg"
 				>
 					{locales.map((l) => {
 						const it = LOCALES[l] ?? {
@@ -80,12 +80,12 @@ export function LanguageDropdown() {
 									role="option"
 									aria-selected={selected}
 									onClick={() => (selected ? setOpen(false) : setLocale(l))}
-									className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-fg text-sm hover:bg-elevated"
+									className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-foreground text-sm hover:bg-accent"
 								>
 									<Flag className={FLAG_CLASS} />
 									<span className="flex-1 truncate">{it.name}</span>
 									{selected ? (
-										<Check className="size-4 shrink-0 text-accent" />
+										<Check className="size-4 shrink-0 text-primary" />
 									) : null}
 								</button>
 							</li>

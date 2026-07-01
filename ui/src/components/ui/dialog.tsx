@@ -19,7 +19,7 @@ export function DialogContent({
 			<DialogPrimitive.Content
 				className={cn(
 					"-translate-x-1/2 -translate-y-1/2 fixed top-1/2 left-1/2 z-50 w-full max-w-lg",
-					"rounded-lg border border-border bg-surface p-5 shadow-lg outline-none",
+					"rounded-lg border border-border bg-card p-5 shadow-lg outline-none",
 					"data-[state=open]:animate-[fade-in_140ms_ease-out]",
 					className,
 				)}
@@ -27,7 +27,7 @@ export function DialogContent({
 			>
 				{children}
 				<DialogPrimitive.Close
-					className="absolute top-3.5 right-3.5 cursor-pointer rounded text-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+					className="absolute top-3.5 right-3.5 cursor-pointer rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
 					aria-label="Close"
 				>
 					<X className="size-4" />
@@ -46,11 +46,11 @@ export function DialogHeader({
 }) {
 	return (
 		<div className="mb-4">
-			<DialogPrimitive.Title className="font-semibold text-base text-fg">
+			<DialogPrimitive.Title className="font-semibold text-base text-foreground">
 				{title}
 			</DialogPrimitive.Title>
 			{description ? (
-				<DialogPrimitive.Description className="mt-1 text-muted text-sm">
+				<DialogPrimitive.Description className="mt-1 text-muted-foreground text-sm">
 					{description}
 				</DialogPrimitive.Description>
 			) : null}

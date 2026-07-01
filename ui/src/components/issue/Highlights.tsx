@@ -42,8 +42,13 @@ export function Highlights({
 			<Card className="grid grid-cols-2 gap-x-4 gap-y-2 p-3 sm:grid-cols-3 lg:grid-cols-4">
 				{resolved.map((r) => (
 					<div key={r.path} className="min-w-0">
-						<div className="truncate text-muted text-xs">{label(r.path)}</div>
-						<div className="truncate font-mono text-fg text-sm" title={r.value}>
+						<div className="truncate text-muted-foreground text-xs">
+							{label(r.path)}
+						</div>
+						<div
+							className="truncate font-mono text-foreground text-sm"
+							title={r.value}
+						>
 							{r.value}
 						</div>
 					</div>

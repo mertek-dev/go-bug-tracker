@@ -51,14 +51,14 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
 							className="flex min-w-0 items-center gap-1.5"
 						>
 							{i > 0 ? (
-								<ChevronRight className="size-3.5 shrink-0 font-normal text-muted/50" />
+								<ChevronRight className="size-3.5 shrink-0 font-normal text-muted-foreground/50" />
 							) : null}
 							{c.to && !last ? (
 								<Link
 									to={c.to}
 									params={c.params}
 									className={cn(
-										"truncate font-normal text-muted hover:text-fg",
+										"truncate font-normal text-muted-foreground hover:text-foreground",
 										c.mono && "font-mono",
 									)}
 								>
@@ -68,7 +68,9 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
 								<span
 									className={cn(
 										"truncate",
-										last ? "text-fg" : "font-normal text-muted",
+										last
+											? "text-foreground"
+											: "font-normal text-muted-foreground",
 										c.mono && "font-mono",
 									)}
 								>

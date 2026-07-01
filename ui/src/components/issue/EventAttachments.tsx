@@ -45,7 +45,7 @@ export function EventAttachments({
 								<a
 									href={url}
 									download={a.name}
-									className="flex shrink-0 cursor-pointer items-center gap-1 text-muted text-xs hover:text-accent"
+									className="flex shrink-0 cursor-pointer items-center gap-1 text-muted-foreground text-xs hover:text-primary"
 								>
 									<Download className="size-3.5" />
 									{formatBytes(a.size)}

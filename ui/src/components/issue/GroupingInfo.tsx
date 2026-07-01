@@ -16,8 +16,10 @@ export function GroupingInfoPanel({ grouping }: { grouping: GroupingInfo }) {
 	return (
 		<Card className="p-3">
 			<div className="mb-2 flex items-center gap-2">
-				<span className="text-muted text-xs">{m.grouping_method()}</span>
-				<span className="rounded bg-elevated px-1.5 py-0.5 font-medium text-fg text-xs">
+				<span className="text-muted-foreground text-xs">
+					{m.grouping_method()}
+				</span>
+				<span className="rounded bg-accent px-1.5 py-0.5 font-medium text-foreground text-xs">
 					{METHOD_LABEL[grouping.method]()}
 				</span>
 			</div>
@@ -28,15 +30,17 @@ export function GroupingInfoPanel({ grouping }: { grouping: GroupingInfo }) {
 						key={`${c.name}-${i}`}
 						className="flex justify-between gap-3 text-xs"
 					>
-						<dt className="shrink-0 text-muted">{c.name}</dt>
-						<dd className="min-w-0 truncate font-mono text-fg">{c.value}</dd>
+						<dt className="shrink-0 text-muted-foreground">{c.name}</dt>
+						<dd className="min-w-0 truncate font-mono text-foreground">
+							{c.value}
+						</dd>
 					</div>
 				))}
 			</dl>
 			<div className="mt-2 flex items-center justify-between gap-3 border-border border-t pt-2 text-xs">
-				<span className="text-muted">{m.grouping_hash()}</span>
+				<span className="text-muted-foreground">{m.grouping_hash()}</span>
 				<Tooltip content={grouping.hash}>
-					<span className="cursor-default truncate font-mono text-muted">
+					<span className="cursor-default truncate font-mono text-muted-foreground">
 						{grouping.hash.slice(0, 16)}…
 					</span>
 				</Tooltip>

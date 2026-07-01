@@ -8,18 +8,19 @@ import { cn } from "#/lib/cn";
 // primary/destructive/secondary HSL vars) and the app's flat, cursor-pointer
 // aesthetic. Structure (cva + buttonVariants + Slot asChild) is unchanged.
 const buttonVariants = cva(
-	"inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-2 aria-invalid:ring-error/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+	"inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-2 aria-invalid:ring-error/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 	{
 		variants: {
 			variant: {
-				default: "bg-accent text-accent-fg hover:bg-accent/90",
+				default: "bg-primary text-primary-foreground hover:bg-primary/90",
 				destructive:
 					"bg-error text-white hover:bg-error/90 focus-visible:ring-error/40",
 				outline:
-					"border border-border bg-surface text-fg hover:bg-elevated hover:text-fg",
-				secondary: "border border-border bg-surface text-fg hover:bg-elevated",
-				ghost: "text-muted hover:bg-elevated hover:text-fg",
-				link: "text-accent underline-offset-4 hover:underline",
+					"border border-border bg-card text-foreground hover:bg-accent hover:text-foreground",
+				secondary:
+					"border border-border bg-card text-foreground hover:bg-accent",
+				ghost: "text-muted-foreground hover:bg-accent hover:text-foreground",
+				link: "text-primary underline-offset-4 hover:underline",
 			},
 			size: {
 				default: "h-9 px-4 py-2 has-[>svg]:px-3",

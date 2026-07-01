@@ -33,7 +33,7 @@ export function monitorStatusTextColor(s: string): string {
 			return "text-warning";
 		case "unknown":
 		case "in_progress":
-			return "text-muted";
+			return "text-muted-foreground";
 		default:
 			return "text-error";
 	}
@@ -113,6 +113,6 @@ export function monitorStatusColor(s: string): string {
 		case "timeout":
 			return "bg-warning/15 text-warning";
 		default:
-			return "bg-elevated text-muted";
+			return "bg-accent text-muted-foreground";
 	}
 }

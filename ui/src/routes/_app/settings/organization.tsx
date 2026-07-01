@@ -58,7 +58,9 @@ function OrganizationPage() {
 		<div className="max-w-xl">
 			<Card className="p-5">
 				<h2 className="font-medium">{m.org_title()}</h2>
-				<p className="mt-0.5 mb-4 text-muted text-sm">{m.org_desc()}</p>
+				<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
+					{m.org_desc()}
+				</p>
 				<form onSubmit={save} className="space-y-4">
 					<Field id="org_name" label={m.org_name()}>
 						<Input

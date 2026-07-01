@@ -98,7 +98,9 @@ function MembersPage() {
 
 			<Card className="p-5">
 				<h2 className="font-medium">{m.members_title()}</h2>
-				<p className="mt-0.5 mb-4 text-muted text-sm">{m.members_desc()}</p>
+				<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
+					{m.members_desc()}
+				</p>
 				<ul className="divide-y divide-border">
 					{members.map((u) => {
 						const isSelf = u.id === meId;
@@ -111,17 +113,19 @@ function MembersPage() {
 											{u.display_name}
 										</span>
 										{isSelf ? (
-											<span className="text-muted text-xs">
+											<span className="text-muted-foreground text-xs">
 												({m.members_you()})
 											</span>
 										) : null}
 										{!u.is_active ? (
-											<span className="rounded bg-elevated px-1.5 py-0.5 text-[10px] text-muted uppercase">
+											<span className="rounded bg-accent px-1.5 py-0.5 text-[10px] text-muted-foreground uppercase">
 												{m.members_status_inactive()}
 											</span>
 										) : null}
 									</div>
-									<div className="truncate text-muted text-xs">{u.email}</div>
+									<div className="truncate text-muted-foreground text-xs">
+										{u.email}
+									</div>
 								</div>
 								<Select
 									aria-label={m.members_invite_role()}
@@ -168,7 +172,7 @@ function MembersPage() {
 
 			<Card className="p-5">
 				<h2 className="font-medium">{m.members_invite_title()}</h2>
-				<p className="mt-0.5 mb-4 text-muted text-sm">
+				<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
 					{m.members_invite_desc()}
 				</p>
 				<form onSubmit={invite} className="flex flex-wrap items-end gap-3">
@@ -200,7 +204,7 @@ function MembersPage() {
 
 				{invites.length > 0 ? (
 					<div className="mt-5">
-						<h3 className="mb-2 font-medium text-muted text-xs uppercase tracking-wide">
+						<h3 className="mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">
 							{m.members_invites_pending()}
 						</h3>
 						<ul className="divide-y divide-border">
@@ -208,7 +212,7 @@ function MembersPage() {
 								<li key={inv.id} className="flex items-center gap-3 py-2.5">
 									<div className="min-w-0 flex-1">
 										<div className="truncate text-sm">{inv.email}</div>
-										<div className="text-muted text-xs">
+										<div className="text-muted-foreground text-xs">
 											{inv.role === "admin"
 												? m.members_role_admin()
 												: m.members_role_member()}

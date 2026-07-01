@@ -42,13 +42,15 @@ export function SuspectFlags({ issueId }: { issueId: string }) {
 						key={`${f.flag}-${f.changed_at}`}
 						className="flex items-start gap-2 px-3 py-2 text-xs"
 					>
-						<Flag className="mt-0.5 size-3.5 shrink-0 text-muted" />
+						<Flag className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 						<div className="min-w-0 flex-1">
-							<div className="truncate font-mono text-fg">{f.flag}</div>
-							<div className="mt-0.5 text-muted">
+							<div className="truncate font-mono text-foreground">{f.flag}</div>
+							<div className="mt-0.5 text-muted-foreground">
 								<span className="font-mono">{show(f.old_result)}</span>
 								{" → "}
-								<span className="font-mono text-fg">{show(f.new_result)}</span>
+								<span className="font-mono text-foreground">
+									{show(f.new_result)}
+								</span>
 								{" · "}
 								{relativeTime(f.changed_at)}
 							</div>

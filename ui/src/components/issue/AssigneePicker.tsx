@@ -40,7 +40,7 @@ export function AssigneePicker({
 					disabled={disabled}
 					onClick={() => setOpen((v) => !v)}
 					aria-label={m.issue_assignee_label()}
-					className="grid size-7 cursor-pointer place-items-center rounded-full border border-border border-dashed text-muted hover:border-accent/50 disabled:opacity-50 data-[assigned=true]:border-solid"
+					className="grid size-7 cursor-pointer place-items-center rounded-full border border-border border-dashed text-muted-foreground hover:border-primary/50 disabled:opacity-50 data-[assigned=true]:border-solid"
 					data-assigned={assignee ? "true" : "false"}
 				>
 					{assignee ? (
@@ -57,7 +57,7 @@ export function AssigneePicker({
 				open={open}
 				onClose={() => setOpen(false)}
 				anchorRef={ref}
-				className="max-h-64 w-52 overflow-auto rounded-md border border-border bg-surface p-1 shadow-lg"
+				className="max-h-64 w-52 overflow-auto rounded-md border border-border bg-card p-1 shadow-lg"
 			>
 				<ul
 					// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: lightweight listbox built on a ul
@@ -72,7 +72,7 @@ export function AssigneePicker({
 								setOpen(false);
 								if (assigneeId) onChange(null);
 							}}
-							className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-muted text-sm hover:bg-elevated"
+							className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-muted-foreground text-sm hover:bg-accent"
 						>
 							<span className="grid size-6 place-items-center rounded-full border border-border border-dashed">
 								<UserPlus className="size-3" />
@@ -93,15 +93,17 @@ export function AssigneePicker({
 										if (!selected) onChange(u.id);
 									}}
 									className={cn(
-										"flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-elevated",
-										selected ? "text-fg" : "text-muted",
+										"flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-accent",
+										selected ? "text-foreground" : "text-muted-foreground",
 									)}
 								>
 									<UserAvatar name={u.display_name || u.email} size={24} />
 									<span className="min-w-0 flex-1 truncate">
 										{u.display_name || u.email}
 									</span>
-									{selected ? <Check className="size-3.5 text-accent" /> : null}
+									{selected ? (
+										<Check className="size-3.5 text-primary" />
+									) : null}
 								</button>
 							</li>
 						);

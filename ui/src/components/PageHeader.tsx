@@ -29,7 +29,7 @@ export function PageHeader({
 				<div className="min-w-0">
 					<Breadcrumbs items={crumbs} />
 					{subtitle ? (
-						<div className="mt-1 text-muted text-sm">{subtitle}</div>
+						<div className="mt-1 text-muted-foreground text-sm">{subtitle}</div>
 					) : null}
 				</div>
 				{actions ? (

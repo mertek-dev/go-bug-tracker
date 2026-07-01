@@ -20,7 +20,7 @@ function renderBody(body: string): ReactNode[] {
 	return splitMentions(body).map((seg, i) =>
 		seg.mention ? (
 			// biome-ignore lint/suspicious/noArrayIndexKey: segments are positional
-			<span key={i} className="font-medium text-accent">
+			<span key={i} className="font-medium text-primary">
 				{seg.text}
 			</span>
 		) : (
@@ -154,12 +154,14 @@ export function IssueComments({ issueId }: { issueId: string }) {
 							<UserAvatar name={c.author_name} size={28} className="mt-0.5" />
 							<div className="min-w-0 flex-1">
 								<div className="flex items-baseline gap-2">
-									<span className="font-medium text-fg">{c.author_name}</span>
-									<span className="text-muted text-xs">
+									<span className="font-medium text-foreground">
+										{c.author_name}
+									</span>
+									<span className="text-muted-foreground text-xs">
 										{relativeTime(c.created_at)}
 									</span>
 								</div>
-								<p className="mt-0.5 whitespace-pre-wrap break-words text-fg/90">
+								<p className="mt-0.5 whitespace-pre-wrap break-words text-foreground/90">
 									{renderBody(c.body)}
 								</p>
 							</div>
@@ -167,7 +169,9 @@ export function IssueComments({ issueId }: { issueId: string }) {
 					))}
 				</ul>
 			) : (
-				<p className="mb-3 text-muted text-sm">{m.issue_comments_empty()}</p>
+				<p className="mb-3 text-muted-foreground text-sm">
+					{m.issue_comments_empty()}
+				</p>
 			)}
 
 			<form onSubmit={submit} className="space-y-2">
@@ -182,7 +186,7 @@ export function IssueComments({ issueId }: { issueId: string }) {
 						className="resize-y"
 					/>
 					{mention && matches.length > 0 ? (
-						<ul className="absolute z-10 mt-1 max-h-56 w-64 overflow-auto rounded-md border border-border bg-surface py-1 shadow-lg">
+						<ul className="absolute z-10 mt-1 max-h-56 w-64 overflow-auto rounded-md border border-border bg-card py-1 shadow-lg">
 							{matches.map((u, i) => (
 								<li key={u.id}>
 									<button
@@ -193,12 +197,14 @@ export function IssueComments({ issueId }: { issueId: string }) {
 										}}
 										className={cn(
 											"flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left text-sm",
-											i === active ? "bg-elevated text-fg" : "text-muted",
+											i === active
+												? "bg-accent text-foreground"
+												: "text-muted-foreground",
 										)}
 									>
 										<UserAvatar name={u.display_name || u.email} size={20} />
 										<span className="truncate">{u.display_name}</span>
-										<span className="truncate text-muted/70 text-xs">
+										<span className="truncate text-muted-foreground/70 text-xs">
 											{u.email}
 										</span>
 									</button>

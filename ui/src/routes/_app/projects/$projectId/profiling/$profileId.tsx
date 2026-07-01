@@ -69,7 +69,7 @@ function ProfileDetailPage() {
 				]}
 			/>
 
-			<p className="mt-1 text-muted text-sm">
+			<p className="mt-1 text-muted-foreground text-sm">
 				{m.prof_summary({
 					samples: profile.sample_count.toLocaleString(),
 					duration: formatDuration(profile.duration_ms),
@@ -82,14 +82,16 @@ function ProfileDetailPage() {
 					<Link
 						to="/projects/$projectId/traces/$traceId"
 						params={{ projectId, traceId: profile.trace_id }}
-						className="cursor-pointer text-accent text-sm hover:underline"
+						className="cursor-pointer text-primary text-sm hover:underline"
 					>
 						{m.prof_view_trace()}
 					</Link>
 				) : null}
 				{threads.length > 1 ? (
 					<label className="flex items-center gap-2 text-sm">
-						<span className="text-muted">{m.prof_thread_label()}</span>
+						<span className="text-muted-foreground">
+							{m.prof_thread_label()}
+						</span>
 						<Select
 							value={activeThread}
 							onChange={(e) => setThread(e.target.value)}
@@ -111,7 +113,7 @@ function ProfileDetailPage() {
 			{fg && fg.sample_count > 0 ? (
 				<Flamegraph root={fg.root} />
 			) : (
-				<p className="rounded-xl border border-border bg-surface px-4 py-8 text-center text-muted text-sm shadow-sm">
+				<p className="rounded-xl border border-border bg-card px-4 py-8 text-center text-muted-foreground text-sm shadow-sm">
 					{m.prof_no_samples()}
 				</p>
 			)}

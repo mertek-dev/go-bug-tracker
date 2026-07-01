@@ -143,20 +143,24 @@ function NewProjectPage() {
 			<button
 				type="button"
 				onClick={() => navigate({ to: "/projects" })}
-				className="mb-4 inline-flex cursor-pointer items-center gap-1 text-muted text-sm hover:text-fg"
+				className="mb-4 inline-flex cursor-pointer items-center gap-1 text-muted-foreground text-sm hover:text-foreground"
 			>
 				<ArrowLeft className="size-4" />
 				{m.project_back()}
 			</button>
 
 			<h1 className="font-semibold text-xl">{m.new_project_title()}</h1>
-			<p className="mt-1 text-muted text-sm">{m.new_project_subtitle()}</p>
+			<p className="mt-1 text-muted-foreground text-sm">
+				{m.new_project_subtitle()}
+			</p>
 
 			<form onSubmit={onSubmit} className="mt-8 space-y-8">
 				{/* Platform */}
 				<section>
 					<Label>{m.np_platform_label()}</Label>
-					<p className="mt-0.5 text-muted text-xs">{m.np_platform_hint()}</p>
+					<p className="mt-0.5 text-muted-foreground text-xs">
+						{m.np_platform_hint()}
+					</p>
 
 					<div className="mt-3 flex items-center gap-2">
 						<div className="flex flex-wrap gap-1">
@@ -168,8 +172,8 @@ function NewProjectPage() {
 									className={cn(
 										"cursor-pointer rounded-md px-3 py-1.5 font-medium text-sm transition-colors",
 										tab === t.key
-											? "bg-elevated text-fg"
-											: "text-muted hover:bg-elevated/60 hover:text-fg",
+											? "bg-accent text-foreground"
+											: "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
 									)}
 								>
 									{t.label}
@@ -198,14 +202,14 @@ function NewProjectPage() {
 									className={cn(
 										"flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors",
 										selected
-											? "border-accent bg-accent-soft"
-											: "border-border bg-surface hover:border-accent/40",
+											? "border-primary bg-primary/10"
+											: "border-border bg-card hover:border-primary/40",
 									)}
 								>
 									<Icon
 										size={22}
 										color={p.mono ? "currentColor" : "default"}
-										className="shrink-0 text-fg"
+										className="shrink-0 text-foreground"
 									/>
 									<span className="truncate text-sm">{p.name}</span>
 								</button>
@@ -283,7 +287,9 @@ function NewProjectPage() {
 				<section className="space-y-4">
 					<div>
 						<Label>{m.np_alerts_label()}</Label>
-						<p className="mt-0.5 text-muted text-xs">{m.np_alerts_hint()}</p>
+						<p className="mt-0.5 text-muted-foreground text-xs">
+							{m.np_alerts_hint()}
+						</p>
 					</div>
 
 					<fieldset>
@@ -375,7 +381,7 @@ function NewProjectPage() {
 
 				<div className="flex items-center justify-end gap-3 border-border border-t pt-4">
 					{!platform ? (
-						<span className="text-muted text-sm">
+						<span className="text-muted-foreground text-sm">
 							{m.np_select_platform_first()}
 						</span>
 					) : null}

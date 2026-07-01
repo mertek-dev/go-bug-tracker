@@ -57,17 +57,17 @@ function PerformancePage() {
 					<Spinner />
 				</div>
 			) : stats.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-surface px-6 py-16 text-center shadow-sm">
+				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
 					<h2 className="font-medium">{m.perf_empty_title()}</h2>
-					<p className="mt-1 max-w-sm text-muted text-sm">
+					<p className="mt-1 max-w-sm text-muted-foreground text-sm">
 						{m.perf_empty_desc()}
 					</p>
 				</div>
 			) : (
-				<div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
+				<div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
 					<table className="w-full text-sm">
 						<thead>
-							<tr className="border-border border-b bg-elevated/40 text-[11px] text-muted uppercase tracking-wide">
+							<tr className="border-border border-b bg-accent/40 text-[11px] text-muted-foreground uppercase tracking-wide">
 								<th className="px-3 py-2 text-left font-medium">
 									{m.perf_col_transaction()}
 								</th>
@@ -83,20 +83,22 @@ function PerformancePage() {
 							{stats.map((t) => (
 								<tr
 									key={t.transaction}
-									className="border-border border-b last:border-b-0 hover:bg-elevated/30"
+									className="border-border border-b last:border-b-0 hover:bg-accent/30"
 								>
 									<td className="px-3 py-2">
 										<div className="truncate font-medium font-mono">
 											{t.transaction}
 										</div>
 										{t.op ? (
-											<div className="text-[11px] text-muted">{t.op}</div>
+											<div className="text-[11px] text-muted-foreground">
+												{t.op}
+											</div>
 										) : null}
 									</td>
 									<Td>{t.count.toLocaleString()}</Td>
 									<Td>{formatDuration(t.p50)}</Td>
 									<Td>{formatDuration(t.p75)}</Td>
-									<Td className="font-medium text-fg">
+									<Td className="font-medium text-foreground">
 										{formatDuration(t.p95)}
 									</Td>
 									<Td>{formatDuration(t.p99)}</Td>
@@ -124,7 +126,7 @@ function Td({
 }) {
 	return (
 		<td
-			className={`tabular px-3 py-2 text-right text-muted ${className ?? ""}`}
+			className={`tabular px-3 py-2 text-right text-muted-foreground ${className ?? ""}`}
 		>
 			{children}
 		</td>

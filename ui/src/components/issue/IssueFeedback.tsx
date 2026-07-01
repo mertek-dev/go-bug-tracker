@@ -27,17 +27,19 @@ export function IssueFeedback({ issueId }: { issueId: string }) {
 				{items.map((f) => (
 					<div key={f.id} className="px-3 py-2 text-xs">
 						<div className="flex items-baseline gap-2">
-							<span className="font-medium text-fg">
+							<span className="font-medium text-foreground">
 								{f.name || m.feedback_anonymous()}
 							</span>
 							{f.email ? (
-								<span className="truncate text-muted">{f.email}</span>
+								<span className="truncate text-muted-foreground">
+									{f.email}
+								</span>
 							) : null}
-							<span className="ml-auto shrink-0 text-muted">
+							<span className="ml-auto shrink-0 text-muted-foreground">
 								{relativeTime(f.created_at)}
 							</span>
 						</div>
-						<p className="mt-0.5 whitespace-pre-wrap break-words text-fg/90">
+						<p className="mt-0.5 whitespace-pre-wrap break-words text-foreground/90">
 							{f.comments}
 						</p>
 					</div>

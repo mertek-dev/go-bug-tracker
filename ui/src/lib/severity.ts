@@ -8,7 +8,7 @@ const SEVERITY_COLOR: Record<string, string> = {
 };
 
 export function levelColor(level: string): string {
-	return SEVERITY_COLOR[level] ?? "text-muted";
+	return SEVERITY_COLOR[level] ?? "text-muted-foreground";
 }
 
 // The issue-list level bar only flags the levels worth triaging at a glance:

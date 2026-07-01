@@ -76,8 +76,10 @@ function TracePage() {
 					{ label: m.trace_title() },
 				]}
 			/>
-			<p className="mt-1 font-mono text-muted text-xs">{trace.trace_id}</p>
-			<p className="mt-1 text-muted text-sm">
+			<p className="mt-1 font-mono text-muted-foreground text-xs">
+				{trace.trace_id}
+			</p>
+			<p className="mt-1 text-muted-foreground text-sm">
 				{m.trace_summary({
 					spans: spans.length,
 					duration: formatDuration(total),
@@ -88,7 +90,7 @@ function TracePage() {
 				<Link
 					to="/projects/$projectId/profiling/$profileId"
 					params={{ projectId, profileId }}
-					className="mt-1 inline-block cursor-pointer text-accent text-sm hover:underline"
+					className="mt-1 inline-block cursor-pointer text-primary text-sm hover:underline"
 				>
 					{m.trace_view_profile()}
 				</Link>
@@ -105,12 +107,12 @@ function TracePage() {
 									params={{ projectId, issueId: e.issue_id }}
 									className="block cursor-pointer"
 								>
-									<Card className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:border-accent/50">
+									<Card className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:border-primary/50">
 										<SeverityDot level={e.level} />
 										<span className="truncate font-medium font-mono text-sm">
 											{e.type}
 										</span>
-										<span className="truncate text-muted text-xs">
+										<span className="truncate text-muted-foreground text-xs">
 											{e.value}
 										</span>
 									</Card>

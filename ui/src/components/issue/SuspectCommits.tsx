@@ -27,12 +27,12 @@ export function SuspectCommits({ issueId }: { issueId: string }) {
 			<Card className="divide-y divide-border">
 				{items.map((c) => (
 					<div key={c.sha} className="flex items-start gap-2 px-3 py-2 text-xs">
-						<GitCommitHorizontal className="mt-0.5 size-3.5 shrink-0 text-muted" />
+						<GitCommitHorizontal className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
 						<div className="min-w-0 flex-1">
-							<div className="truncate text-fg">
+							<div className="truncate text-foreground">
 								{c.message.split("\n")[0] || c.sha}
 							</div>
-							<div className="mt-0.5 flex items-center gap-1.5 text-muted">
+							<div className="mt-0.5 flex items-center gap-1.5 text-muted-foreground">
 								<span className="font-mono">{c.sha.slice(0, 7)}</span>
 								{c.author_name ? <span>· {c.author_name}</span> : null}
 								{c.matched_files.length > 0 ? (

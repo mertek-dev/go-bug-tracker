@@ -25,7 +25,7 @@ export function Field({
 				) : null}
 			</Label>
 			{children}
-			{hint ? <p className="text-muted text-xs">{hint}</p> : null}
+			{hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
 		</div>
 	);
 }

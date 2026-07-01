@@ -19,7 +19,7 @@ export function Bars({
 	slots,
 	daily,
 	heightPx = 22,
-	color = "var(--color-accent)",
+	color = "var(--color-primary)",
 	className,
 	countLabel,
 	axes = false,
@@ -40,7 +40,10 @@ export function Bars({
 	// they read as a chart; larger charts with axes want just the bars.
 	track?: boolean;
 }) {
-	const axisTick = { fontSize: 10, fill: "var(--color-muted)" } as const;
+	const axisTick = {
+		fontSize: 10,
+		fill: "var(--color-muted-foreground)",
+	} as const;
 	// Floor the domain max at 1 so an all-zero series still has a valid (non-
 	// degenerate) domain — otherwise Recharts renders nothing at all (not even
 	// the background track), and the chart looks blank.
@@ -120,7 +123,7 @@ export function Bars({
 					// reads as a chart, not blank space). Larger charts (with axes) skip
 					// it and show just the colored bars.
 					background={
-						track ? { fill: "var(--color-elevated)", radius: 2 } : undefined
+						track ? { fill: "var(--color-accent)", radius: 2 } : undefined
 					}
 					isAnimationActive={false}
 				/>

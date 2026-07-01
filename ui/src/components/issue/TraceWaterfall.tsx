@@ -35,12 +35,12 @@ function orderSpans(spans: TraceSpan[]): Row[] {
 }
 
 function opColor(span: TraceSpan): string {
-	if (span.is_transaction) return "bg-accent";
+	if (span.is_transaction) return "bg-primary";
 	const op = span.op ?? "";
 	if (op.startsWith("db")) return "bg-warning";
 	if (op.startsWith("http")) return "bg-info";
 	if (op.startsWith("cache") || op.startsWith("redis")) return "bg-success";
-	return "bg-muted";
+	return "bg-muted-foreground";
 }
 
 function extent(spans: TraceSpan[]): { start: number; total: number } {
@@ -64,7 +64,7 @@ export function SpanWaterfall({ spans }: { spans: TraceSpan[] }) {
 				return (
 					<div
 						key={span.span_id}
-						className="flex items-center gap-3 px-3 py-1.5 text-xs hover:bg-elevated/30"
+						className="flex items-center gap-3 px-3 py-1.5 text-xs hover:bg-accent/30"
 					>
 						<div
 							className="flex min-w-0 items-center gap-1.5"
@@ -73,10 +73,10 @@ export function SpanWaterfall({ spans }: { spans: TraceSpan[] }) {
 							<span
 								className={cn("size-2 shrink-0 rounded-[2px]", opColor(span))}
 							/>
-							<span className="shrink-0 font-medium text-muted">
+							<span className="shrink-0 font-medium text-muted-foreground">
 								{span.op || (span.is_transaction ? "transaction" : "span")}
 							</span>
-							<span className="truncate text-fg">
+							<span className="truncate text-foreground">
 								{span.is_transaction ? span.transaction : span.description}
 							</span>
 						</div>
@@ -93,7 +93,7 @@ export function SpanWaterfall({ spans }: { spans: TraceSpan[] }) {
 								/>
 							</Tooltip>
 						</div>
-						<span className="tabular w-16 shrink-0 text-right text-muted">
+						<span className="tabular w-16 shrink-0 text-right text-muted-foreground">
 							{formatDuration(span.duration_ms)}
 						</span>
 					</div>
@@ -148,12 +148,12 @@ export function TraceWaterfall({
 				<Link
 					to="/projects/$projectId/traces/$traceId"
 					params={{ projectId, traceId }}
-					className="cursor-pointer text-accent text-xs hover:underline"
+					className="cursor-pointer text-primary text-xs hover:underline"
 				>
 					{m.trace_view_full()}
 				</Link>
 			</div>
-			<p className="mb-2 text-muted text-xs">
+			<p className="mb-2 text-muted-foreground text-xs">
 				{m.trace_summary({
 					spans: trace.spans.length,
 					duration: formatDuration(total),

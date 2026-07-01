@@ -66,7 +66,7 @@ export function DashboardView({ data }: { data: Dashboard }) {
 function Kpi({ label, value }: { label: string; value: string }) {
 	return (
 		<Card className="p-3">
-			<div className="text-muted text-xs">{label}</div>
+			<div className="text-muted-foreground text-xs">{label}</div>
 			<div className="mt-1 font-semibold text-xl tabular-nums">{value}</div>
 		</Card>
 	);

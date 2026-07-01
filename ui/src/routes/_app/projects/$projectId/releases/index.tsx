@@ -60,7 +60,7 @@ function ReleasesPage() {
 			) : releases.length === 0 ? (
 				<Card className="grid place-items-center px-6 py-16 text-center">
 					<h2 className="font-medium">{m.releases_empty_title()}</h2>
-					<p className="mt-1 max-w-sm text-muted text-sm">
+					<p className="mt-1 max-w-sm text-muted-foreground text-sm">
 						{m.releases_empty_desc()}
 					</p>
 				</Card>
@@ -73,7 +73,7 @@ function ReleasesPage() {
 								params={{ projectId, releaseId: r.id }}
 								className="block cursor-pointer"
 							>
-								<Card className="flex items-center gap-3 px-4 py-3 transition-colors hover:border-accent/50">
+								<Card className="flex items-center gap-3 px-4 py-3 transition-colors hover:border-primary/50">
 									<div className="min-w-0 flex-1 truncate font-medium font-mono text-sm">
 										{r.version}
 									</div>
@@ -87,7 +87,7 @@ function ReleasesPage() {
 										label={m.releases_new_issues_label()}
 									/>
 									{r.last_event_at ? (
-										<div className="hidden w-24 shrink-0 text-right text-muted text-xs sm:block">
+										<div className="hidden w-24 shrink-0 text-right text-muted-foreground text-xs sm:block">
 											{relativeTime(r.last_event_at)}
 										</div>
 									) : null}
@@ -107,7 +107,7 @@ function Stat({ value, label }: { value: number; label: string }) {
 			<div className="tabular font-medium text-sm">
 				{value.toLocaleString()}
 			</div>
-			<div className="text-[10px] text-muted uppercase tracking-wide">
+			<div className="text-[10px] text-muted-foreground uppercase tracking-wide">
 				{label}
 			</div>
 		</div>
@@ -119,12 +119,12 @@ function CrashFreeStat({ value }: { value?: number }) {
 		<div className="hidden w-20 shrink-0 text-right sm:block">
 			<div
 				className={`tabular font-medium text-sm ${
-					value === undefined ? "text-muted" : crashFreeColor(value)
+					value === undefined ? "text-muted-foreground" : crashFreeColor(value)
 				}`}
 			>
 				{value === undefined ? "—" : formatPercent(value)}
 			</div>
-			<div className="text-[10px] text-muted uppercase tracking-wide">
+			<div className="text-[10px] text-muted-foreground uppercase tracking-wide">
 				{m.releases_crash_free_label()}
 			</div>
 		</div>

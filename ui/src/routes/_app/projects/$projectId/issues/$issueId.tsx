@@ -253,30 +253,30 @@ function IssueDetailPage() {
 				<h2 className="mb-2 font-medium text-sm">{m.issue_details()}</h2>
 				<Card className="space-y-3 p-3 text-xs">
 					<div>
-						<div className="text-muted">{m.issue_last_seen()}</div>
-						<div className="mt-0.5 font-medium text-fg text-sm">
+						<div className="text-muted-foreground">{m.issue_last_seen()}</div>
+						<div className="mt-0.5 font-medium text-foreground text-sm">
 							{relativeTime(issue.last_seen)}
 						</div>
 						{issue.last_release ? (
-							<div className="mt-0.5 truncate text-muted">
+							<div className="mt-0.5 truncate text-muted-foreground">
 								{m.issue_in_release({ release: issue.last_release })}
 							</div>
 						) : null}
 					</div>
 					<div>
-						<div className="text-muted">{m.issue_first_seen()}</div>
-						<div className="mt-0.5 font-medium text-fg text-sm">
+						<div className="text-muted-foreground">{m.issue_first_seen()}</div>
+						<div className="mt-0.5 font-medium text-foreground text-sm">
 							{relativeTime(issue.first_seen)}
 						</div>
 						{issue.first_release ? (
-							<div className="mt-0.5 truncate text-muted">
+							<div className="mt-0.5 truncate text-muted-foreground">
 								{m.issue_in_release({ release: issue.first_release })}
 							</div>
 						) : null}
 					</div>
 					{stats.length > 0 ? (
 						<div className="border-border border-t pt-2.5">
-							<div className="text-muted">{m.issue_volume()}</div>
+							<div className="text-muted-foreground">{m.issue_volume()}</div>
 							<Sparkline buckets={stats} className="mt-1.5" />
 						</div>
 					) : null}
@@ -294,12 +294,14 @@ function IssueDetailPage() {
 								key={`${a.kind}-${a.at}`}
 								className="flex items-center gap-2 text-sm"
 							>
-								<span className="size-1.5 rounded-full bg-muted" />
-								<span className="text-fg">{activityLabel(a.kind)}</span>
+								<span className="size-1.5 rounded-full bg-muted-foreground" />
+								<span className="text-foreground">{activityLabel(a.kind)}</span>
 								{a.release ? (
-									<span className="text-muted text-xs">in {a.release}</span>
+									<span className="text-muted-foreground text-xs">
+										in {a.release}
+									</span>
 								) : null}
-								<span className="ml-auto text-muted text-xs">
+								<span className="ml-auto text-muted-foreground text-xs">
 									{relativeTime(a.at)}
 								</span>
 							</li>
@@ -344,7 +346,7 @@ function IssueDetailPage() {
 				    the left, lifetime Events/Users totals on the right. */}
 				<div className="flex items-start justify-between gap-6">
 					<div className="min-w-0">
-						<h1 className="truncate font-semibold text-fg text-xl">
+						<h1 className="truncate font-semibold text-foreground text-xl">
 							{issue.type}
 						</h1>
 						{issue.value ? (
@@ -356,13 +358,15 @@ function IssueDetailPage() {
 										levelColor(issue.level),
 									)}
 								/>
-								<span className="min-w-0 truncate text-fg text-sm">
+								<span className="min-w-0 truncate text-foreground text-sm">
 									{issue.value}
 								</span>
 							</div>
 						) : null}
-						<div className="mt-1.5 flex items-center gap-1.5 text-muted text-xs">
-							<span className="font-medium text-fg">{statusWord(issue)}</span>
+						<div className="mt-1.5 flex items-center gap-1.5 text-muted-foreground text-xs">
+							<span className="font-medium text-foreground">
+								{statusWord(issue)}
+							</span>
 							<span className="text-border">|</span>
 							<span className="truncate">{issue.culprit}</span>
 							<span className="tabular shrink-0">· #{issue.short_id}</span>
@@ -466,7 +470,7 @@ function IssueDetailPage() {
 									<Button variant="secondary" size="sm" disabled={busy}>
 										<EyeOff className="size-4" />
 										{m.issue_archive()}
-										<ChevronDown className="size-3.5 text-muted" />
+										<ChevronDown className="size-3.5 text-muted-foreground" />
 									</Button>
 								</DropdownMenuTrigger>
 								<DropdownMenuContent align="start">
@@ -522,7 +526,7 @@ function IssueDetailPage() {
 									aria-pressed={people.subscribed}
 									disabled={subBusy}
 									onClick={toggleSubscribe}
-									className={people.subscribed ? "text-accent" : undefined}
+									className={people.subscribed ? "text-primary" : undefined}
 								>
 									{people.subscribed ? (
 										<Bell className="size-4" />
@@ -546,7 +550,7 @@ function IssueDetailPage() {
 					</div>
 					<div className="flex items-center gap-4">
 						<div className="flex items-center gap-2">
-							<span className="text-muted text-xs">
+							<span className="text-muted-foreground text-xs">
 								{m.issue_set_priority()}
 							</span>
 							<PriorityControl
@@ -556,7 +560,9 @@ function IssueDetailPage() {
 							/>
 						</div>
 						<div className="flex items-center gap-2">
-							<span className="text-muted text-xs">{m.issue_assignee()}</span>
+							<span className="text-muted-foreground text-xs">
+								{m.issue_assignee()}
+							</span>
 							<AssigneePicker
 								assigneeId={issue.assignee_id}
 								users={users}
@@ -621,7 +627,7 @@ function IssueDetailPage() {
 										>
 											<ChevronLeft className="size-4" />
 										</EventNavButton>
-										<span className="px-1 text-muted text-xs tabular-nums">
+										<span className="px-1 text-muted-foreground text-xs tabular-nums">
 											{m.issue_event_position({
 												index: event.neighbors.index,
 												total: event.neighbors.total,
@@ -651,7 +657,9 @@ function IssueDetailPage() {
 								codeMapping={project?.code_mapping}
 							/>
 						) : (
-							<p className="text-muted text-sm">{m.issue_no_event()}</p>
+							<p className="text-muted-foreground text-sm">
+								{m.issue_no_event()}
+							</p>
 						)}
 					</section>
 
@@ -697,8 +705,10 @@ function IssueDetailPage() {
 															key={k}
 															className="flex justify-between gap-2 text-xs"
 														>
-															<dt className="text-muted">{humanizeKey(k)}</dt>
-															<dd className="truncate font-mono text-fg">
+															<dt className="text-muted-foreground">
+																{humanizeKey(k)}
+															</dt>
+															<dd className="truncate font-mono text-foreground">
 																{formatContextValue(k, v)}
 															</dd>
 														</div>
@@ -728,8 +738,8 @@ function IssueDetailPage() {
 								<dl className="space-y-2">
 									{Object.entries(extra).map(([k, v]) => (
 										<div key={k} className="text-xs">
-											<dt className="text-muted">{k}</dt>
-											<dd className="mt-0.5 break-words font-mono text-fg">
+											<dt className="text-muted-foreground">{k}</dt>
+											<dd className="mt-0.5 break-words font-mono text-foreground">
 												{typeof v === "object" && v !== null ? (
 													<pre className="overflow-x-auto whitespace-pre-wrap">
 														{JSON.stringify(v, null, 2)}
@@ -752,7 +762,7 @@ function IssueDetailPage() {
 									<div className="mb-1 font-medium text-xs">
 										{m.issue_sdk()}
 									</div>
-									<div className="font-mono text-fg text-xs">
+									<div className="font-mono text-foreground text-xs">
 										{sdk.name}
 										{sdk.version ? ` ${sdk.version}` : ""}
 									</div>
@@ -763,7 +773,7 @@ function IssueDetailPage() {
 									<div className="mb-1 font-medium text-xs">
 										{m.issue_request()}
 									</div>
-									<div className="break-all font-mono text-fg text-xs">
+									<div className="break-all font-mono text-foreground text-xs">
 										{request.method ? `${request.method} ` : ""}
 										{request.url}
 									</div>
@@ -774,7 +784,7 @@ function IssueDetailPage() {
 									<div className="mb-1 font-medium text-xs">
 										{m.issue_user()}
 									</div>
-									<div className="font-mono text-fg text-xs">
+									<div className="font-mono text-foreground text-xs">
 										{user.email ||
 											user.username ||
 											user.id ||
@@ -782,7 +792,7 @@ function IssueDetailPage() {
 											"—"}
 									</div>
 									{user.geo && (user.geo.country_name || user.geo.city) ? (
-										<div className="mt-1 text-muted text-xs">
+										<div className="mt-1 text-muted-foreground text-xs">
 											{[user.geo.city, user.geo.region, user.geo.country_name]
 												.filter(Boolean)
 												.join(", ")}
@@ -835,7 +845,7 @@ function IssueDetailPage() {
 					>
 						<DrawerContent>
 							<DrawerHeader>
-								<DrawerTitle className="font-medium text-fg text-sm">
+								<DrawerTitle className="font-medium text-foreground text-sm">
 									{m.issue_details()}
 								</DrawerTitle>
 								<DrawerClose asChild>
@@ -888,7 +898,7 @@ function PackagesSection({ modules }: { modules: Record<string, string> }) {
 		<section className="mt-6">
 			<div className="mb-2 flex items-center justify-between">
 				<h2 className="font-medium text-sm">{m.issue_packages()}</h2>
-				<span className="text-muted text-xs">{entries.length}</span>
+				<span className="text-muted-foreground text-xs">{entries.length}</span>
 			</div>
 			<Card className="p-0">
 				<div className="border-border border-b p-2">
@@ -905,8 +915,8 @@ function PackagesSection({ modules }: { modules: Record<string, string> }) {
 							key={name}
 							className="flex items-center justify-between gap-3 px-3 py-1.5 font-mono text-xs"
 						>
-							<span className="truncate text-fg">{name}</span>
-							<span className="shrink-0 text-muted">{version}</span>
+							<span className="truncate text-foreground">{name}</span>
+							<span className="shrink-0 text-muted-foreground">{version}</span>
 						</li>
 					))}
 				</ul>
@@ -947,8 +957,8 @@ function statusWord(issue: Issue): string {
 function HeaderStat({ label, value }: { label: string; value: string }) {
 	return (
 		<div>
-			<div className="text-muted text-xs">{label}</div>
-			<div className="mt-0.5 font-semibold text-fg text-lg tabular">
+			<div className="text-muted-foreground text-xs">{label}</div>
+			<div className="mt-0.5 font-semibold text-foreground text-lg tabular">
 				{value}
 			</div>
 		</div>

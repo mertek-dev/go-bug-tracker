@@ -455,3 +455,35 @@ away from a project. — **headless-verified**
 - [x] richer **breadcrumb rendering** (search + level/type filter + structured fetch/http/db) — `BreadcrumbList.tsx`: free-text search, level + type filters, structured http (`METHOD url [status]` colored), navigation (`from → to`), local timestamps — headless-verified
 - [x] **resolve-in-next-release** — see Phase 2 state-actions line above
 - [x] **"View raw JSON"** link on an event — `RawEventDialog.tsx`: dialog over the full stored `data` with copy-to-clipboard + download-as-file — headless-verified
+
+## shadcn/ui `dashboard-01` adoption (whole-app restyle) — in progress
+Adopt shadcn's official ready-made block conventions across the app: real `Sidebar`/`SidebarInset`,
+the `Chart` area/interactive pattern, `SectionCards`, `Badge`/`Table`/`Tabs`/`Avatar`/`Separator`/
+`Breadcrumb`, and a decluttered issue-detail page. Full token migration to shadcn's standard
+vocabulary; issues list rebuilt on `@tanstack/react-table` (DataTable). Plan: full-migration +
+full-DataTable (user-confirmed). Verified per phase with gates + headless screenshots (light+dark).
+- [x] **Phase 0 — foundations (no visual change)**: rewrote `styles.css` to shadcn standard tokens
+  (background/foreground/card/popover/primary/secondary/muted/accent/destructive/border/input/ring +
+  full `sidebar-*` + `chart-1..5`) mapped onto the existing mauve OKLCH values (light+dark); kept
+  severity/code tokens + radius/fonts; `@custom-variant dark` repointed at `data-theme`. Scripted,
+  prefix-anchored token sweep across `ui/src` (84 files: `bg-surface`→`bg-card`, `text-fg`→
+  `text-foreground`, `text-muted`→`text-muted-foreground`, `*-accent`→`*-primary`, `*-elevated`→
+  `*-accent`, `ring-accent`→`ring-ring`, `bg-bg`→`bg-background`). Installed missing primitives
+  (badge/separator/avatar/tabs/toggle-group/sheet/sidebar/table/skeleton/alert/breadcrumb/sonner) +
+  `use-mobile` hook; reconciled: sidebar Tooltip→`TooltipRoot`, sonner off `next-themes`, `.ts(x)`
+  import extensions stripped, CLI's neutral-HSL sidebar CSS removed. `card.tsx` gained full
+  composition (Header/Title/Description/Action/Content/Footer) with the shadcn vertical rhythm gated
+  on `CardHeader` presence so existing `<Card className="p-3">` call sites keep parity. `chart.tsx`
+  replaced with the official shadcn Chart (ChartContainer/ChartStyle/ChartConfig/ChartTooltipContent/
+  ChartLegend) extended into a compatible superset (`height`, `valueFormatter`, `hideSwatch`,
+  `chartCursor`) so Bars/CrashFreeBars/CheckBars/UptimeBars work unchanged. Gates green (biome/tsc/
+  vitest 35/build); headless-verified parity on dashboard (light), settings + issues (dark), login.
+- [ ] **Phase 1 — app shell / sidebar**: rebuild `AppShell` on real `Sidebar` (SidebarProvider/Inset/
+  collapsible/mobile-Sheet) + `SiteHeader` (trigger + separator + breadcrumb) + `NavUser`/`Breadcrumb`.
+- [ ] **Phase 2 — dashboard**: SectionCards KPI row + interactive AreaChart w/ range toggle +
+  Table/Badge lists.
+- [ ] **Phase 3 — issues list → shadcn DataTable** (`@tanstack/react-table`), preserving all bespoke
+  behavior (toolbar/filters/saved-searches/bulk actions/sparkline/assignee/priority/unread).
+- [ ] **Phase 4 — issue-detail redesign**: Badges + Tabs + right-rail Cards + mobile Sheet.
+- [ ] **Phase 5 — sweep remaining surfaces** (MonitorStatusBadge/SubstatusBadge/SeverityDot/Avatar/
+  tables/empties/skeleton) + sonner Toaster at root + docs (`ui-style-spec.md`) + i18n.

@@ -70,13 +70,13 @@ export function IssueSeriesChart({
 			</div>
 			<div className="grid gap-4 lg:grid-cols-2">
 				<Card className="p-3">
-					<div className="mb-1 text-muted text-xs">
+					<div className="mb-1 text-muted-foreground text-xs">
 						{m.issue_series_events()}
 					</div>
 					<Bars slots={eventSlots} daily={daily} heightPx={104} axes />
 				</Card>
 				<Card className="p-3">
-					<div className="mb-1 text-muted text-xs">
+					<div className="mb-1 text-muted-foreground text-xs">
 						{m.issue_series_users()}
 						{totalUsers > 0 ? ` · ${totalUsers.toLocaleString()}` : ""}
 					</div>

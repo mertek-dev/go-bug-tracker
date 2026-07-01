@@ -17,7 +17,7 @@ export function TagDistribution({ tags }: { tags: IssueTagKey[] }) {
 						<span className="truncate font-medium font-mono text-sm">
 							{t.key}
 						</span>
-						<span className="shrink-0 text-muted text-xs">
+						<span className="shrink-0 text-muted-foreground text-xs">
 							{m.issue_tag_values({ n: t.unique })}
 						</span>
 					</div>
@@ -32,15 +32,15 @@ export function TagDistribution({ tags }: { tags: IssueTagKey[] }) {
 								<Progress
 									value={Math.max(2, v.pct)}
 									className="h-2 flex-1"
-									indicatorClassName="bg-accent/70"
+									indicatorClassName="bg-primary/70"
 								/>
-								<span className="w-16 shrink-0 text-right tabular-nums text-muted text-xs">
+								<span className="w-16 shrink-0 text-right tabular-nums text-muted-foreground text-xs">
 									{v.pct.toFixed(0)}%
 								</span>
 							</li>
 						))}
 						{t.unique > t.values.length ? (
-							<li className="text-muted text-xs">
+							<li className="text-muted-foreground text-xs">
 								{m.issue_tag_more({ n: t.unique - t.values.length })}
 							</li>
 						) : null}

@@ -82,7 +82,7 @@ function ProfilePage() {
 
 			<Card className="p-5">
 				<h2 className="font-medium">{m.settings_profile_title()}</h2>
-				<p className="mt-0.5 mb-4 text-muted text-sm">
+				<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
 					{m.settings_profile_desc()}
 				</p>
 				<form onSubmit={saveProfile} className="space-y-4">
@@ -118,7 +118,7 @@ function ProfilePage() {
 
 			<Card className="p-5">
 				<h2 className="font-medium">{m.settings_password_title()}</h2>
-				<p className="mt-0.5 mb-4 text-muted text-sm">
+				<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
 					{m.settings_password_desc()}
 				</p>
 				<form onSubmit={changePassword} className="space-y-4">
@@ -172,7 +172,7 @@ function AppearanceCard() {
 	return (
 		<Card className="p-5">
 			<h2 className="font-medium">{m.settings_appearance_title()}</h2>
-			<p className="mt-0.5 mb-4 text-muted text-sm">
+			<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
 				{m.settings_appearance_desc()}
 			</p>
 			<div className="inline-grid grid-cols-3 rounded-md border border-border p-0.5">
@@ -185,8 +185,8 @@ function AppearanceCard() {
 						className={cn(
 							"flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded px-4 py-1.5 font-medium text-sm transition-colors",
 							theme === o.value
-								? "bg-accent text-accent-fg"
-								: "text-muted hover:text-fg",
+								? "bg-primary text-primary-foreground"
+								: "text-muted-foreground hover:text-foreground",
 						)}
 					>
 						<o.Icon className="size-4 shrink-0" />
@@ -202,7 +202,7 @@ function LanguageCard() {
 	return (
 		<Card className="p-5">
 			<h2 className="font-medium">{m.settings_language_title()}</h2>
-			<p className="mt-0.5 mb-4 text-muted text-sm">
+			<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
 				{m.settings_language_desc()}
 			</p>
 			<LanguageDropdown />

@@ -25,7 +25,7 @@ export function PlatformSelect({
 		<DropdownMenu>
 			<DropdownMenuTrigger
 				className={cn(
-					"flex h-9 items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-fg text-sm outline-none hover:border-accent/50 focus-visible:ring-2 focus-visible:ring-accent/50",
+					"flex h-9 items-center justify-between gap-2 rounded-md border border-border bg-card px-3 text-foreground text-sm outline-none hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring/50",
 					className,
 				)}
 			>
@@ -33,7 +33,7 @@ export function PlatformSelect({
 					<PlatformBadge platform={current.id} size={16} />
 					<span className="truncate">{current.name}</span>
 				</span>
-				<ChevronDown className="size-4 shrink-0 text-muted" />
+				<ChevronDown className="size-4 shrink-0 text-muted-foreground" />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent
 				align="start"
@@ -43,7 +43,9 @@ export function PlatformSelect({
 					<DropdownMenuItem
 						key={p.id}
 						onSelect={() => onChange(p.id)}
-						className={p.id === current.id ? "text-fg" : "text-muted"}
+						className={
+							p.id === current.id ? "text-foreground" : "text-muted-foreground"
+						}
 					>
 						<span className="flex w-4 justify-center">
 							<PlatformBadge platform={p.id} size={16} />

@@ -167,7 +167,7 @@ export function CodeLine({
 	return (
 		<div className={cn("flex", className)}>
 			{lineNumber !== undefined ? (
-				<span className="mr-3 min-w-[2.5em] shrink-0 select-none text-right text-muted/60 tabular">
+				<span className="mr-3 min-w-[2.5em] shrink-0 select-none text-right text-muted-foreground/60 tabular">
 					{lineNumber}
 				</span>
 			) : null}

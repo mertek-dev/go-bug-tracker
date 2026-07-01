@@ -134,7 +134,9 @@ function TeamsPage() {
 
 			<Card className="p-5">
 				<h2 className="font-medium">{m.teams_title()}</h2>
-				<p className="mt-0.5 mb-4 text-muted text-sm">{m.teams_desc()}</p>
+				<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
+					{m.teams_desc()}
+				</p>
 				<ul className="divide-y divide-border">
 					{teams.map((t) => (
 						<li key={t.id} className="py-3">
@@ -167,7 +169,7 @@ function TeamsPage() {
 											<div className="truncate font-medium text-sm">
 												{t.name}
 											</div>
-											<div className="truncate text-muted text-xs">
+											<div className="truncate text-muted-foreground text-xs">
 												{t.slug} ·{" "}
 												{m.teams_projects_count({
 													count: t.project_count ?? 0,
@@ -204,11 +206,11 @@ function TeamsPage() {
 							</div>
 							{memberTeam === t.id ? (
 								<div className="mt-3 rounded-md border border-border p-3">
-									<div className="mb-2 font-medium text-muted text-xs">
+									<div className="mb-2 font-medium text-muted-foreground text-xs">
 										{m.teams_members_title()}
 									</div>
 									{users.length === 0 ? (
-										<p className="text-muted text-sm">
+										<p className="text-muted-foreground text-sm">
 											{m.teams_members_none()}
 										</p>
 									) : (

@@ -95,7 +95,7 @@ function ReleaseDetailPage() {
 				{m.release_health_title()}
 			</h2>
 			{release.total_sessions === 0 ? (
-				<Card className="px-4 py-6 text-center text-muted text-sm">
+				<Card className="px-4 py-6 text-center text-muted-foreground text-sm">
 					{m.release_no_session_data()}
 				</Card>
 			) : (
@@ -176,7 +176,7 @@ function ReleaseDetailPage() {
 				{m.release_issues_title()}
 			</h2>
 			{issues.length === 0 ? (
-				<p className="text-muted text-sm">{m.release_no_issues()}</p>
+				<p className="text-muted-foreground text-sm">{m.release_no_issues()}</p>
 			) : (
 				<IssueList projectId={projectId} issues={issues} />
 			)}
@@ -253,7 +253,7 @@ function DeploysSection({
 				<button
 					type="submit"
 					disabled={busy || !environment.trim()}
-					className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-fg text-sm hover:border-accent/50 disabled:opacity-50"
+					className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-foreground text-sm hover:border-primary/50 disabled:opacity-50"
 				>
 					<Rocket className="size-4" />
 					{m.release_deploy_record()}
@@ -261,13 +261,15 @@ function DeploysSection({
 			</form>
 			{err ? <p className="mb-2 text-error text-sm">{err}</p> : null}
 			{deploys.length === 0 ? (
-				<p className="text-muted text-sm">{m.release_no_deploys()}</p>
+				<p className="text-muted-foreground text-sm">
+					{m.release_no_deploys()}
+				</p>
 			) : (
 				<ul className="space-y-2">
 					{deploys.map((d) => (
 						<li key={d.id}>
 							<Card className="flex items-center gap-3 px-4 py-3">
-								<span className="rounded bg-elevated px-2 py-0.5 font-medium font-mono text-xs">
+								<span className="rounded bg-accent px-2 py-0.5 font-medium font-mono text-xs">
 									{d.environment}
 								</span>
 								<div className="min-w-0 flex-1 truncate text-sm">
@@ -276,15 +278,15 @@ function DeploysSection({
 											href={d.url}
 											target="_blank"
 											rel="noreferrer"
-											className="cursor-pointer text-accent hover:underline"
+											className="cursor-pointer text-primary hover:underline"
 										>
 											{d.name || d.url}
 										</a>
 									) : (
-										d.name || <span className="text-muted">—</span>
+										d.name || <span className="text-muted-foreground">—</span>
 									)}
 								</div>
-								<span className="shrink-0 text-muted text-xs">
+								<span className="shrink-0 text-muted-foreground text-xs">
 									{relativeTime(d.created_at)}
 								</span>
 							</Card>
@@ -312,17 +314,17 @@ function IssueList({
 						params={{ projectId, issueId: i.id }}
 						className="block cursor-pointer"
 					>
-						<Card className="flex items-center gap-3 px-4 py-3 transition-colors hover:border-accent/50">
+						<Card className="flex items-center gap-3 px-4 py-3 transition-colors hover:border-primary/50">
 							<SeverityDot level={i.level} />
 							<div className="min-w-0 flex-1">
 								<div className="truncate font-medium font-mono text-sm">
 									{i.type}
 								</div>
-								<div className="truncate text-muted text-xs">
+								<div className="truncate text-muted-foreground text-xs">
 									{i.value || i.culprit}
 								</div>
 							</div>
-							<div className="tabular shrink-0 text-muted text-sm">
+							<div className="tabular shrink-0 text-muted-foreground text-sm">
 								{i.times_seen.toLocaleString()}
 							</div>
 						</Card>
@@ -336,7 +338,7 @@ function IssueList({
 function Stat({ label, value }: { label: string; value: ReactNode }) {
 	return (
 		<div className="px-4 py-3">
-			<div className="text-muted text-xs">{label}</div>
+			<div className="text-muted-foreground text-xs">{label}</div>
 			<div className="mt-0.5 font-medium text-sm">{value}</div>
 		</div>
 	);

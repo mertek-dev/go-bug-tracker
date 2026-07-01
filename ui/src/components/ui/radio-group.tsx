@@ -22,15 +22,15 @@ export function RadioGroupItem({
 	return (
 		<RadioGroupPrimitive.Item
 			className={cn(
-				"size-4 shrink-0 cursor-pointer rounded-full border border-border text-accent",
-				"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-				"disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-accent",
+				"size-4 shrink-0 cursor-pointer rounded-full border border-border text-primary",
+				"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+				"disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary",
 				className,
 			)}
 			{...props}
 		>
 			<RadioGroupPrimitive.Indicator className="flex items-center justify-center">
-				<span className="size-2 rounded-full bg-accent" />
+				<span className="size-2 rounded-full bg-primary" />
 			</RadioGroupPrimitive.Indicator>
 		</RadioGroupPrimitive.Item>
 	);

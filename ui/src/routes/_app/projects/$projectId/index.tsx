@@ -285,7 +285,7 @@ function IssueListPage() {
 	}
 
 	const bulkBtn =
-		"inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-fg text-xs hover:border-accent/50 disabled:opacity-50";
+		"inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-foreground text-xs hover:border-primary/50 disabled:opacity-50";
 
 	// Column separator drawn in the middle of the gap-3 (−6px) via a pseudo-element,
 	// so a center-aligned header label sits exactly between two separators.
@@ -339,17 +339,17 @@ function IssueListPage() {
 					<Spinner />
 				</div>
 			) : issues.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-surface px-6 py-16 text-center shadow-sm">
+				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
 					<h2 className="font-medium">{m.issues_empty_title()}</h2>
-					<p className="mt-1 max-w-sm text-muted text-sm">
+					<p className="mt-1 max-w-sm text-muted-foreground text-sm">
 						{m.issues_empty_desc()}
 					</p>
 				</div>
 			) : (
-				<div className="rounded-xl border border-border bg-surface shadow-sm">
+				<div className="rounded-xl border border-border bg-card shadow-sm">
 					{/* Header / bulk toolbar. No overflow-clip on the wrapper so the
 					    priority/assignee dropdowns can escape the table bounds. */}
-					<div className="relative flex h-11 items-center gap-3 rounded-t-xl border-border border-b bg-elevated/40 px-3 text-[11px] text-muted">
+					<div className="relative flex h-11 items-center gap-3 rounded-t-xl border-border border-b bg-accent/40 px-3 text-[11px] text-muted-foreground">
 						<div className="flex w-10 shrink-0 items-center justify-center">
 							<Checkbox
 								aria-label={m.issue_select_all()}
@@ -362,7 +362,7 @@ function IssueListPage() {
 								key="bulk"
 								className="flex flex-1 animate-[fly-in_160ms_ease-out] items-center gap-2"
 							>
-								<span className="text-fg text-xs">
+								<span className="text-foreground text-xs">
 									{m.issue_selected_count({ count: selected.size })}
 								</span>
 								<PriorityControl
@@ -494,7 +494,7 @@ function IssueListPage() {
 						type="button"
 						onClick={loadMore}
 						disabled={loadingMore}
-						className="cursor-pointer rounded-md border border-border px-4 py-2 text-muted text-sm hover:text-fg disabled:opacity-50"
+						className="cursor-pointer rounded-md border border-border px-4 py-2 text-muted-foreground text-sm hover:text-foreground disabled:opacity-50"
 					>
 						{loadingMore ? (
 							<Spinner className="size-4" />
@@ -521,7 +521,9 @@ function TrendToggle({
 			onClick={() => onChange(h)}
 			className={cn(
 				"cursor-pointer rounded px-1 py-0.5 text-[10px]",
-				hours === h ? "bg-elevated text-fg" : "text-muted hover:text-fg",
+				hours === h
+					? "bg-accent text-foreground"
+					: "text-muted-foreground hover:text-foreground",
 			)}
 		>
 			{label}
@@ -571,8 +573,8 @@ function IssueRow({
 	return (
 		<li
 			className={cn(
-				"group relative flex items-center gap-3 border-border border-b px-3 py-2.5 last:border-b-0 hover:bg-elevated/30",
-				selected && "bg-accent-soft/40",
+				"group relative flex items-center gap-3 border-border border-b px-3 py-2.5 last:border-b-0 hover:bg-accent/30",
+				selected && "bg-primary/10/40",
 			)}
 		>
 			{/* Row-wide click target; sits beneath interactive controls. */}
@@ -588,7 +590,7 @@ function IssueRow({
 					role="img"
 					aria-label={unread ? m.issue_unread() : undefined}
 					className={cn(
-						"size-2 shrink-0 rounded-full bg-accent",
+						"size-2 shrink-0 rounded-full bg-primary",
 						unread ? "visible" : "invisible",
 					)}
 				/>
@@ -620,21 +622,21 @@ function IssueRow({
 						) : null}
 					</div>
 					{i.culprit ? (
-						<div className="truncate font-mono text-[11px] text-muted">
+						<div className="truncate font-mono text-[11px] text-muted-foreground">
 							{i.culprit}
 						</div>
 					) : null}
-					<div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted">
+					<div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
 						<PlatformBadge platform={i.platform} />
 						<span className="truncate font-mono uppercase">{shortLabel}</span>
 					</div>
 				</div>
 			</div>
 
-			<div className="pointer-events-none relative z-10 hidden w-20 shrink-0 text-center text-muted text-xs sm:block">
+			<div className="pointer-events-none relative z-10 hidden w-20 shrink-0 text-center text-muted-foreground text-xs sm:block">
 				{relativeTime(i.last_seen)}
 			</div>
-			<div className="pointer-events-none relative z-10 hidden w-12 shrink-0 text-center text-muted text-xs md:block">
+			<div className="pointer-events-none relative z-10 hidden w-12 shrink-0 text-center text-muted-foreground text-xs md:block">
 				{shortAge(i.first_seen)}
 			</div>
 			{/* Not pointer-events-none: the bars need hover for their tooltip. */}
@@ -651,7 +653,7 @@ function IssueRow({
 				</span>
 			</div>
 			<div className="pointer-events-none relative z-10 hidden w-14 shrink-0 text-center sm:block">
-				<span className="tabular text-muted text-sm">
+				<span className="tabular text-muted-foreground text-sm">
 					{formatCompact(i.users_seen)}
 				</span>
 			</div>

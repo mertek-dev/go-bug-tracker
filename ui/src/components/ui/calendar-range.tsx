@@ -68,7 +68,7 @@ function Month({
 	const hi = start && end && start > end ? start : end;
 	return (
 		<div className="w-56">
-			<div className="mb-2 text-center font-medium text-fg text-sm">
+			<div className="mb-2 text-center font-medium text-foreground text-sm">
 				{title}
 			</div>
 			<div className="grid grid-cols-7 gap-y-1">
@@ -76,7 +76,7 @@ function Month({
 					<div
 						// biome-ignore lint/suspicious/noArrayIndexKey: fixed 7-day header, position is identity
 						key={i}
-						className="text-center text-[10px] text-muted"
+						className="text-center text-[10px] text-muted-foreground"
 					>
 						{w}
 					</div>
@@ -94,15 +94,15 @@ function Month({
 							onClick={() => onPick(d)}
 							className={cn(
 								"mx-auto flex size-7 items-center justify-center rounded-md text-xs",
-								!inMonth && "text-muted/40",
-								inMonth && "text-fg hover:bg-elevated",
+								!inMonth && "text-muted-foreground/40",
+								inMonth && "text-foreground hover:bg-accent",
 								inRange &&
 									!isStart &&
 									!isEnd &&
-									"rounded-none bg-accent-soft/40",
+									"rounded-none bg-primary/10/40",
 								(isStart || isEnd) &&
-									"bg-accent text-accent-fg hover:bg-accent",
-								isToday && !isStart && !isEnd && "ring-1 ring-accent/50",
+									"bg-primary text-primary-foreground hover:bg-primary",
+								isToday && !isStart && !isEnd && "ring-1 ring-ring/50",
 							)}
 						>
 							{d.getDate()}
@@ -135,7 +135,7 @@ export function CalendarRange({
 					type="button"
 					aria-label={m.calendar_prev_month()}
 					onClick={() => setLeft((d) => addMonths(d, -1))}
-					className="cursor-pointer rounded p-1 text-muted hover:bg-elevated hover:text-fg"
+					className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
 				>
 					<ChevronLeft className="size-4" />
 				</button>
@@ -143,7 +143,7 @@ export function CalendarRange({
 					type="button"
 					aria-label={m.calendar_next_month()}
 					onClick={() => setLeft((d) => addMonths(d, 1))}
-					className="cursor-pointer rounded p-1 text-muted hover:bg-elevated hover:text-fg"
+					className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
 				>
 					<ChevronRight className="size-4" />
 				</button>

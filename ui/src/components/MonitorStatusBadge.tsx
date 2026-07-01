@@ -14,7 +14,7 @@ export function MonitorStatusBadge({
 		<span
 			className={cn(
 				"inline-flex items-center rounded-full px-2 py-0.5 font-medium text-xs",
-				muted ? "bg-elevated text-muted" : monitorStatusColor(status),
+				muted ? "bg-accent text-muted-foreground" : monitorStatusColor(status),
 			)}
 		>
 			{monitorStatusLabel(status)}

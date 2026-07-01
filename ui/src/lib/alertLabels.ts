@@ -61,6 +61,6 @@ export function deliveryStatusColor(s: string): string {
 		case "failed":
 			return "text-error";
 		default:
-			return "text-muted";
+			return "text-muted-foreground";
 	}
 }

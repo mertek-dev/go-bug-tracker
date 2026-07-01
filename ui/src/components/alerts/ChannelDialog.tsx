@@ -173,7 +173,7 @@ export function ChannelDialog({
 											{m.alerts_email_target_members()}
 										</div>
 										{users.length === 0 ? (
-											<p className="text-muted text-xs">
+											<p className="text-muted-foreground text-xs">
 												{m.alerts_email_no_members()}
 											</p>
 										) : (

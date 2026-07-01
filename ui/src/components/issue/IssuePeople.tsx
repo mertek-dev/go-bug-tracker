@@ -17,7 +17,7 @@ function AvatarStack({ people, max = 8 }: { people: Person[]; max?: number }) {
 				</Tooltip>
 			))}
 			{extra > 0 ? (
-				<span className="-ml-1.5 flex size-6 items-center justify-center rounded-full bg-elevated text-[10px] text-muted ring-2 ring-bg">
+				<span className="-ml-1.5 flex size-6 items-center justify-center rounded-full bg-accent text-[10px] text-muted-foreground ring-2 ring-bg">
 					+{extra}
 				</span>
 			) : null}
@@ -30,13 +30,15 @@ function AvatarStack({ people, max = 8 }: { people: Person[]; max?: number }) {
 // the header action bar), so this is now display-only.
 export function IssuePeople({ people }: { people: People }) {
 	if (people.participants.length === 0 && people.viewers.length === 0) {
-		return <p className="text-muted text-xs">{m.issue_people_empty()}</p>;
+		return (
+			<p className="text-muted-foreground text-xs">{m.issue_people_empty()}</p>
+		);
 	}
 	return (
 		<div className="space-y-2 text-xs">
 			{people.participants.length > 0 ? (
 				<div className="flex items-center gap-2">
-					<span className="w-16 shrink-0 text-muted">
+					<span className="w-16 shrink-0 text-muted-foreground">
 						{m.issue_participants()}
 					</span>
 					<AvatarStack people={people.participants} />
@@ -44,7 +46,9 @@ export function IssuePeople({ people }: { people: People }) {
 			) : null}
 			{people.viewers.length > 0 ? (
 				<div className="flex items-center gap-2">
-					<span className="w-16 shrink-0 text-muted">{m.issue_seen_by()}</span>
+					<span className="w-16 shrink-0 text-muted-foreground">
+						{m.issue_seen_by()}
+					</span>
 					<AvatarStack people={people.viewers} />
 				</div>
 			) : null}

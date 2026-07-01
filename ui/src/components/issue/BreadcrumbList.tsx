@@ -83,7 +83,9 @@ export function BreadcrumbList({
 				</div>
 			</div>
 			{filtered.length === 0 ? (
-				<p className="text-muted text-xs">{m.breadcrumb_none_match()}</p>
+				<p className="text-muted-foreground text-xs">
+					{m.breadcrumb_none_match()}
+				</p>
 			) : (
 				<ul className="overflow-hidden rounded-md border border-border">
 					{filtered.map((b, i) => (
@@ -103,13 +105,13 @@ export function BreadcrumbList({
 									levelColor(b.level || "info"),
 								)}
 							/>
-							<span className="w-24 shrink-0 truncate text-muted">
+							<span className="w-24 shrink-0 truncate text-muted-foreground">
 								{b.category || b.type || "—"}
 							</span>
 							<span className="min-w-0 flex-1">
 								<BreadcrumbBody crumb={b} />
 							</span>
-							<span className="shrink-0 text-muted tabular-nums">
+							<span className="shrink-0 text-muted-foreground tabular-nums">
 								{formatTime(b.timestamp)}
 							</span>
 						</li>
@@ -132,7 +134,7 @@ function BreadcrumbBody({ crumb }: { crumb: SentryBreadcrumb }) {
 	if (method || url) {
 		const code = status != null ? Number(status) : undefined;
 		return (
-			<span className="flex min-w-0 items-baseline gap-1.5 font-mono text-fg">
+			<span className="flex min-w-0 items-baseline gap-1.5 font-mono text-foreground">
 				{method ? <span className="font-medium">{method}</span> : null}
 				<span className="min-w-0 truncate">{url}</span>
 				{code != null ? (
@@ -155,7 +157,7 @@ function BreadcrumbBody({ crumb }: { crumb: SentryBreadcrumb }) {
 
 	if (d.from !== undefined || d.to !== undefined) {
 		return (
-			<span className="truncate font-mono text-fg">
+			<span className="truncate font-mono text-foreground">
 				{String(d.from ?? "?")} → {String(d.to ?? "?")}
 			</span>
 		);
@@ -163,13 +165,17 @@ function BreadcrumbBody({ crumb }: { crumb: SentryBreadcrumb }) {
 
 	if (crumb.message) {
 		return (
-			<span className="break-words font-mono text-fg">{crumb.message}</span>
+			<span className="break-words font-mono text-foreground">
+				{crumb.message}
+			</span>
 		);
 	}
 
 	const summary = compactData(d);
 	return (
-		<span className="truncate font-mono text-muted">{summary || "—"}</span>
+		<span className="truncate font-mono text-muted-foreground">
+			{summary || "—"}
+		</span>
 	);
 }
 

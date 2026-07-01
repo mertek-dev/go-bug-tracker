@@ -150,7 +150,9 @@ function MonitorDetailPage() {
 			<div className="mt-2 flex items-start justify-between gap-4">
 				<div className="flex items-center gap-2">
 					<MonitorStatusBadge status={mon.status} muted={!mon.enabled} />
-					<span className="font-mono text-muted text-xs">{mon.slug}</span>
+					<span className="font-mono text-muted-foreground text-xs">
+						{mon.slug}
+					</span>
 				</div>
 				<div className="flex shrink-0 gap-2">
 					<Button
@@ -256,7 +258,9 @@ function MonitorDetailPage() {
 						{m.monitor_checkins_title()}
 					</h2>
 					{checkIns.length === 0 ? (
-						<p className="text-muted text-sm">{m.monitor_no_checkins()}</p>
+						<p className="text-muted-foreground text-sm">
+							{m.monitor_no_checkins()}
+						</p>
 					) : (
 						<Card className="p-4">
 							<CheckBars
@@ -277,7 +281,9 @@ function MonitorDetailPage() {
 						{m.monitor_results_title()}
 					</h2>
 					{results.length === 0 ? (
-						<p className="text-muted text-sm">{m.monitor_no_results()}</p>
+						<p className="text-muted-foreground text-sm">
+							{m.monitor_no_results()}
+						</p>
 					) : (
 						<Card className="p-4">
 							<CheckBars
@@ -309,7 +315,7 @@ function Field({
 }) {
 	return (
 		<div className="min-w-0">
-			<div className="text-muted text-xs">{label}</div>
+			<div className="text-muted-foreground text-xs">{label}</div>
 			<div
 				className={`mt-0.5 truncate text-sm ${mono ? "font-mono" : "font-medium"}`}
 			>

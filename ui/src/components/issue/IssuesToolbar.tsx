@@ -92,7 +92,9 @@ export function IssuesToolbar({
 								params: { projectId: p.id },
 							})
 						}
-						className={p.id === projectId ? "text-fg" : "text-muted"}
+						className={
+							p.id === projectId ? "text-foreground" : "text-muted-foreground"
+						}
 					>
 						<span className="flex w-4 justify-center">
 							<PlatformBadge platform={p.platform} size={16} />
@@ -135,7 +137,11 @@ export function IssuesToolbar({
 					<DropdownMenuItem
 						key={p.value}
 						onSelect={() => onChange({ priority: p.value })}
-						className={p.value === state.priority ? "text-fg" : "text-muted"}
+						className={
+							p.value === state.priority
+								? "text-foreground"
+								: "text-muted-foreground"
+						}
 					>
 						{p.label()}
 					</DropdownMenuItem>
@@ -162,7 +168,11 @@ export function IssuesToolbar({
 					<DropdownMenuItem
 						key={s.value}
 						onSelect={() => onChange({ sort: s.value })}
-						className={s.value === state.sort ? "text-fg" : "text-muted"}
+						className={
+							s.value === state.sort
+								? "text-foreground"
+								: "text-muted-foreground"
+						}
 					>
 						{s.label()}
 					</DropdownMenuItem>
@@ -181,10 +191,10 @@ export function IssuesToolbar({
 
 function Trigger({ icon, label }: { icon?: ReactNode; label: string }) {
 	return (
-		<span className="inline-flex max-w-[12rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 font-medium text-fg text-sm hover:border-accent/50">
-			{icon ? <span className="text-muted">{icon}</span> : null}
+		<span className="inline-flex max-w-[12rem] cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 font-medium text-foreground text-sm hover:border-primary/50">
+			{icon ? <span className="text-muted-foreground">{icon}</span> : null}
 			<span className="truncate">{label}</span>
-			<ChevronDown className="size-3.5 shrink-0 text-muted" />
+			<ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
 		</span>
 	);
 }
@@ -256,12 +266,12 @@ function SaveAs({
 			<button
 				type="button"
 				onClick={() => setOpen((v) => !v)}
-				className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 font-medium text-accent-fg text-sm hover:bg-accent/90"
+				className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground text-sm hover:bg-primary/90"
 			>
 				{m.toolbar_save_as()}
 			</button>
 			{open ? (
-				<div className="absolute right-0 z-30 mt-1 w-64 rounded-md border border-border bg-surface p-2 shadow-lg">
+				<div className="absolute right-0 z-30 mt-1 w-64 rounded-md border border-border bg-card p-2 shadow-lg">
 					<div className="flex gap-1.5">
 						<Input
 							value={name}
@@ -275,7 +285,7 @@ function SaveAs({
 							type="button"
 							onClick={save}
 							disabled={!name.trim()}
-							className="cursor-pointer rounded-md bg-accent px-2.5 py-1 font-medium text-accent-fg text-sm hover:bg-accent/90 disabled:opacity-50"
+							className="cursor-pointer rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-50"
 						>
 							{m.saved_save()}
 						</button>
@@ -285,7 +295,7 @@ function SaveAs({
 							{savedSearches.map((s) => (
 								<li
 									key={s.id}
-									className="group flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-elevated"
+									className="group flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent"
 								>
 									<button
 										type="button"
@@ -293,7 +303,7 @@ function SaveAs({
 											onApply(s);
 											setOpen(false);
 										}}
-										className="min-w-0 flex-1 cursor-pointer truncate text-left text-fg"
+										className="min-w-0 flex-1 cursor-pointer truncate text-left text-foreground"
 									>
 										{s.name}
 									</button>
@@ -302,7 +312,7 @@ function SaveAs({
 										aria-label={m.saved_delete()}
 										onClick={() => onDelete(s.id)}
 										className={cn(
-											"shrink-0 cursor-pointer text-muted opacity-0 hover:text-error group-hover:opacity-100",
+											"shrink-0 cursor-pointer text-muted-foreground opacity-0 hover:text-error group-hover:opacity-100",
 										)}
 									>
 										<Trash2 className="size-3.5" />

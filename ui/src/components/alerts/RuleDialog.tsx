@@ -199,7 +199,7 @@ export function RuleDialog({
 							{m.alerts_field_channels()}
 						</div>
 						{channels.length === 0 ? (
-							<p className="text-muted text-xs">
+							<p className="text-muted-foreground text-xs">
 								{m.alerts_no_channels_hint()}
 							</p>
 						) : (
@@ -213,7 +213,7 @@ export function RuleDialog({
 											checked={selected.includes(ch.id)}
 											onCheckedChange={() => toggleChannel(ch.id)}
 										/>
-										<span className="text-muted text-xs">
+										<span className="text-muted-foreground text-xs">
 											[{channelTypeLabel(ch.type)}]
 										</span>
 										{ch.name || ch.type}

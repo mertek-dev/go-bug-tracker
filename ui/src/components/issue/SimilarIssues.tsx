@@ -36,14 +36,16 @@ export function SimilarIssues({
 						<Link
 							to="/projects/$projectId/issues/$issueId"
 							params={{ projectId, issueId: i.id }}
-							className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-elevated"
+							className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-accent"
 						>
 							<SeverityDot level={i.level} />
-							<span className="shrink-0 font-medium text-fg">{i.type}</span>
-							<span className="min-w-0 flex-1 truncate text-muted">
+							<span className="shrink-0 font-medium text-foreground">
+								{i.type}
+							</span>
+							<span className="min-w-0 flex-1 truncate text-muted-foreground">
 								{i.value}
 							</span>
-							<span className="tabular shrink-0 text-muted">
+							<span className="tabular shrink-0 text-muted-foreground">
 								{formatCompact(i.times_seen)}
 							</span>
 						</Link>

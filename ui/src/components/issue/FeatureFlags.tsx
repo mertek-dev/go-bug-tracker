@@ -20,7 +20,7 @@ export function FeatureFlags({ flags }: { flags: FlagEval[] }) {
 						key={f.flag}
 						className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs"
 					>
-						<span className="min-w-0 flex-1 truncate font-mono text-fg">
+						<span className="min-w-0 flex-1 truncate font-mono text-foreground">
 							{f.flag}
 						</span>
 						<FlagBadge result={f.result} />
@@ -37,7 +37,9 @@ function FlagBadge({ result }: { result: unknown }) {
 			<span
 				className={cn(
 					"shrink-0 rounded px-1.5 py-0.5 font-medium",
-					result ? "bg-success/15 text-success" : "bg-elevated text-muted",
+					result
+						? "bg-success/15 text-success"
+						: "bg-accent text-muted-foreground",
 				)}
 			>
 				{result ? m.flag_on() : m.flag_off()}
@@ -45,6 +47,8 @@ function FlagBadge({ result }: { result: unknown }) {
 		);
 	}
 	return (
-		<span className="shrink-0 font-mono text-muted">{String(result)}</span>
+		<span className="shrink-0 font-mono text-muted-foreground">
+			{String(result)}
+		</span>
 	);
 }

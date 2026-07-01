@@ -175,7 +175,11 @@ export function WidgetBody({
 function TopIssuesBody({ data, limit }: { data: Dashboard; limit: number }) {
 	const items = data.top_issues.slice(0, limit);
 	if (items.length === 0)
-		return <p className="text-muted text-sm">{m.dashboard_empty_issues()}</p>;
+		return (
+			<p className="text-muted-foreground text-sm">
+				{m.dashboard_empty_issues()}
+			</p>
+		);
 	return (
 		<ul className="space-y-1.5">
 			{items.map((i) => (
@@ -183,16 +187,18 @@ function TopIssuesBody({ data, limit }: { data: Dashboard; limit: number }) {
 					<Link
 						to="/projects/$projectId/issues/$issueId"
 						params={{ projectId: i.project_id, issueId: i.id }}
-						className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-elevated"
+						className="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-accent"
 					>
 						<span
 							className={cn("size-2 shrink-0 rounded-full", levelDot(i.level))}
 						/>
 						<span className="min-w-0 flex-1 truncate text-sm">
 							<span className="font-medium">{i.type || "Error"}</span>
-							{i.value ? <span className="text-muted"> {i.value}</span> : null}
+							{i.value ? (
+								<span className="text-muted-foreground"> {i.value}</span>
+							) : null}
 						</span>
-						<span className="shrink-0 tabular-nums text-muted text-xs">
+						<span className="shrink-0 tabular-nums text-muted-foreground text-xs">
 							{fmtInt(i.count)}
 						</span>
 					</Link>
@@ -205,7 +211,11 @@ function TopIssuesBody({ data, limit }: { data: Dashboard; limit: number }) {
 function TopTxnsBody({ data, limit }: { data: Dashboard; limit: number }) {
 	const items = data.top_txns.slice(0, limit);
 	if (items.length === 0)
-		return <p className="text-muted text-sm">{m.dashboard_empty_txns()}</p>;
+		return (
+			<p className="text-muted-foreground text-sm">
+				{m.dashboard_empty_txns()}
+			</p>
+		);
 	return (
 		<ul className="space-y-1.5">
 			{items.map((t) => (
@@ -228,12 +238,16 @@ function TopTxnsBody({ data, limit }: { data: Dashboard; limit: number }) {
 function ProjectsBody({ data }: { data: Dashboard }) {
 	const rows = data.projects ?? [];
 	if (rows.length === 0)
-		return <p className="text-muted text-sm">{m.dashboard_empty_issues()}</p>;
+		return (
+			<p className="text-muted-foreground text-sm">
+				{m.dashboard_empty_issues()}
+			</p>
+		);
 	return (
 		<div className="overflow-x-auto">
 			<table className="w-full text-sm">
 				<thead>
-					<tr className="border-border border-b text-[11px] text-muted uppercase tracking-wide">
+					<tr className="border-border border-b text-[11px] text-muted-foreground uppercase tracking-wide">
 						<th className="px-2 py-1.5 text-left font-medium">
 							{m.dashboard_col_project()}
 						</th>
@@ -252,24 +266,24 @@ function ProjectsBody({ data }: { data: Dashboard }) {
 					{rows.map((p) => (
 						<tr
 							key={p.project_id}
-							className="border-border border-b last:border-b-0 hover:bg-elevated/30"
+							className="border-border border-b last:border-b-0 hover:bg-accent/30"
 						>
 							<td className="px-2 py-1.5">
 								<Link
 									to="/projects/$projectId/dashboard"
 									params={{ projectId: p.project_id }}
-									className="truncate font-medium hover:text-accent"
+									className="truncate font-medium hover:text-primary"
 								>
 									{p.name || p.slug || p.project_id}
 								</Link>
 							</td>
-							<td className="px-2 py-1.5 text-right tabular-nums text-muted">
+							<td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">
 								{fmtInt(p.events)}
 							</td>
-							<td className="px-2 py-1.5 text-right tabular-nums text-muted">
+							<td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">
 								{fmtInt(p.unresolved_issues)}
 							</td>
-							<td className="px-2 py-1.5 text-right tabular-nums text-muted">
+							<td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">
 								{fmtPct(p.crash_free_sessions)}
 							</td>
 						</tr>
@@ -282,7 +296,7 @@ function ProjectsBody({ data }: { data: Dashboard }) {
 
 export function EmptyChart({ text }: { text: string }) {
 	return (
-		<div className="grid h-[120px] place-items-center text-muted text-sm">
+		<div className="grid h-[120px] place-items-center text-muted-foreground text-sm">
 			{text}
 		</div>
 	);
@@ -298,7 +312,10 @@ export function CrashFreeBars({
 	points: DashboardCrashPoint[];
 	daily: boolean;
 }) {
-	const axisTick = { fontSize: 10, fill: "var(--color-muted)" } as const;
+	const axisTick = {
+		fontSize: 10,
+		fill: "var(--color-muted-foreground)",
+	} as const;
 	return (
 		<ChartContainer height={160}>
 			<BarChart
@@ -375,7 +392,7 @@ export function levelDot(level: string): string {
 		case "warning":
 			return "bg-warning";
 		default:
-			return "bg-muted";
+			return "bg-muted-foreground";
 	}
 }
 

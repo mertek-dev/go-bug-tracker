@@ -52,14 +52,14 @@ export function IssueTrend({
 			<div className="flex items-end gap-1">
 				<Bars slots={slots} daily={daily} className="min-w-0 flex-1" />
 				{total > 0 ? (
-					<span className="text-[10px] text-muted tabular leading-none">
+					<span className="text-[10px] text-muted-foreground tabular leading-none">
 						{formatCompact(total)}
 					</span>
 				) : null}
 			</div>
 			<div
 				className={`mt-0.5 text-[10px] uppercase tracking-wide ${
-					isNew ? "text-accent" : "text-muted"
+					isNew ? "text-primary" : "text-muted-foreground"
 				}`}
 			>
 				{isNew ? m.issue_trend_new() : m.issue_trend_ongoing()}

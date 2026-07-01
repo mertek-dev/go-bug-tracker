@@ -38,10 +38,10 @@ export function Stacktrace({
 								{ex.type ?? "Error"}
 							</span>
 							{ex.value ? (
-								<span className="text-muted">: {ex.value}</span>
+								<span className="text-muted-foreground">: {ex.value}</span>
 							) : null}
 							{anyResolved ? (
-								<span className="rounded bg-accent-soft px-1.5 py-0.5 font-sans text-[10px] text-accent">
+								<span className="rounded bg-primary/10 px-1.5 py-0.5 font-sans text-[10px] text-primary">
 									{m.issue_source_mapped()}
 								</span>
 							) : null}
@@ -66,25 +66,29 @@ export function Stacktrace({
 											key={`${loc}:${f.lineno ?? 0}:${f.function ?? ""}`}
 											className={cn(
 												"border-border border-b px-3 py-2 font-mono text-xs last:border-b-0",
-												inApp ? "bg-bg" : "bg-surface",
+												inApp ? "bg-background" : "bg-card",
 											)}
 										>
 											<div className="flex flex-wrap items-baseline gap-x-2">
-												<span className={inApp ? "text-fg" : "text-muted"}>
+												<span
+													className={
+														inApp ? "text-foreground" : "text-muted-foreground"
+													}
+												>
 													{loc}
 												</span>
 												{f.lineno ? (
-													<span className="text-muted">
+													<span className="text-muted-foreground">
 														:{f.lineno}
 														{f.colno ? `:${f.colno}` : ""}
 													</span>
 												) : null}
 												{f.function ? (
-													<span className="text-accent">in {f.function}</span>
+													<span className="text-primary">in {f.function}</span>
 												) : null}
 												{f.resolved ? (
 													<Tooltip content={m.issue_source_mapped()}>
-														<span className="text-[10px] text-accent">●</span>
+														<span className="text-[10px] text-primary">●</span>
 													</Tooltip>
 												) : null}
 												{repoUrl ? (
@@ -94,7 +98,7 @@ export function Stacktrace({
 															target="_blank"
 															rel="noreferrer"
 															aria-label={m.frame_open_repo()}
-															className="ml-auto shrink-0 cursor-pointer text-muted hover:text-accent"
+															className="ml-auto shrink-0 cursor-pointer text-muted-foreground hover:text-primary"
 														>
 															<ExternalLink className="size-3.5" />
 														</a>
@@ -102,7 +106,7 @@ export function Stacktrace({
 												) : null}
 											</div>
 											{f.context_line || pre.length > 0 ? (
-												<div className="mt-1.5 overflow-x-auto rounded bg-bg/60 py-1 text-xs leading-relaxed">
+												<div className="mt-1.5 overflow-x-auto rounded bg-background/60 py-1 text-xs leading-relaxed">
 													{pre.map((l, i) => (
 														<CodeLine
 															// biome-ignore lint/suspicious/noArrayIndexKey: source lines aren't unique; line position is the identity
@@ -138,16 +142,16 @@ export function Stacktrace({
 											) : null}
 											{f.vars && Object.keys(f.vars).length > 0 ? (
 												<details className="mt-1.5">
-													<summary className="cursor-pointer text-muted hover:text-fg">
+													<summary className="cursor-pointer text-muted-foreground hover:text-foreground">
 														{m.frame_vars({
 															count: Object.keys(f.vars).length,
 														})}
 													</summary>
-													<dl className="mt-1 space-y-0.5 rounded bg-bg/60 p-2">
+													<dl className="mt-1 space-y-0.5 rounded bg-background/60 p-2">
 														{Object.entries(f.vars).map(([k, v]) => (
 															<div key={k} className="flex gap-2">
-																<dt className="shrink-0 text-accent">{k}</dt>
-																<dd className="min-w-0 flex-1 break-all text-fg/90">
+																<dt className="shrink-0 text-primary">{k}</dt>
+																<dd className="min-w-0 flex-1 break-all text-foreground/90">
 																	{formatVar(v)}
 																</dd>
 															</div>

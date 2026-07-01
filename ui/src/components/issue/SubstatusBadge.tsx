@@ -8,7 +8,7 @@ import { m } from "#/translate/messages.js";
 const SUBSTATUS: Partial<
 	Record<Substatus, { label: () => string; cls: string }>
 > = {
-	new: { label: () => m.substatus_new(), cls: "bg-accent/15 text-accent" },
+	new: { label: () => m.substatus_new(), cls: "bg-primary/15 text-primary" },
 	regressed: {
 		label: () => m.substatus_regressed(),
 		cls: "bg-warning/15 text-warning",
@@ -19,15 +19,15 @@ const SUBSTATUS: Partial<
 	},
 	archived_until_escalating: {
 		label: () => m.substatus_archived_until_escalating(),
-		cls: "bg-elevated text-muted",
+		cls: "bg-accent text-muted-foreground",
 	},
 	archived_until_condition_met: {
 		label: () => m.substatus_archived_until_condition(),
-		cls: "bg-elevated text-muted",
+		cls: "bg-accent text-muted-foreground",
 	},
 	archived_forever: {
 		label: () => m.substatus_archived_forever(),
-		cls: "bg-elevated text-muted",
+		cls: "bg-accent text-muted-foreground",
 	},
 };
 

@@ -17,14 +17,14 @@ export function Progress({
 		<ProgressPrimitive.Root
 			value={value}
 			className={cn(
-				"relative h-2 w-full overflow-hidden rounded-full bg-elevated",
+				"relative h-2 w-full overflow-hidden rounded-full bg-accent",
 				className,
 			)}
 			{...props}
 		>
 			<ProgressPrimitive.Indicator
 				className={cn(
-					"h-full rounded-full bg-accent transition-all",
+					"h-full rounded-full bg-primary transition-all",
 					indicatorClassName,
 				)}
 				style={{

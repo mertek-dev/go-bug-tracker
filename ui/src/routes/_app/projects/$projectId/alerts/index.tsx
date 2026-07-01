@@ -148,7 +148,9 @@ function AlertsPage() {
 							) : null}
 						</div>
 						{rules.length === 0 ? (
-							<p className="text-muted text-sm">{m.alerts_no_rules()}</p>
+							<p className="text-muted-foreground text-sm">
+								{m.alerts_no_rules()}
+							</p>
 						) : (
 							<div className="space-y-2">
 								{rules.map((r) => (
@@ -169,7 +171,7 @@ function AlertsPage() {
 											<div className="truncate font-medium text-sm">
 												{r.name || triggerLabel(r.trigger)}
 											</div>
-											<div className="truncate text-muted text-xs">
+											<div className="truncate text-muted-foreground text-xs">
 												{triggerLabel(r.trigger)}
 												{r.environment ? ` · ${r.environment}` : ""}
 												{r.min_level ? ` · ≥${r.min_level}` : ""}
@@ -229,10 +231,12 @@ function AlertsPage() {
 							) : null}
 						</div>
 						{testMsg ? (
-							<p className="mb-2 text-muted text-xs">{testMsg}</p>
+							<p className="mb-2 text-muted-foreground text-xs">{testMsg}</p>
 						) : null}
 						{channels.length === 0 ? (
-							<p className="text-muted text-sm">{m.alerts_no_channels()}</p>
+							<p className="text-muted-foreground text-sm">
+								{m.alerts_no_channels()}
+							</p>
 						) : (
 							<div className="space-y-2">
 								{channels.map((c) => (
@@ -247,7 +251,7 @@ function AlertsPage() {
 											<div className="truncate font-medium text-sm">
 												{c.name || channelTypeLabel(c.type)}
 											</div>
-											<div className="text-muted text-xs">
+											<div className="text-muted-foreground text-xs">
 												{channelTypeLabel(c.type)}
 											</div>
 										</div>

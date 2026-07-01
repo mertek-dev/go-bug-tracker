@@ -273,8 +273,8 @@ export function QueryInput({
 
 	return (
 		<div ref={ref} className="relative flex flex-1">
-			<div className="flex flex-1 items-center gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5 focus-within:ring-2 focus-within:ring-accent/50">
-				<Search className="size-4 shrink-0 text-muted" />
+			<div className="flex flex-1 items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 focus-within:ring-2 focus-within:ring-ring/50">
+				<Search className="size-4 shrink-0 text-muted-foreground" />
 				<div className="flex flex-1 flex-wrap items-center gap-1">
 					{tokens.map((tok, i) => (
 						<Chip
@@ -300,7 +300,7 @@ export function QueryInput({
 						onFocus={() => setOpen(true)}
 						onKeyDown={onKey}
 						placeholder={tokens.length ? "" : m.query_placeholder()}
-						className="min-w-[10ch] flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+						className="min-w-[10ch] flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
 					/>
 				</div>
 				{tokens.length > 0 || text ? (
@@ -311,7 +311,7 @@ export function QueryInput({
 							onChange([]);
 							setText("");
 						}}
-						className="shrink-0 cursor-pointer text-muted hover:text-fg"
+						className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
 					>
 						<X className="size-4" />
 					</button>
@@ -319,7 +319,7 @@ export function QueryInput({
 			</div>
 
 			{open && suggestions.length > 0 ? (
-				<ul className="absolute top-full left-0 z-30 mt-1 max-h-80 w-full min-w-[18rem] overflow-auto rounded-md border border-border bg-surface p-1 shadow-lg">
+				<ul className="absolute top-full left-0 z-30 mt-1 max-h-80 w-full min-w-[18rem] overflow-auto rounded-md border border-border bg-card p-1 shadow-lg">
 					{suggestions.map((s, i) => {
 						// Section header before the first key of each group.
 						const header =
@@ -339,7 +339,7 @@ export function QueryInput({
 						return (
 							<li key={liKey}>
 								{header ? (
-									<div className="px-2 pt-2 pb-1 font-medium text-[10px] text-muted uppercase tracking-wide">
+									<div className="px-2 pt-2 pb-1 font-medium text-[10px] text-muted-foreground uppercase tracking-wide">
 										{header}
 									</div>
 								) : null}
@@ -353,28 +353,28 @@ export function QueryInput({
 									onMouseEnter={() => setActive(i)}
 									className={cn(
 										"flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-sm",
-										i === active ? "bg-elevated" : "hover:bg-elevated/60",
+										i === active ? "bg-accent" : "hover:bg-accent/60",
 									)}
 								>
 									{s.kind === "key" ? (
 										<>
-											<span className="font-mono text-fg text-xs">
+											<span className="font-mono text-foreground text-xs">
 												{s.sk.key}
 											</span>
 											{KEY_DESC[s.sk.key] ? (
-												<span className="ml-3 shrink truncate text-[11px] text-muted">
+												<span className="ml-3 shrink truncate text-[11px] text-muted-foreground">
 													{KEY_DESC[s.sk.key]()}
 												</span>
 											) : null}
 										</>
 									) : s.kind === "text" ? (
-										<span className="text-fg text-xs">
+										<span className="text-foreground text-xs">
 											{m.search_freetext({ text: s.value })}
 										</span>
 									) : (
 										<span className="font-mono text-xs">
-											<span className="text-muted">{s.key}:</span>
-											<span className="text-accent">{s.value}</span>
+											<span className="text-muted-foreground">{s.key}:</span>
+											<span className="text-primary">{s.value}</span>
 										</span>
 									)}
 								</button>
@@ -400,21 +400,21 @@ function Chip({
 	const key = i > 0 ? token.slice(0, i) : "";
 	const val = i > 0 ? token.slice(i + 1) : token;
 	return (
-		<span className="inline-flex items-center gap-1 rounded bg-elevated px-1.5 py-0.5 font-mono text-xs">
+		<span className="inline-flex items-center gap-1 rounded bg-accent px-1.5 py-0.5 font-mono text-xs">
 			<button
 				type="button"
 				onClick={onEdit}
 				aria-label={m.query_edit_token()}
 				className="inline-flex cursor-pointer items-center gap-1"
 			>
-				{key ? <span className="text-muted">{key}:</span> : null}
-				<span className="text-accent">{val}</span>
+				{key ? <span className="text-muted-foreground">{key}:</span> : null}
+				<span className="text-primary">{val}</span>
 			</button>
 			<button
 				type="button"
 				onClick={onRemove}
 				aria-label={m.query_remove_token()}
-				className="cursor-pointer text-muted hover:text-fg"
+				className="cursor-pointer text-muted-foreground hover:text-foreground"
 			>
 				<X className="size-3" />
 			</button>

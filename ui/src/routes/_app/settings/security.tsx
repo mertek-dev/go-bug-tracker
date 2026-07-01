@@ -58,7 +58,7 @@ function SessionsCard() {
 	return (
 		<Card className="p-5">
 			<h2 className="font-medium">{m.settings_sessions_title()}</h2>
-			<p className="mt-0.5 mb-4 text-muted text-sm">
+			<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
 				{m.settings_sessions_desc()}
 			</p>
 			{sessions === null ? (
@@ -66,7 +66,9 @@ function SessionsCard() {
 					<Spinner />
 				</div>
 			) : sessions.length === 0 ? (
-				<p className="text-muted text-sm">{m.settings_sessions_empty()}</p>
+				<p className="text-muted-foreground text-sm">
+					{m.settings_sessions_empty()}
+				</p>
 			) : (
 				<ul className="divide-y divide-border">
 					{sessions.map((s) => (
@@ -77,12 +79,12 @@ function SessionsCard() {
 										{s.user_agent || m.settings_session_unknown()}
 									</span>
 									{s.current ? (
-										<span className="whitespace-nowrap rounded bg-accent-soft px-1.5 py-0.5 text-[10px] text-accent">
+										<span className="whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
 											{m.settings_session_current()}
 										</span>
 									) : null}
 								</div>
-								<div className="text-muted text-xs">
+								<div className="text-muted-foreground text-xs">
 									{s.ip ? `${s.ip} · ` : ""}
 									{relativeTime(s.created_at)}
 								</div>
@@ -201,20 +203,26 @@ function TwoFactorCard() {
 	return (
 		<Card className="p-5">
 			<h2 className="font-medium">{m.security_2fa_title()}</h2>
-			<p className="mt-0.5 mb-4 text-muted text-sm">{m.security_2fa_desc()}</p>
+			<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
+				{m.security_2fa_desc()}
+			</p>
 
 			{codes ? (
 				<div className="space-y-3">
 					<h3 className="font-medium text-sm">
 						{m.security_2fa_recovery_title()}
 					</h3>
-					<p className="text-muted text-sm">{m.security_2fa_recovery_desc()}</p>
-					<ul className="grid grid-cols-2 gap-1 rounded-md border border-border bg-bg p-3 font-mono text-fg text-sm">
+					<p className="text-muted-foreground text-sm">
+						{m.security_2fa_recovery_desc()}
+					</p>
+					<ul className="grid grid-cols-2 gap-1 rounded-md border border-border bg-background p-3 font-mono text-foreground text-sm">
 						{codes.map((c) => (
 							<li key={c}>{c}</li>
 						))}
 					</ul>
-					<p className="text-muted text-xs">{m.security_2fa_recovery_hint()}</p>
+					<p className="text-muted-foreground text-xs">
+						{m.security_2fa_recovery_hint()}
+					</p>
 					<Button
 						size="sm"
 						onClick={() => {
@@ -250,7 +258,7 @@ function TwoFactorCard() {
 						<div>
 							<div className="text-sm text-success">{m.security_2fa_on()}</div>
 							{remaining !== null ? (
-								<div className="text-muted text-xs">
+								<div className="text-muted-foreground text-xs">
 									{m.security_2fa_recovery_remaining({ count: remaining })}
 								</div>
 							) : null}
@@ -276,7 +284,9 @@ function TwoFactorCard() {
 				)
 			) : enroll ? (
 				<form onSubmit={confirm} className="space-y-3">
-					<p className="text-muted text-sm">{m.security_2fa_scan()}</p>
+					<p className="text-muted-foreground text-sm">
+						{m.security_2fa_scan()}
+					</p>
 					{enroll.qr ? (
 						<img
 							src={enroll.qr}
@@ -286,7 +296,7 @@ function TwoFactorCard() {
 							height={180}
 						/>
 					) : null}
-					<code className="block break-all rounded border border-border bg-bg px-2 py-1 font-mono text-fg text-xs">
+					<code className="block break-all rounded border border-border bg-background px-2 py-1 font-mono text-foreground text-xs">
 						{enroll.secret}
 					</code>
 					<TotpInput value={code} onChange={setCode} />
@@ -375,16 +385,16 @@ function TokensCard() {
 	return (
 		<Card className="p-5">
 			<h2 className="font-medium">{m.security_tokens_title()}</h2>
-			<p className="mt-0.5 mb-4 text-muted text-sm">
+			<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
 				{m.security_tokens_desc()}
 			</p>
 
 			{fresh ? (
-				<div className="mb-4 rounded-md border border-accent/40 bg-accent-soft/40 p-3">
-					<p className="mb-1 text-muted text-xs">
+				<div className="mb-4 rounded-md border border-primary/40 bg-primary/10/40 p-3">
+					<p className="mb-1 text-muted-foreground text-xs">
 						{m.security_token_new_desc()}
 					</p>
-					<code className="block break-all font-mono text-fg text-xs">
+					<code className="block break-all font-mono text-foreground text-xs">
 						{fresh}
 					</code>
 				</div>
@@ -396,7 +406,7 @@ function TokensCard() {
 						<li key={t.id} className="flex items-center gap-3 py-2.5">
 							<div className="min-w-0 flex-1">
 								<div className="truncate text-sm">{t.name}</div>
-								<div className="text-muted text-xs">
+								<div className="text-muted-foreground text-xs">
 									{relativeTime(t.created_at)} ·{" "}
 									{t.last_used_at
 										? m.security_token_last_used({
@@ -417,7 +427,9 @@ function TokensCard() {
 					))}
 				</ul>
 			) : tokens && tokens.length === 0 ? (
-				<p className="mb-4 text-muted text-sm">{m.security_tokens_empty()}</p>
+				<p className="mb-4 text-muted-foreground text-sm">
+					{m.security_tokens_empty()}
+				</p>
 			) : null}
 
 			<form onSubmit={create} className="flex items-end gap-3">

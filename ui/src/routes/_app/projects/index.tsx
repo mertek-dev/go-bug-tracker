@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_app/projects/")({
 });
 
 const newProjectButton =
-	"inline-flex h-8 cursor-pointer items-center gap-2 rounded-md bg-accent px-3 font-medium text-accent-fg text-sm transition-colors hover:bg-accent/90";
+	"inline-flex h-8 cursor-pointer items-center gap-2 rounded-md bg-primary px-3 font-medium text-primary-foreground text-sm transition-colors hover:bg-primary/90";
 
 function ProjectsPage() {
 	const [projects, setProjects] = useState<Project[] | null>(null);
@@ -57,7 +57,7 @@ function ProjectsPage() {
 			) : projects.length === 0 ? (
 				<Card className="grid place-items-center px-6 py-16 text-center">
 					<h2 className="font-medium">{m.projects_empty_title()}</h2>
-					<p className="mt-1 mb-4 max-w-xs text-muted text-sm">
+					<p className="mt-1 mb-4 max-w-xs text-muted-foreground text-sm">
 						{m.projects_empty_desc()}
 					</p>
 					<Link to="/projects/new" className={newProjectButton}>
@@ -78,21 +78,21 @@ function ProjectsPage() {
 									params={{ projectId: p.id }}
 									className="block cursor-pointer"
 								>
-									<Card className="flex items-center gap-3 px-4 py-3 transition-colors hover:border-accent/50">
-										<span className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-bg">
+									<Card className="flex items-center gap-3 px-4 py-3 transition-colors hover:border-primary/50">
+										<span className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-background">
 											<Icon
 												size={18}
 												color={mono ? "currentColor" : "default"}
-												className="text-fg"
+												className="text-foreground"
 											/>
 										</span>
 										<div className="min-w-0 flex-1">
 											<div className="truncate font-medium">{p.name}</div>
-											<div className="text-muted text-xs">
+											<div className="text-muted-foreground text-xs">
 												{plat?.name ?? p.platform ?? "—"}
 											</div>
 										</div>
-										<div className="tabular text-muted text-sm">
+										<div className="tabular text-muted-foreground text-sm">
 											{m.projects_count_issues({ count: p.issue_count })}
 										</div>
 									</Card>

@@ -58,17 +58,17 @@ function ProfilingPage() {
 					<Spinner />
 				</div>
 			) : profiles.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-surface px-6 py-16 text-center shadow-sm">
+				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
 					<h2 className="font-medium">{m.prof_empty_title()}</h2>
-					<p className="mt-1 max-w-sm text-muted text-sm">
+					<p className="mt-1 max-w-sm text-muted-foreground text-sm">
 						{m.prof_empty_desc()}
 					</p>
 				</div>
 			) : (
-				<div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
+				<div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
 					<table className="w-full text-sm">
 						<thead>
-							<tr className="border-border border-b bg-elevated/40 text-[11px] text-muted uppercase tracking-wide">
+							<tr className="border-border border-b bg-accent/40 text-[11px] text-muted-foreground uppercase tracking-wide">
 								<th className="px-3 py-2 text-left font-medium">
 									{m.prof_col_transaction()}
 								</th>
@@ -82,21 +82,23 @@ function ProfilingPage() {
 							{profiles.map((p) => (
 								<tr
 									key={p.id}
-									className="border-border border-b last:border-b-0 hover:bg-elevated/30"
+									className="border-border border-b last:border-b-0 hover:bg-accent/30"
 								>
 									<td className="px-3 py-2">
 										<Link
 											to="/projects/$projectId/profiling/$profileId"
 											params={{ projectId, profileId: p.id }}
-											className="block cursor-pointer truncate font-medium font-mono text-accent hover:underline"
+											className="block cursor-pointer truncate font-medium font-mono text-primary hover:underline"
 										>
 											{p.transaction || m.prof_unknown_txn()}
 										</Link>
 										{p.platform ? (
-											<div className="text-[11px] text-muted">{p.platform}</div>
+											<div className="text-[11px] text-muted-foreground">
+												{p.platform}
+											</div>
 										) : null}
 									</td>
-									<Td className="font-medium text-fg">
+									<Td className="font-medium text-foreground">
 										{formatDuration(p.duration_ms)}
 									</Td>
 									<Td>{p.sample_count.toLocaleString()}</Td>
@@ -125,7 +127,7 @@ function Td({
 }) {
 	return (
 		<td
-			className={`tabular px-3 py-2 text-right text-muted ${className ?? ""}`}
+			className={`tabular px-3 py-2 text-right text-muted-foreground ${className ?? ""}`}
 		>
 			{children}
 		</td>

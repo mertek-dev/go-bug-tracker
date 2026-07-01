@@ -176,7 +176,9 @@ export function MonitorDialog({
 					</Field>
 
 					{isCron ? (
-						<p className="text-muted text-sm">{m.monitor_cron_note()}</p>
+						<p className="text-muted-foreground text-sm">
+							{m.monitor_cron_note()}
+						</p>
 					) : (
 						<>
 							<Field id="mon-url" label={m.monitor_form_url()} required>
@@ -238,7 +240,7 @@ export function MonitorDialog({
 										value={expected}
 										onChange={(e) => setExpected(e.target.value)}
 									/>
-									<p className="text-muted text-xs">
+									<p className="text-muted-foreground text-xs">
 										{m.monitor_form_expected_hint()}
 									</p>
 								</div>
@@ -301,7 +303,7 @@ export function MonitorDialog({
 							</div>
 
 							<div>
-								<div className="mb-1 font-medium text-fg text-sm">
+								<div className="mb-1 font-medium text-foreground text-sm">
 									{m.monitor_form_headers()}
 								</div>
 								<div className="space-y-2">
@@ -335,7 +337,7 @@ export function MonitorDialog({
 											<button
 												type="button"
 												aria-label={m.common_remove()}
-												className="shrink-0 cursor-pointer text-muted hover:text-error"
+												className="shrink-0 cursor-pointer text-muted-foreground hover:text-error"
 												onClick={() =>
 													setHeaders((hs) => hs.filter((_, j) => j !== i))
 												}
@@ -370,7 +372,7 @@ export function MonitorDialog({
 								{result ? (
 									<span className="flex items-center gap-2 text-xs">
 										<MonitorStatusBadge status={result.status} />
-										<span className="text-muted">
+										<span className="text-muted-foreground">
 											{result.error
 												? result.error
 												: `${result.status_code} · ${result.latency_ms}ms`}

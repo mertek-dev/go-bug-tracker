@@ -1,21 +1,70 @@
 @import "tailwindcss";
 
-/* Design tokens — shadcn-inspired: light-gray page, white cards, blue primary,
-   generous radius. Dark-first: @theme holds the dark palette; the light block
-   below overrides it (set via the no-flash inline script in index.html).
-   See docs/ui-style-spec.md. */
+@custom-variant dark (&:where(:root:not([data-theme="light"]) *));
+
+/* Design tokens — shadcn/ui standard vocabulary (new-york), themed with the
+   app's "mauve" palette (near-monochrome, subtle plum undertone). Dark-first:
+   @theme holds the dark palette; the light block below overrides it (set via the
+   no-flash inline script in index.html). See docs/ui-style-spec.md.
+
+   Token names follow shadcn exactly so the official Sidebar/Chart/Table/etc.
+   drop in unchanged: background/foreground, card, popover, primary, secondary,
+   muted, accent (a subtle hover bg — NOT the brand), destructive, border, input,
+   ring, the sidebar-* family, and chart-1..5. App-specific severity + code-syntax
+   tokens (no shadcn equivalent, no clash) are kept as-is. */
 @theme {
-  /* Dark palette — shadcn "mauve" base (near-monochrome, subtle plum undertone).
-     Primary inverts to a light mauve on dark, per shadcn. */
-  --color-bg: oklch(0.145 0.008 326);
-  --color-surface: oklch(0.212 0.019 322.12);
-  --color-elevated: oklch(0.263 0.024 320.12);
+  /* Dark palette (mauve). Primary inverts to a light mauve on dark, per shadcn. */
+  --color-background: oklch(0.145 0.008 326);
+  --color-foreground: oklch(0.985 0 0);
+
+  --color-card: oklch(0.212 0.019 322.12);
+  --color-card-foreground: oklch(0.985 0 0);
+  --color-popover: oklch(0.212 0.019 322.12);
+  --color-popover-foreground: oklch(0.985 0 0);
+
+  --color-primary: oklch(0.922 0.005 325.62);
+  --color-primary-foreground: oklch(0.212 0.019 322.12);
+
+  --color-secondary: oklch(0.263 0.024 320.12);
+  --color-secondary-foreground: oklch(0.985 0 0);
+
+  --color-muted: oklch(0.263 0.024 320.12);
+  --color-muted-foreground: oklch(0.711 0.019 323.02);
+
+  /* accent = subtle hover/active surface (shadcn semantics), NOT the brand. */
+  --color-accent: oklch(0.263 0.024 320.12);
+  --color-accent-foreground: oklch(0.985 0 0);
+
+  --color-destructive: oklch(0.637 0.208 25.33);
+  --color-destructive-foreground: oklch(0.985 0 0);
+
   --color-border: oklch(1 0 0 / 12%);
-  --color-fg: oklch(0.985 0 0);
-  --color-muted: oklch(0.711 0.019 323.02);
-  --color-accent: oklch(0.922 0.005 325.62);
-  --color-accent-fg: oklch(0.212 0.019 322.12);
-  --color-accent-soft: oklch(0.263 0.024 320.12);
+  --color-input: oklch(1 0 0 / 15%);
+  --color-ring: oklch(0.556 0.02 322);
+
+  /* Sidebar family (shadcn Sidebar reads these directly). */
+  --color-sidebar: oklch(0.205 0.018 322);
+  --color-sidebar-foreground: oklch(0.985 0 0);
+  --color-sidebar-primary: oklch(0.922 0.005 325.62);
+  --color-sidebar-primary-foreground: oklch(0.212 0.019 322.12);
+  --color-sidebar-accent: oklch(0.269 0.024 320.12);
+  --color-sidebar-accent-foreground: oklch(0.985 0 0);
+  --color-sidebar-border: oklch(1 0 0 / 12%);
+  --color-sidebar-ring: oklch(0.556 0.02 322);
+
+  /* Chart palette — a real multi-hue set so multi-series charts read; the
+     single-series volume chart uses --primary. Both `var(--chart-N)` (chart
+     configs) and `bg-chart-N`/`fill-chart-N` utilities resolve. */
+  --chart-1: oklch(0.646 0.19 258);
+  --chart-2: oklch(0.7 0.16 162);
+  --chart-3: oklch(0.769 0.16 70);
+  --chart-4: oklch(0.627 0.24 304);
+  --chart-5: oklch(0.645 0.24 16);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 
   /* severity (paired with icon + label everywhere) */
   --color-fatal: #c026d3;
@@ -47,21 +96,52 @@
   --radius-2xl: calc(var(--radius) + 8px);
 }
 
-/* Light theme — applied when <html data-theme="light">. Light-gray canvas with
-   white cards, matching the shadcn "new" look. */
+/* Light theme — applied when <html data-theme="light">. White cards on a light
+   mauve-gray canvas, dark-plum primary. Overrides the dark vars above. */
 :root[data-theme="light"] {
   color-scheme: light;
-  /* shadcn "mauve" base — white cards on a light mauve-gray canvas, dark-plum
-     primary. (Canvas is the muted mauve so cards read as white, per the ask.) */
-  --color-bg: oklch(0.965 0.003 325.6);
-  --color-surface: oklch(1 0 0);
-  --color-elevated: oklch(0.93 0.005 325.6);
+
+  --color-background: oklch(0.965 0.003 325.6);
+  --color-foreground: oklch(0.205 0.015 322);
+
+  --color-card: oklch(1 0 0);
+  --color-card-foreground: oklch(0.205 0.015 322);
+  --color-popover: oklch(1 0 0);
+  --color-popover-foreground: oklch(0.205 0.015 322);
+
+  --color-primary: oklch(0.212 0.019 322.12);
+  --color-primary-foreground: oklch(0.985 0 0);
+
+  --color-secondary: oklch(0.93 0.005 325.6);
+  --color-secondary-foreground: oklch(0.205 0.015 322);
+
+  --color-muted: oklch(0.93 0.005 325.6);
+  --color-muted-foreground: oklch(0.542 0.034 322.5);
+
+  --color-accent: oklch(0.93 0.005 325.6);
+  --color-accent-foreground: oklch(0.205 0.015 322);
+
+  --color-destructive: oklch(0.577 0.222 27.33);
+  --color-destructive-foreground: oklch(0.985 0 0);
+
   --color-border: oklch(0.915 0.005 325.62);
-  --color-fg: oklch(0.205 0.015 322);
-  --color-muted: oklch(0.542 0.034 322.5);
-  --color-accent: oklch(0.212 0.019 322.12);
-  --color-accent-fg: oklch(0.985 0 0);
-  --color-accent-soft: oklch(0.94 0.006 322);
+  --color-input: oklch(0.915 0.005 325.62);
+  --color-ring: oklch(0.708 0.02 322);
+
+  --color-sidebar: oklch(0.985 0.002 325);
+  --color-sidebar-foreground: oklch(0.205 0.015 322);
+  --color-sidebar-primary: oklch(0.212 0.019 322.12);
+  --color-sidebar-primary-foreground: oklch(0.985 0 0);
+  --color-sidebar-accent: oklch(0.93 0.005 325.6);
+  --color-sidebar-accent-foreground: oklch(0.205 0.015 322);
+  --color-sidebar-border: oklch(0.915 0.005 325.62);
+  --color-sidebar-ring: oklch(0.708 0.02 322);
+
+  --chart-1: oklch(0.6 0.19 258);
+  --chart-2: oklch(0.6 0.15 162);
+  --chart-3: oklch(0.65 0.17 60);
+  --chart-4: oklch(0.55 0.24 304);
+  --chart-5: oklch(0.58 0.24 16);
 
   --color-fatal: #b21fb0;
   --color-error: #dc2626;
@@ -96,8 +176,8 @@ html {
 
 body {
   margin: 0;
-  background-color: var(--color-bg);
-  color: var(--color-fg);
+  background-color: var(--color-background);
+  color: var(--color-foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   letter-spacing: -0.003em;

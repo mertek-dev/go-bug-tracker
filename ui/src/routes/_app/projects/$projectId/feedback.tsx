@@ -57,9 +57,9 @@ function FeedbackPage() {
 					<Spinner />
 				</div>
 			) : items.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border bg-surface px-6 py-16 text-center shadow-sm">
+				<div className="grid place-items-center rounded-xl border border-border bg-card px-6 py-16 text-center shadow-sm">
 					<h2 className="font-medium">{m.feedback_empty_title()}</h2>
-					<p className="mt-1 max-w-sm text-muted text-sm">
+					<p className="mt-1 max-w-sm text-muted-foreground text-sm">
 						{m.feedback_empty_desc()}
 					</p>
 				</div>
@@ -68,24 +68,26 @@ function FeedbackPage() {
 					{items.map((f) => (
 						<Card key={f.id} className="p-3 text-sm">
 							<div className="flex items-baseline gap-2">
-								<span className="font-medium text-fg">
+								<span className="font-medium text-foreground">
 									{f.name || m.feedback_anonymous()}
 								</span>
 								{f.email ? (
-									<span className="truncate text-muted text-xs">{f.email}</span>
+									<span className="truncate text-muted-foreground text-xs">
+										{f.email}
+									</span>
 								) : null}
-								<span className="ml-auto shrink-0 text-muted text-xs">
+								<span className="ml-auto shrink-0 text-muted-foreground text-xs">
 									{relativeTime(f.created_at)}
 								</span>
 							</div>
-							<p className="mt-1 whitespace-pre-wrap break-words text-fg/90">
+							<p className="mt-1 whitespace-pre-wrap break-words text-foreground/90">
 								{f.comments}
 							</p>
 							{f.issue_id ? (
 								<Link
 									to="/projects/$projectId/issues/$issueId"
 									params={{ projectId, issueId: f.issue_id }}
-									className="mt-1.5 inline-block cursor-pointer font-mono text-accent text-xs hover:underline"
+									className="mt-1.5 inline-block cursor-pointer font-mono text-primary text-xs hover:underline"
 								>
 									{f.issue_title || f.issue_id}
 								</Link>

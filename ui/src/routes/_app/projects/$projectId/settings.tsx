@@ -76,8 +76,10 @@ function ProjectSettingsPage() {
 					<DsnRow value={dsn} />
 					{publicKey ? (
 						<div className="mt-2 flex items-center gap-2 text-xs">
-							<span className="text-muted">{m.project_dsn_key_label()}:</span>
-							<code className="rounded border border-border bg-bg px-2 py-0.5 font-mono text-code-string">
+							<span className="text-muted-foreground">
+								{m.project_dsn_key_label()}:
+							</span>
+							<code className="rounded border border-border bg-background px-2 py-0.5 font-mono text-code-string">
 								{publicKey}
 							</code>
 						</div>
@@ -93,7 +95,7 @@ function ProjectSettingsPage() {
 
 				<SettingsCard title={m.project_settings_title()}>
 					<div className="flex items-center justify-between">
-						<span className="text-muted text-sm">
+						<span className="text-muted-foreground text-sm">
 							{m.project_retention_label()}
 						</span>
 						<span className="tabular text-sm">
@@ -135,7 +137,9 @@ function SettingsCard({
 		<Card className={cn("p-4 sm:p-5", className)}>
 			<div className="mb-4">
 				<h2 className="font-medium text-sm">{title}</h2>
-				{desc ? <p className="mt-1 text-muted text-sm">{desc}</p> : null}
+				{desc ? (
+					<p className="mt-1 text-muted-foreground text-sm">{desc}</p>
+				) : null}
 			</div>
 			{children}
 		</Card>
@@ -191,16 +195,18 @@ function HighlightsSection({
 							placeholder={"release\ncontexts.browser.name\nuser.email"}
 						/>
 					</Field>
-					<p className="text-muted text-xs">{m.highlights_hint()}</p>
+					<p className="text-muted-foreground text-xs">{m.highlights_hint()}</p>
 					<div className="flex items-center gap-3">
 						<Button onClick={save} disabled={busy}>
 							{m.common_save()}
 						</Button>
-						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+						{msg ? (
+							<span className="text-muted-foreground text-sm">{msg}</span>
+						) : null}
 					</div>
 				</div>
 			) : (
-				<p className="text-muted text-sm">
+				<p className="text-muted-foreground text-sm">
 					{(project.highlights?.paths?.length ?? 0) > 0
 						? m.highlights_custom()
 						: m.highlights_default()}
@@ -290,11 +296,13 @@ function CodeMappingSection({
 						<Button onClick={save} disabled={busy}>
 							{m.common_save()}
 						</Button>
-						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+						{msg ? (
+							<span className="text-muted-foreground text-sm">{msg}</span>
+						) : null}
 					</div>
 				</div>
 			) : (
-				<p className="text-muted text-sm">
+				<p className="text-muted-foreground text-sm">
 					{project.code_mapping?.repo_url ? m.codemap_on() : m.codemap_off()}
 				</p>
 			)}
@@ -387,7 +395,9 @@ function GroupingSection({
 						<div className="mb-1.5 font-medium text-sm">
 							{m.grouping_rules_label()}
 						</div>
-						<p className="mb-2 text-muted text-xs">{m.grouping_rules_hint()}</p>
+						<p className="mb-2 text-muted-foreground text-xs">
+							{m.grouping_rules_hint()}
+						</p>
 						<div className="space-y-2">
 							{rules.map((r, i) => (
 								// biome-ignore lint/suspicious/noArrayIndexKey: rows are positional
@@ -447,11 +457,13 @@ function GroupingSection({
 						<Button onClick={save} disabled={busy}>
 							{m.common_save()}
 						</Button>
-						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+						{msg ? (
+							<span className="text-muted-foreground text-sm">{msg}</span>
+						) : null}
 					</div>
 				</div>
 			) : (
-				<p className="text-muted text-sm">
+				<p className="text-muted-foreground text-sm">
 					{parameterize || rules.length > 0
 						? m.grouping_settings_on()
 						: m.grouping_settings_off()}
@@ -551,11 +563,13 @@ function InboundFiltersSection({
 						<Button onClick={save} disabled={busy}>
 							{m.common_save()}
 						</Button>
-						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+						{msg ? (
+							<span className="text-muted-foreground text-sm">{msg}</span>
+						) : null}
 					</div>
 				</div>
 			) : (
-				<p className="text-muted text-sm">
+				<p className="text-muted-foreground text-sm">
 					{on ? m.filters_on() : m.filters_off()}
 				</p>
 			)}
@@ -658,11 +672,13 @@ function DataScrubbingSection({
 						<Button onClick={save} disabled={busy}>
 							{m.common_save()}
 						</Button>
-						{msg ? <span className="text-muted text-sm">{msg}</span> : null}
+						{msg ? (
+							<span className="text-muted-foreground text-sm">{msg}</span>
+						) : null}
 					</div>
 				</div>
 			) : (
-				<p className="text-muted text-sm">
+				<p className="text-muted-foreground text-sm">
 					{project.scrub_defaults ? m.scrub_on() : m.scrub_off()}
 				</p>
 			)}
@@ -760,10 +776,12 @@ function GeneralSection({
 			) : (
 				<div className="text-sm">
 					<div className="font-medium">{project.name}</div>
-					<div className="mt-0.5 font-mono text-muted text-xs">
+					<div className="mt-0.5 font-mono text-muted-foreground text-xs">
 						{project.slug}
 					</div>
-					<p className="mt-2 text-muted text-xs">{m.project_admin_only()}</p>
+					<p className="mt-2 text-muted-foreground text-xs">
+						{m.project_admin_only()}
+					</p>
 				</div>
 			)}
 		</SettingsCard>
@@ -785,8 +803,8 @@ function SdkSetup({ platform, dsn }: { platform: string; dsn: string }) {
 						onClick={() => setActive(s.key)}
 						className={`-mb-px cursor-pointer border-b-2 px-3 py-1.5 text-sm transition-colors ${
 							s.key === current?.key
-								? "border-accent text-fg"
-								: "border-transparent text-muted hover:text-fg"
+								? "border-primary text-foreground"
+								: "border-transparent text-muted-foreground hover:text-foreground"
 						}`}
 					>
 						{s.label}
@@ -794,7 +812,7 @@ function SdkSetup({ platform, dsn }: { platform: string; dsn: string }) {
 				))}
 			</div>
 			{current ? (
-				<CodeBlock className="mt-3 bg-bg" code={current.code} />
+				<CodeBlock className="mt-3 bg-background" code={current.code} />
 			) : null}
 		</div>
 	);
@@ -811,7 +829,7 @@ function DsnRow({ value }: { value: string }) {
 	}
 	return (
 		<div className="flex items-center gap-2">
-			<code className="min-w-0 max-w-md flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-bg px-3 py-2 font-mono text-xs">
+			<code className="min-w-0 max-w-md flex-1 overflow-x-auto whitespace-nowrap rounded-md border border-border bg-background px-3 py-2 font-mono text-xs">
 				<DsnParts value={value} />
 			</code>
 			<Button variant="secondary" size="sm" onClick={copy}>
@@ -834,15 +852,15 @@ function DsnRow({ value }: { value: string }) {
 function DsnParts({ value }: { value: string }) {
 	// scheme://key@host/project_number
 	const match = value.match(/^(\w+:\/\/)([^@]+)(@)([^/]+)(\/)(.+)$/);
-	if (!match) return <span className="text-fg">{value || "—"}</span>;
+	if (!match) return <span className="text-foreground">{value || "—"}</span>;
 	const [, scheme, key, at, host, slash, project] = match;
 	return (
 		<>
 			<span className="text-code-punct">{scheme}</span>
 			<span className="text-code-string">{key}</span>
-			<span className="text-muted">{at}</span>
-			<span className="text-fg">{host}</span>
-			<span className="text-muted">{slash}</span>
+			<span className="text-muted-foreground">{at}</span>
+			<span className="text-foreground">{host}</span>
+			<span className="text-muted-foreground">{slash}</span>
 			<span className="text-code-number">{project}</span>
 		</>
 	);

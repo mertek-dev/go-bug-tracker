@@ -71,7 +71,7 @@ export function RawEventDialog({
 						{m.common_download()}
 					</Button>
 				</div>
-				<pre className="max-h-[60vh] overflow-auto rounded-md border border-border bg-bg p-3 font-mono text-fg text-xs leading-relaxed">
+				<pre className="max-h-[60vh] overflow-auto rounded-md border border-border bg-background p-3 font-mono text-foreground text-xs leading-relaxed">
 					{json}
 				</pre>
 			</DialogContent>

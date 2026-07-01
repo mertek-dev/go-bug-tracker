@@ -8,7 +8,7 @@ const STATUS: Record<string, { label: () => string; cls: string }> = {
 	},
 	ignored: {
 		label: () => m.issue_status_ignored(),
-		cls: "bg-elevated text-muted",
+		cls: "bg-accent text-muted-foreground",
 	},
 };
 

@@ -127,7 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 		<>
 			<div className="flex items-center gap-1 border-border border-b p-2">
 				<DropdownMenu>
-					<DropdownMenuTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60">
+					<DropdownMenuTrigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60">
 						<UserAvatar name={name} size={30} />
 						<div className="min-w-0 flex-1">
 							{user?.display_name ? (
@@ -135,9 +135,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 									{user.display_name}
 								</div>
 							) : null}
-							<div className="truncate text-muted text-xs">{user?.email}</div>
+							<div className="truncate text-muted-foreground text-xs">
+								{user?.email}
+							</div>
 						</div>
-						<ChevronsUpDown className="size-4 shrink-0 text-muted" />
+						<ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent className="w-[204px]">
 						<DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
@@ -174,7 +176,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 				{navProjectId ? (
 					<div className="mt-1 ml-3 space-y-0.5 border-border border-l pl-2">
-						<div className="truncate px-3 py-1 font-medium text-[10px] text-muted uppercase tracking-wide">
+						<div className="truncate px-3 py-1 font-medium text-[10px] text-muted-foreground uppercase tracking-wide">
 							{navProjectName}
 						</div>
 						<SubLink
@@ -253,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 			{isDesktop ? (
 				<aside
 					className={cn(
-						"shrink-0 overflow-hidden bg-surface transition-[width] duration-300 ease-in-out",
+						"shrink-0 overflow-hidden bg-card transition-[width] duration-300 ease-in-out",
 						collapsed ? "w-0" : "w-[220px] border-border border-r",
 					)}
 					aria-hidden={collapsed}
@@ -262,7 +264,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 				</aside>
 			) : (
 				<Drawer direction="left" open={mobileOpen} onOpenChange={setMobileOpen}>
-					<DrawerContent className="bg-surface p-0">
+					<DrawerContent className="bg-card p-0">
 						<DrawerTitle className="sr-only">{m.nav_menu()}</DrawerTitle>
 						<div className="flex h-full flex-col">{navBody}</div>
 					</DrawerContent>
@@ -290,7 +292,7 @@ function NavLink({
 	return (
 		<Link
 			to={to}
-			className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-muted text-sm hover:bg-elevated hover:text-fg [&.active]:bg-elevated [&.active]:text-fg"
+			className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-muted-foreground text-sm hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground"
 		>
 			<Icon className="size-4" />
 			{label}
@@ -318,8 +320,8 @@ function SubLink({
 			to={to}
 			params={params}
 			className={cn(
-				"flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-muted text-sm hover:bg-elevated hover:text-fg",
-				active && "bg-elevated text-fg",
+				"flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-muted-foreground text-sm hover:bg-accent hover:text-foreground",
+				active && "bg-accent text-foreground",
 			)}
 		>
 			<Icon className="size-3.5" />

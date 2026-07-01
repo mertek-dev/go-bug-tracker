@@ -220,7 +220,7 @@ export function CustomDashboard({
 			</div>
 
 			{list.length === 0 ? (
-				<div className="grid place-items-center rounded-xl border border-border border-dashed bg-surface px-6 py-16 text-center text-muted text-sm">
+				<div className="grid place-items-center rounded-xl border border-border border-dashed bg-card px-6 py-16 text-center text-muted-foreground text-sm">
 					{m.dashboard_empty_widgets()}
 				</div>
 			) : (
@@ -249,7 +249,7 @@ export function CustomDashboard({
 						>
 							{editing ? (
 								<div className="mb-3 flex items-center gap-1.5">
-									<GripVertical className="size-4 shrink-0 text-muted" />
+									<GripVertical className="size-4 shrink-0 text-muted-foreground" />
 									<Input
 										value={w.title}
 										onChange={(e) => patchWidget(i, { title: e.target.value })}
@@ -289,7 +289,7 @@ export function CustomDashboard({
 										onClick={() =>
 											setWidgets((ws) => ws.filter((_, j) => j !== i))
 										}
-										className="cursor-pointer rounded p-1 text-muted hover:bg-elevated hover:text-error"
+										className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-error"
 									>
 										<X className="size-4" />
 									</button>
@@ -325,7 +325,9 @@ function WidthBtn({
 			onClick={onClick}
 			className={cn(
 				"cursor-pointer px-2 py-1 text-[11px]",
-				active ? "bg-elevated text-fg" : "text-muted hover:bg-elevated/50",
+				active
+					? "bg-accent text-foreground"
+					: "text-muted-foreground hover:bg-accent/50",
 			)}
 		>
 			{children}

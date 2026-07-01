@@ -38,7 +38,7 @@ export function DrawerContent({
 			<DrawerOverlay />
 			<DrawerPrimitive.Content
 				className={cn(
-					"group/drawer-content fixed z-50 flex flex-col bg-surface outline-none",
+					"group/drawer-content fixed z-50 flex flex-col bg-card outline-none",
 					// Bottom (default): full-width sheet rising from the bottom.
 					"data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-0 data-[vaul-drawer-direction=bottom]:max-h-[85vh] data-[vaul-drawer-direction=bottom]:rounded-t-xl data-[vaul-drawer-direction=bottom]:border-border data-[vaul-drawer-direction=bottom]:border-t",
 					// Right: full-height side panel.
@@ -50,7 +50,7 @@ export function DrawerContent({
 				{...props}
 			>
 				{/* Drag handle, shown only for the bottom sheet. */}
-				<div className="mx-auto mt-3 hidden h-1.5 w-12 shrink-0 rounded-full bg-elevated group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
+				<div className="mx-auto mt-3 hidden h-1.5 w-12 shrink-0 rounded-full bg-accent group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
 				{children}
 			</DrawerPrimitive.Content>
 		</DrawerPortal>

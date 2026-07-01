@@ -16,9 +16,10 @@ function SettingsTab({ to, label }: { to: string; label: string }) {
 		<Link
 			to={to}
 			className={tabClass}
-			activeProps={{ className: "border-accent text-fg" }}
+			activeProps={{ className: "border-primary text-foreground" }}
 			inactiveProps={{
-				className: "border-transparent text-muted hover:text-fg",
+				className:
+					"border-transparent text-muted-foreground hover:text-foreground",
 			}}
 		>
 			{label}

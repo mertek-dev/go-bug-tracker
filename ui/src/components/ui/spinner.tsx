@@ -4,7 +4,7 @@ import { cn } from "#/lib/cn";
 export function Spinner({ className }: { className?: string }) {
 	return (
 		<Loader2
-			className={cn("size-5 animate-spin text-muted", className)}
+			className={cn("size-5 animate-spin text-muted-foreground", className)}
 			aria-label="Loading"
 		/>
 	);
@@ -12,7 +12,7 @@ export function Spinner({ className }: { className?: string }) {
 
 export function FullscreenSpinner() {
 	return (
-		<div className="grid min-h-screen place-items-center bg-bg">
+		<div className="grid min-h-screen place-items-center bg-background">
 			<Spinner className="size-6" />
 		</div>
 	);

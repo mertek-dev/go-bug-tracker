@@ -87,6 +87,16 @@ function ProfileDetailPage() {
 						{m.prof_view_trace()}
 					</Link>
 				) : null}
+				{profile.transaction ? (
+					<Link
+						to="/projects/$projectId/profiling/aggregate"
+						params={{ projectId }}
+						search={{ transaction: profile.transaction }}
+						className="cursor-pointer text-primary text-sm hover:underline"
+					>
+						{m.prof_aggregate_link()}
+					</Link>
+				) : null}
 				{threads.length > 1 ? (
 					<label className="flex items-center gap-2 text-sm">
 						<span className="text-muted-foreground">

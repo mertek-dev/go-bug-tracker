@@ -119,7 +119,15 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] separate profile retention: sweeper `SetProfiles` + `SweepProfilesAll` evicts `profiles` older than `PROFILE_RETENTION_DAYS` (default 7) on the same clock (blobs not GC'd — content-addressed/shared, matches sourcemaps)
 - [x] flamegraph UI tied to transactions: Profiling list page + detail with a self-contained icicle `Flamegraph` component (no new dep — click-to-zoom + ancestor chain + hover tooltip with total/self %, in-app vivid vs system dimmed, hashed per-frame color), sidebar `Profiling` sub-nav (Flame icon), thread picker, "View profile →" link on the trace page, i18n en+vi — **headless-verified** (list + rendered flamegraph)
 - [x] tests (`-race`): sentry profile parse (FlexStr/FlexUint, Txn precedence); flamegraph aggregation (leaf→root reversal, weights, self, thread selection, heaviest-first sort); profiles store (persist+blob round-trip, idempotency, list+trace filter, get flamegraph, evict, not-found, no-event-id drop); ingest profile-routing end-to-end; UI flamegraph layout/zoom/color unit tests; OpenAPI profiles paths + ProfileSummary/Flamegraph/FlameNode/ProfileDetail schemas (redocly valid)
-- [-] cross-transaction **aggregate** flamegraph (merge all profiles for one transaction name into one tree, Sentry's "aggregate" view) — deferred follow-up; per-profile flamegraph ships now (satisfies "open a slow transaction → view its flamegraph")
+- [x] cross-transaction **aggregate** flamegraph (Sentry's "aggregate" view): `BuildAggregateFlamegraph`
+  merges many profiles' representative-thread samples into one icicle tree, keyed by frame **identity**
+  (function+file+line) so the same function collapses across profiles despite differing frame indices.
+  `Store.AggregateFlamegraph(project, txn, limit)` loads up to 100 recent profile blobs (reports
+  `truncated`); `Store.Transactions` powers the picker. Public routes `GET /profiles/transactions` +
+  `GET /profiles/aggregate?transaction=`. New `/profiling/aggregate` route reuses the `Flamegraph`
+  component; entry links from the profiling list (per-row) + each profile detail. Go tests
+  (cross-index merge + store round-trip) + OpenAPI + i18n (en/vi). — **end-to-end + headless-verified**
+  (3 profiles → merged `all→main→handle_checkout→{calc_tax,db_query,serialize}`, 17 samples).
 
 ## Phase 9 — Monitors
 - [x] **cron check-in ingestion**: `check_in` envelope item (`internal/sentry/checkin.go`) routed to a `digest_check_in` job (bypasses event quota, like transactions/profiles); `internal/monitors` Store persists check-ins, **auto-creates the monitor** from inline `monitor_config`, and is idempotent `in_progress→ok/error` by `check_in_id` (updates in place). — **live-verified**

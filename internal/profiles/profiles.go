@@ -194,6 +194,91 @@ func (s *Store) Get(ctx context.Context, projectID, profileID, threadID string) 
 	return &Detail{Summary: p, Flamegraph: BuildFlamegraph(pf, threadID)}, nil
 }
 
+// TransactionSummary is one transaction name that has profiles, with rollup
+// stats (for the "aggregate by transaction" picker).
+type TransactionSummary struct {
+	Transaction   string  `json:"transaction"`
+	ProfileCount  int     `json:"profile_count"`
+	SampleCount   int64   `json:"sample_count"`
+	AvgDurationMs float64 `json:"avg_duration_ms"`
+	LastReceived  int64   `json:"last_received"`
+}
+
+// Transactions lists the distinct transaction names that have profiles in a
+// project, newest activity first, so the UI can offer an aggregate view.
+func (s *Store) Transactions(ctx context.Context, projectID string) ([]TransactionSummary, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT txn, COUNT(*), COALESCE(SUM(sample_count),0), COALESCE(AVG(duration_ms),0), MAX(received_at)
+		 FROM profiles WHERE project_id = ? AND txn IS NOT NULL AND txn <> ''
+		 GROUP BY txn ORDER BY MAX(received_at) DESC LIMIT 500`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TransactionSummary{}
+	for rows.Next() {
+		var t TransactionSummary
+		if err := rows.Scan(&t.Transaction, &t.ProfileCount, &t.SampleCount, &t.AvgDurationMs, &t.LastReceived); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// aggregateProfileCap bounds how many profiles one aggregate request loads +
+// parses from the blob store (analytical view; recent profiles are the sample).
+const aggregateProfileCap = 100
+
+// AggregateFlamegraph merges the most-recent profiles for one transaction name
+// into a single flamegraph. It loads up to `limit` profile blobs (capped at
+// aggregateProfileCap), newest first, and reports `truncated` when more matched.
+func (s *Store) AggregateFlamegraph(ctx context.Context, projectID, txn string, limit int) (*AggregateFlamegraph, error) {
+	if limit <= 0 || limit > aggregateProfileCap {
+		limit = aggregateProfileCap
+	}
+	// Fetch one extra to detect truncation without a separate COUNT.
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT blob_key FROM profiles WHERE project_id = ? AND txn = ?
+		 ORDER BY received_at DESC LIMIT ?`, projectID, txn, limit+1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		keys = append(keys, k)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(keys) == 0 {
+		return nil, ErrNotFound
+	}
+	truncated := len(keys) > limit
+	if truncated {
+		keys = keys[:limit]
+	}
+
+	profs := make([]*sentry.Profile, 0, len(keys))
+	for _, k := range keys {
+		raw, err := s.blob.Get(ctx, k)
+		if err != nil {
+			return nil, fmt.Errorf("read profile blob: %w", err)
+		}
+		pf, err := sentry.ParseProfile(raw)
+		if err != nil {
+			continue // skip a corrupt blob rather than fail the whole aggregate
+		}
+		profs = append(profs, pf)
+	}
+	return BuildAggregateFlamegraph(txn, profs, truncated), nil
+}
+
 // EvictOlderThan deletes a project's profiles received before cutoffMS. Blobs are
 // content-addressed (possibly shared) and not GC'd here, matching sourcemap
 // behavior. Returns the number of profiles deleted.

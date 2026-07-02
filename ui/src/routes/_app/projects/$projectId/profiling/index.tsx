@@ -97,11 +97,19 @@ function ProfilingPage() {
 										>
 											{p.transaction || m.prof_unknown_txn()}
 										</Link>
-										{p.platform ? (
-											<div className="text-[11px] text-muted-foreground">
-												{p.platform}
-											</div>
-										) : null}
+										<div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+											{p.platform ? <span>{p.platform}</span> : null}
+											{p.transaction ? (
+												<Link
+													to="/projects/$projectId/profiling/aggregate"
+													params={{ projectId }}
+													search={{ transaction: p.transaction }}
+													className="cursor-pointer hover:text-primary hover:underline"
+												>
+													{m.prof_aggregate_row_link()}
+												</Link>
+											) : null}
+										</div>
 									</TableCell>
 									<Td className="font-medium text-foreground">
 										{formatDuration(p.duration_ms)}

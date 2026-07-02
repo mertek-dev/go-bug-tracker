@@ -98,6 +98,9 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Get("/:id/performance", s.handleListPerformance)
 	proj.Get("/:id/traces/:traceId", s.handleGetTrace)
 	proj.Get("/:id/profiles", s.handleListProfiles)
+	// Static segments before :profileId so they aren't captured as an id.
+	proj.Get("/:id/profiles/transactions", s.handleListProfileTransactions)
+	proj.Get("/:id/profiles/aggregate", s.handleAggregateProfile)
 	proj.Get("/:id/profiles/:profileId", s.handleGetProfile)
 	proj.Get("/:id/monitors", s.handleListMonitors)
 	proj.Get("/:id/monitors/uptime", s.handleMonitorsUptime)

@@ -1461,6 +1461,47 @@ paths:
                 properties:
                   data: { type: array, items: { $ref: "#/components/schemas/ProfileSummary" } }
 
+  /api/_/projects/{id}/profiles/transactions:
+    get:
+      tags: [performance]
+      summary: List transaction names that have profiles (for the aggregate picker)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/ProfileTransaction" } }
+
+  /api/_/projects/{id}/profiles/aggregate:
+    get:
+      tags: [performance]
+      summary: Aggregate flamegraph merging recent profiles for one transaction
+      description: >
+        Merges the most-recent profiles for the given transaction name into a
+        single flamegraph (Sentry's "aggregate" view). Each profile contributes
+        its transaction/active thread (falling back to its busiest). Loads up to
+        `limit` profiles (capped at 100); `truncated` is true when more matched.
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { name: transaction, in: query, required: true, schema: { type: string }, description: "transaction name to aggregate" }
+        - { name: limit, in: query, schema: { type: integer, default: 100 }, description: "max profiles to merge (1-100)" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/AggregateFlamegraph" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /api/_/projects/{id}/profiles/{profileId}:
     get:
       tags: [performance]
@@ -2932,6 +2973,24 @@ components:
         - type: object
           properties:
             flamegraph: { $ref: "#/components/schemas/Flamegraph" }
+    ProfileTransaction:
+      type: object
+      description: A transaction name with profiles, plus rollup stats.
+      properties:
+        transaction: { type: string }
+        profile_count: { type: integer }
+        sample_count: { type: integer }
+        avg_duration_ms: { type: number }
+        last_received: { type: integer, description: "epoch ms" }
+    AggregateFlamegraph:
+      type: object
+      description: One flamegraph tree merging many profiles for a transaction.
+      properties:
+        transaction: { type: string }
+        profile_count: { type: integer, description: "profiles that contributed ≥1 sample" }
+        sample_count: { type: integer }
+        truncated: { type: boolean, description: "more profiles matched than were merged" }
+        root: { $ref: "#/components/schemas/FlameNode" }
     Issue:
       type: object
       properties:

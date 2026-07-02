@@ -95,6 +95,82 @@ func TestBuildFlamegraphSelectedThread(t *testing.T) {
 	}
 }
 
+func TestBuildAggregateFlamegraph(t *testing.T) {
+	// Two profiles for the same transaction. main+handler share identity
+	// (function/file/line) so they must merge across profiles even though their
+	// frame *indices* differ; the leaves differ (db_query vs cache_get).
+	profA := `{
+		"event_id":"a","profile":{
+			"frames":[
+				{"function":"main","filename":"app.py","lineno":1,"in_app":true},
+				{"function":"handler","filename":"app.py","lineno":10,"in_app":true},
+				{"function":"db_query","filename":"db.py","lineno":5}
+			],
+			"stacks":[[1,0],[2,1,0]],
+			"samples":[
+				{"stack_id":0,"thread_id":"1"},
+				{"stack_id":0,"thread_id":"1"},
+				{"stack_id":1,"thread_id":"1"}
+			]
+		},
+		"transaction":{"id":"tx","name":"GET /","active_thread_id":"1"}
+	}`
+	// profB has main/handler at DIFFERENT indices (2,1) to prove identity-keying.
+	profB := `{
+		"event_id":"b","profile":{
+			"frames":[
+				{"function":"cache_get","filename":"cache.py","lineno":7},
+				{"function":"handler","filename":"app.py","lineno":10,"in_app":true},
+				{"function":"main","filename":"app.py","lineno":1,"in_app":true}
+			],
+			"stacks":[[1,2],[0,1,2]],
+			"samples":[
+				{"stack_id":0,"thread_id":"9"},
+				{"stack_id":1,"thread_id":"9"}
+			]
+		},
+		"transaction":{"id":"tx2","name":"GET /","active_thread_id":"9"}
+	}`
+	pa, _ := sentry.ParseProfile([]byte(profA))
+	pb, _ := sentry.ParseProfile([]byte(profB))
+
+	agg := BuildAggregateFlamegraph("GET /", []*sentry.Profile{pa, pb}, false)
+
+	if agg.Transaction != "GET /" || agg.ProfileCount != 2 || agg.SampleCount != 5 {
+		t.Fatalf("agg = %+v, want txn 'GET /', 2 profiles, 5 samples", agg)
+	}
+	if agg.Root.Value != 5 {
+		t.Fatalf("root value = %d, want 5", agg.Root.Value)
+	}
+	main := child(agg.Root, "main")
+	if main == nil || main.Value != 5 {
+		t.Fatalf("main = %+v, want value 5 (merged across profiles)", main)
+	}
+	handler := child(main, "handler")
+	if handler == nil || handler.Value != 5 || handler.Self != 3 {
+		t.Fatalf("handler = %+v, want value 5 self 3", handler)
+	}
+	// Distinct leaves stay separate.
+	if db := child(handler, "db_query"); db == nil || db.Value != 1 {
+		t.Fatalf("db_query = %+v, want value 1", db)
+	}
+	if cg := child(handler, "cache_get"); cg == nil || cg.Value != 1 {
+		t.Fatalf("cache_get = %+v, want value 1", cg)
+	}
+	// Heaviest-first ordering under handler is preserved (both value 1 → by name).
+	if handler.Children[0].Name != "cache_get" {
+		t.Fatalf("children order = %q..., want cache_get first (tie broken by name)", handler.Children[0].Name)
+	}
+}
+
+func TestBuildAggregateFlamegraphTruncatedFlag(t *testing.T) {
+	pa, _ := sentry.ParseProfile([]byte(sampleProfile))
+	agg := BuildAggregateFlamegraph("GET /", []*sentry.Profile{pa}, true)
+	if !agg.Truncated {
+		t.Fatal("Truncated flag not propagated")
+	}
+}
+
 func TestBuildFlamegraphChildrenSortedHeaviestFirst(t *testing.T) {
 	raw := `{
 		"event_id":"p","profile":{

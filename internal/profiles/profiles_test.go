@@ -134,6 +134,52 @@ func TestEvictOlderThan(t *testing.T) {
 	}
 }
 
+// aggProfile is a minimal profile for transaction "GET /" (2 samples on thread
+// 1), parameterized by event_id so several can coexist.
+func aggProfile(eventID string) string {
+	return `{"event_id":"` + eventID + `","profile":{
+		"frames":[{"function":"main","filename":"app.py","lineno":1,"in_app":true},{"function":"handler","filename":"app.py","lineno":10,"in_app":true}],
+		"stacks":[[1,0]],
+		"samples":[{"stack_id":0,"thread_id":"1"},{"stack_id":0,"thread_id":"1"}]
+	},"transaction":{"id":"tx","name":"GET /","active_thread_id":"1"}}`
+}
+
+func TestTransactionsAndAggregate(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	persist(t, s, aggProfile("e1"), time.Now())
+	persist(t, s, aggProfile("e2"), time.Now())
+
+	txns, err := s.Transactions(ctx, projID)
+	if err != nil {
+		t.Fatalf("transactions: %v", err)
+	}
+	if len(txns) != 1 || txns[0].Transaction != "GET /" || txns[0].ProfileCount != 2 {
+		t.Fatalf("txns = %+v, want 1 txn 'GET /' count 2", txns)
+	}
+	if txns[0].SampleCount != 4 {
+		t.Fatalf("sample_count = %d, want 4", txns[0].SampleCount)
+	}
+
+	agg, err := s.AggregateFlamegraph(ctx, projID, "GET /", 0)
+	if err != nil {
+		t.Fatalf("aggregate: %v", err)
+	}
+	if agg.ProfileCount != 2 || agg.SampleCount != 4 || agg.Root.Value != 4 {
+		t.Fatalf("agg = %+v (root %+v), want 2 profiles / 4 samples / root 4", agg, agg.Root)
+	}
+	if agg.Truncated {
+		t.Fatal("should not be truncated")
+	}
+	if main := child(agg.Root, "main"); main == nil || main.Value != 4 {
+		t.Fatalf("main = %+v, want merged value 4", main)
+	}
+
+	if _, err := s.AggregateFlamegraph(ctx, projID, "nope", 0); err != ErrNotFound {
+		t.Fatalf("unknown txn err = %v, want ErrNotFound", err)
+	}
+}
+
 func TestGetNotFound(t *testing.T) {
 	s, _ := newStore(t)
 	if _, err := s.Get(context.Background(), projID, "missing", ""); err != ErrNotFound {

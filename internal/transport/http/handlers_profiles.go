@@ -48,6 +48,34 @@ func (s *Server) handleListProfiles(c *fiber.Ctx) error {
 	return ok(c, out)
 }
 
+// handleListProfileTransactions lists the distinct transaction names with
+// profiles (for the aggregate-flamegraph picker).
+func (s *Server) handleListProfileTransactions(c *fiber.Ctx) error {
+	list, err := s.profiles.Transactions(c.UserContext(), c.Params("id"))
+	if err != nil {
+		return err
+	}
+	return ok(c, list)
+}
+
+// handleAggregateProfile merges the recent profiles for one transaction (the
+// required `transaction` query param) into a single flamegraph.
+func (s *Server) handleAggregateProfile(c *fiber.Ctx) error {
+	txn := c.Query("transaction")
+	if txn == "" {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "transaction query param is required")
+	}
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	agg, err := s.profiles.AggregateFlamegraph(c.UserContext(), c.Params("id"), txn, limit)
+	if err != nil {
+		if errors.Is(err, profiles.ErrNotFound) {
+			return apiErr(fiber.StatusNotFound, "profile_not_found", "no profiles for that transaction")
+		}
+		return err
+	}
+	return ok(c, agg)
+}
+
 type profileDetailView struct {
 	profileSummaryView
 	Flamegraph *profiles.Flamegraph `json:"flamegraph"`

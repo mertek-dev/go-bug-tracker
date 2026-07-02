@@ -378,6 +378,22 @@ export interface ProfileDetail extends ProfileSummary {
 	flamegraph: Flamegraph;
 }
 
+export interface ProfileTransaction {
+	transaction: string;
+	profile_count: number;
+	sample_count: number;
+	avg_duration_ms: number;
+	last_received: number;
+}
+
+export interface AggregateFlamegraph {
+	transaction: string;
+	profile_count: number;
+	sample_count: number;
+	truncated: boolean;
+	root: FlameNode;
+}
+
 export interface SavedSearch {
 	id: string;
 	name: string;
@@ -1107,6 +1123,16 @@ export const api = {
 			`/projects/${projectID}/profiles/${encodeURIComponent(profileID)}${
 				thread ? `?thread=${encodeURIComponent(thread)}` : ""
 			}`,
+		),
+	listProfileTransactions: (projectID: string) =>
+		request<ProfileTransaction[]>(
+			"GET",
+			`/projects/${projectID}/profiles/transactions`,
+		),
+	aggregateProfile: (projectID: string, transaction: string) =>
+		request<AggregateFlamegraph>(
+			"GET",
+			`/projects/${projectID}/profiles/aggregate?transaction=${encodeURIComponent(transaction)}`,
 		),
 
 	listMonitors: (projectID: string) =>

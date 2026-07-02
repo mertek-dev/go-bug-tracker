@@ -2,6 +2,7 @@ package profiles
 
 import (
 	"sort"
+	"strconv"
 
 	"go-bug-tracker/internal/sentry"
 )
@@ -150,4 +151,108 @@ func frameLabel(fr sentry.ProfileFrame) string {
 
 func frameInApp(fr sentry.ProfileFrame) bool {
 	return fr.InApp != nil && *fr.InApp
+}
+
+// AggregateFlamegraph is a single icicle tree merging the samples of many
+// profiles for one transaction name (Sentry's "aggregate" view). Unlike a
+// per-profile flamegraph there is no thread picker: each profile contributes its
+// transaction (active) thread, falling back to its busiest thread.
+type AggregateFlamegraph struct {
+	Transaction  string     `json:"transaction"`
+	ProfileCount int        `json:"profile_count"` // profiles that contributed ≥1 sample
+	SampleCount  int64      `json:"sample_count"`
+	Truncated    bool       `json:"truncated"` // more profiles matched than were merged
+	Root         *FlameNode `json:"root"`
+}
+
+// chooseThread picks the thread to represent a profile: the transaction's active
+// thread if known, else the busiest thread (deterministic tie-break by id).
+func chooseThread(pf *sentry.Profile) string {
+	if tx := pf.Txn(); tx != nil && tx.ActiveThreadID.String() != "" {
+		return tx.ActiveThreadID.String()
+	}
+	counts := map[string]int64{}
+	for _, s := range pf.Profile.Samples {
+		counts[s.ThreadID.String()]++
+	}
+	best, bestC := "", int64(-1)
+	for id, c := range counts {
+		if c > bestC || (c == bestC && (best == "" || id < best)) {
+			best, bestC = id, c
+		}
+	}
+	return best
+}
+
+// BuildAggregateFlamegraph merges each profile's representative-thread samples
+// into one tree. Because frame indices differ per profile, children are keyed by
+// a stable frame identity (label + file + line) so the same function collapses
+// across profiles. Value/Self sum across all merged samples.
+func BuildAggregateFlamegraph(txn string, profiles []*sentry.Profile, truncated bool) *AggregateFlamegraph {
+	root := &FlameNode{Name: "all", InApp: true}
+	// child lookup keyed by parent then frame-identity string.
+	childKey := map[*FlameNode]map[string]*FlameNode{}
+	ensureChild := func(parent *FlameNode, fr sentry.ProfileFrame) *FlameNode {
+		key := frameLabel(fr) + "\x00" + fr.Filename + "\x00" + strconv.Itoa(fr.Lineno)
+		m := childKey[parent]
+		if m == nil {
+			m = map[string]*FlameNode{}
+			childKey[parent] = m
+		}
+		if n, ok := m[key]; ok {
+			return n
+		}
+		n := &FlameNode{Name: frameLabel(fr), File: fr.Filename, Line: fr.Lineno, InApp: frameInApp(fr)}
+		m[key] = n
+		parent.Children = append(parent.Children, n)
+		return n
+	}
+
+	var total int64
+	merged := 0
+	for _, pf := range profiles {
+		if pf == nil {
+			continue
+		}
+		body := pf.Profile
+		threadID := chooseThread(pf)
+		if threadID == "" {
+			continue
+		}
+		contributed := false
+		for _, s := range body.Samples {
+			if s.ThreadID.String() != threadID {
+				continue
+			}
+			if s.StackID < 0 || s.StackID >= len(body.Stacks) {
+				continue
+			}
+			stack := body.Stacks[s.StackID]
+			total++
+			root.Value++
+			contributed = true
+			cur := root
+			for i := len(stack) - 1; i >= 0; i-- { // leaf→root stored; descend root→leaf
+				fi := stack[i]
+				if fi < 0 || fi >= len(body.Frames) {
+					continue
+				}
+				cur = ensureChild(cur, body.Frames[fi])
+				cur.Value++
+			}
+			cur.Self++
+		}
+		if contributed {
+			merged++
+		}
+	}
+
+	sortFlame(root)
+	return &AggregateFlamegraph{
+		Transaction:  txn,
+		ProfileCount: merged,
+		SampleCount:  total,
+		Truncated:    truncated,
+		Root:         root,
+	}
 }

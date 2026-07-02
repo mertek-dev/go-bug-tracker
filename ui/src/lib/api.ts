@@ -742,6 +742,14 @@ export interface Artifact {
 	created_at: string;
 }
 
+/** Per-release summary of a project's uploaded source-map artifacts. */
+export interface ArtifactRelease {
+	release: string;
+	count: number;
+	total_size: number;
+	updated_at: string;
+}
+
 /** Error carrying the API envelope's stable code + HTTP status. */
 export class ApiError extends Error {
 	readonly status: number;
@@ -946,6 +954,11 @@ export const api = {
 			highlights?: Highlights;
 		},
 	) => request<Project>("PATCH", `/projects/${id}`, b),
+	listArtifactReleases: (projectID: string) =>
+		request<ArtifactRelease[]>(
+			"GET",
+			`/projects/${projectID}/artifact-releases`,
+		),
 	listArtifacts: (projectID: string, release: string) =>
 		request<Artifact[]>(
 			"GET",
@@ -955,6 +968,22 @@ export const api = {
 		projectID: string,
 		b: { release: string; name: string; type: string; content_base64: string },
 	) => request<Artifact>("POST", `/projects/${projectID}/artifacts`, b),
+	uploadArtifactBundle: (
+		projectID: string,
+		b: { release: string; content_base64: string },
+	) =>
+		request<{ uploaded: number; skipped: number; artifacts: Artifact[] }>(
+			"POST",
+			`/projects/${projectID}/artifact-bundle`,
+			b,
+		),
+	deleteArtifact: (projectID: string, id: string) =>
+		request<void>("DELETE", `/projects/${projectID}/artifacts/${id}`),
+	/** Direct (session-authenticated) download URLs — used as anchor hrefs. */
+	artifactDownloadUrl: (projectID: string, id: string) =>
+		`${clientEnv.apiBaseUrl}/api/_/projects/${projectID}/artifacts/${id}/download`,
+	releaseBundleUrl: (projectID: string, release: string) =>
+		`${clientEnv.apiBaseUrl}/api/_/projects/${projectID}/artifact-bundle?release=${encodeURIComponent(release)}`,
 
 	listIssues: (
 		projectID: string,

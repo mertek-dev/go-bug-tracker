@@ -1945,6 +1945,73 @@ paths:
               schema: { type: string, format: binary }
         "404": { $ref: "#/components/responses/Error" }
 
+  /api/_/projects/{id}/artifact-releases:
+    get:
+      tags: [projects]
+      summary: List releases that have uploaded source-map artifacts (with counts)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/ArtifactRelease" } }
+
+  /api/_/projects/{id}/artifact-bundle:
+    get:
+      tags: [projects]
+      summary: Download all of a release's artifacts as a zip
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { in: query, name: release, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: A zip archive of the release's artifacts
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [projects]
+      summary: Upload a zip of source-map artifacts (extracted server-side)
+      description: >
+        Extracts a zip archive and stores each JavaScript bundle / source map
+        inside it as an artifact for the release; non-code files are skipped.
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [release, content_base64]
+              properties:
+                release: { type: string }
+                content_base64: { type: string, description: "base64-encoded zip archive" }
+      responses:
+        "200":
+          description: Extraction summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      uploaded: { type: integer }
+                      skipped: { type: integer }
+                      artifacts: { type: array, items: { $ref: "#/components/schemas/Artifact" } }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /api/_/projects/{id}/artifacts:
     get:
       tags: [projects]
@@ -1990,6 +2057,34 @@ paths:
                 properties: { data: { $ref: "#/components/schemas/Artifact" } }
         "413": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/projects/{id}/artifacts/{artifactId}:
+    delete:
+      tags: [projects]
+      summary: Delete a source-map artifact
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { in: path, name: artifactId, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/projects/{id}/artifacts/{artifactId}/download:
+    get:
+      tags: [projects]
+      summary: Download a single artifact's raw content
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { in: path, name: artifactId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The artifact file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
 
   /api/_/issues/{id}:
     get:
@@ -3228,6 +3323,14 @@ components:
         type: { type: string, enum: [minified, sourcemap] }
         size: { type: integer }
         created_at: { type: string, format: date-time }
+    ArtifactRelease:
+      type: object
+      description: Per-release summary of a project's uploaded source-map artifacts.
+      properties:
+        release: { type: string }
+        count: { type: integer }
+        total_size: { type: integer }
+        updated_at: { type: string, format: date-time }
     IngestStats:
       type: object
       properties:

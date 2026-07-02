@@ -150,8 +150,13 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Get("/:id/feedback", s.handleProjectFeedback)
 	proj.Get("/:id/events/:eventId/attachments", s.handleEventAttachments)
 	proj.Get("/:id/attachments/:attId", s.handleDownloadAttachment)
+	proj.Get("/:id/artifact-releases", s.handleListArtifactReleases)
+	proj.Get("/:id/artifact-bundle", s.handleDownloadArtifactBundle)
+	proj.Post("/:id/artifact-bundle", s.scope(auth.ScopeProjectReleases), s.handleUploadArtifactBundle)
 	proj.Get("/:id/artifacts", s.handleListArtifacts)
 	proj.Post("/:id/artifacts", s.scope(auth.ScopeProjectReleases), s.handleUploadArtifact)
+	proj.Get("/:id/artifacts/:artifactId/download", s.handleDownloadArtifact)
+	proj.Delete("/:id/artifacts/:artifactId", s.scope(auth.ScopeProjectReleases), s.handleDeleteArtifact)
 
 	ss := api.Group("/saved-searches", s.requireAuth)
 	ss.Delete("/:id", s.scope(auth.ScopeProjectWrite), s.handleDeleteSavedSearch)

@@ -10,6 +10,7 @@ import {
 	Bell,
 	Bug,
 	ChevronsUpDown,
+	FileCode2,
 	Flame,
 	FolderKanban,
 	Gauge,
@@ -121,6 +122,7 @@ export function AppSidebar() {
 			pathname.startsWith(`${base}/traces`),
 		profiling: pathname.startsWith(`${base}/profiling`),
 		releases: pathname.startsWith(`${base}/releases`),
+		sourcemaps: pathname.startsWith(`${base}/source-maps`),
 		monitors: pathname.startsWith(`${base}/monitors`),
 		alerts: pathname.startsWith(`${base}/alerts`),
 		feedback: pathname.startsWith(`${base}/feedback`),
@@ -268,6 +270,14 @@ export function AppSidebar() {
 									icon={Rocket}
 									label={m.issues_view_releases()}
 									active={active.releases}
+									onNavigate={onNavigate}
+								/>
+								<NavItem
+									to="/projects/$projectId/source-maps"
+									params={{ projectId: navProjectId }}
+									icon={FileCode2}
+									label={m.nav_source_maps()}
+									active={active.sourcemaps}
 									onNavigate={onNavigate}
 								/>
 								<NavItem

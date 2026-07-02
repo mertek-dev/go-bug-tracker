@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 )
 
 // Store is a content-addressed blob store on the local filesystem. Blobs are
@@ -70,4 +72,54 @@ func (s *Store) Get(_ context.Context, key string) ([]byte, error) {
 func (s *Store) Exists(key string) bool {
 	_, err := os.Stat(s.path(key))
 	return err == nil
+}
+
+// Walk calls fn for every stored blob (key + last-modified time), skipping
+// in-progress ".tmp" writes. Used by the orphaned-blob GC. fn returning an error
+// aborts the walk.
+func (s *Store) Walk(fn func(key string, modTime time.Time) error) error {
+	shards, err := os.ReadDir(s.root)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("blob: read root: %w", err)
+	}
+	for _, shard := range shards {
+		if !shard.IsDir() {
+			continue
+		}
+		dir := filepath.Join(s.root, shard.Name())
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return fmt.Errorf("blob: read shard: %w", err)
+		}
+		for _, e := range entries {
+			name := e.Name()
+			if e.IsDir() || strings.HasSuffix(name, ".tmp") {
+				continue
+			}
+			info, err := e.Info()
+			if err != nil {
+				continue // vanished mid-walk; skip
+			}
+			if err := fn(name, info.ModTime()); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Delete removes a blob by key. It is idempotent: a missing blob is not an error.
+// Because the store is content-addressed and shared across subsystems, callers
+// must ensure no other row references the key before deleting.
+func (s *Store) Delete(_ context.Context, key string) error {
+	if key == "" {
+		return nil
+	}
+	if err := os.Remove(s.path(key)); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("blob: delete: %w", err)
+	}
+	return nil
 }

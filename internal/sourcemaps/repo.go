@@ -30,10 +30,29 @@ type Artifact struct {
 	CreatedAt time.Time
 }
 
+// ReleaseArtifacts summarizes the artifacts uploaded for one release, for the
+// project-level source-maps management view.
+type ReleaseArtifacts struct {
+	Release   string
+	Count     int
+	TotalSize int64
+	UpdatedAt time.Time // most-recent upload in the release
+}
+
 // Repository persists artifact metadata (content lives in the blob store).
 type Repository interface {
 	Upsert(ctx context.Context, a Artifact) error
 	List(ctx context.Context, projectID, release string) ([]Artifact, error)
+	// ListReleases summarizes, per release, the artifacts a project has uploaded.
+	ListReleases(ctx context.Context, projectID string) ([]ReleaseArtifacts, error)
+	// Get returns one artifact (including its blob key) by id within a project.
+	Get(ctx context.Context, projectID, id string) (*Artifact, error)
+	// Delete removes one artifact's metadata by id, reporting whether it existed.
+	Delete(ctx context.Context, projectID, id string) (bool, error)
+	// BlobReferenced reports whether any row (in any subsystem sharing the
+	// content-addressed blob store) still references a blob key — used to decide
+	// whether the blob file can be reclaimed.
+	BlobReferenced(ctx context.Context, blobKey string) (bool, error)
 	// FindSourceMap returns the source map whose name best matches a minified
 	// file's base name (convention: "<base>.map"), within (project, release).
 	FindSourceMap(ctx context.Context, projectID, release, minifiedBase string) (*Artifact, error)
@@ -65,6 +84,68 @@ func (r *repo) List(ctx context.Context, projectID, release string) ([]Artifact,
 	}
 	defer rows.Close()
 	return scanArtifacts(rows)
+}
+
+func (r *repo) ListReleases(ctx context.Context, projectID string) ([]ReleaseArtifacts, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT release, COUNT(*), COALESCE(SUM(size), 0), MAX(created_at)
+		 FROM sourcemap_artifacts WHERE project_id = ?
+		 GROUP BY release ORDER BY MAX(created_at) DESC`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ReleaseArtifacts
+	for rows.Next() {
+		var ra ReleaseArtifacts
+		var updatedMS int64
+		if err := rows.Scan(&ra.Release, &ra.Count, &ra.TotalSize, &updatedMS); err != nil {
+			return nil, err
+		}
+		ra.UpdatedAt = time.UnixMilli(updatedMS)
+		out = append(out, ra)
+	}
+	return out, rows.Err()
+}
+
+func (r *repo) Get(ctx context.Context, projectID, id string) (*Artifact, error) {
+	var a Artifact
+	var createdMS int64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, project_id, release, name, artifact_type, blob_key, size, created_at
+		 FROM sourcemap_artifacts WHERE project_id = ? AND id = ?`, projectID, id).
+		Scan(&a.ID, &a.ProjectID, &a.Release, &a.Name, &a.Type, &a.BlobKey, &a.Size, &createdMS)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrArtifactNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	a.CreatedAt = time.UnixMilli(createdMS)
+	return &a, nil
+}
+
+func (r *repo) Delete(ctx context.Context, projectID, id string) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM sourcemap_artifacts WHERE project_id = ? AND id = ?`, projectID, id)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// BlobReferenced checks every table that stores a blob_key into the shared,
+// content-addressed blob store. A blob is safe to delete only when none remain.
+func (r *repo) BlobReferenced(ctx context.Context, blobKey string) (bool, error) {
+	var referenced bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM sourcemap_artifacts WHERE blob_key = ?1)
+		     OR EXISTS(SELECT 1 FROM events            WHERE blob_key = ?1)
+		     OR EXISTS(SELECT 1 FROM profiles          WHERE blob_key = ?1)
+		     OR EXISTS(SELECT 1 FROM event_attachments WHERE blob_key = ?1)`,
+		blobKey).Scan(&referenced)
+	return referenced, err
 }
 
 func (r *repo) FindSourceMap(ctx context.Context, projectID, release, minifiedBase string) (*Artifact, error) {

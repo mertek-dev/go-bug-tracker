@@ -32,6 +32,7 @@ import { Route as AppProjectsNewRouteImport } from './routes/_app/projects/new'
 import { Route as AppProjectsProjectIdIndexRouteImport } from './routes/_app/projects/$projectId/index'
 import { Route as AppProjectsProjectIdSettingsRouteImport } from './routes/_app/projects/$projectId/settings'
 import { Route as AppProjectsProjectIdFeedbackRouteImport } from './routes/_app/projects/$projectId/feedback'
+import { Route as AppProjectsProjectIdSourceMapsIndexRouteImport } from './routes/_app/projects/$projectId/source-maps/index'
 import { Route as AppProjectsProjectIdReleasesIndexRouteImport } from './routes/_app/projects/$projectId/releases/index'
 import { Route as AppProjectsProjectIdProfilingIndexRouteImport } from './routes/_app/projects/$projectId/profiling/index'
 import { Route as AppProjectsProjectIdPerformanceIndexRouteImport } from './routes/_app/projects/$projectId/performance/index'
@@ -162,6 +163,12 @@ const AppProjectsProjectIdFeedbackRoute =
     path: '/projects/$projectId/feedback',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdSourceMapsIndexRoute =
+  AppProjectsProjectIdSourceMapsIndexRouteImport.update({
+    id: '/projects/$projectId/source-maps/',
+    path: '/projects/$projectId/source-maps/',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdReleasesIndexRoute =
   AppProjectsProjectIdReleasesIndexRouteImport.update({
     id: '/projects/$projectId/releases/',
@@ -270,6 +277,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/performance/': typeof AppProjectsProjectIdPerformanceIndexRoute
   '/projects/$projectId/profiling/': typeof AppProjectsProjectIdProfilingIndexRoute
   '/projects/$projectId/releases/': typeof AppProjectsProjectIdReleasesIndexRoute
+  '/projects/$projectId/source-maps/': typeof AppProjectsProjectIdSourceMapsIndexRoute
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
@@ -305,6 +313,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/performance': typeof AppProjectsProjectIdPerformanceIndexRoute
   '/projects/$projectId/profiling': typeof AppProjectsProjectIdProfilingIndexRoute
   '/projects/$projectId/releases': typeof AppProjectsProjectIdReleasesIndexRoute
+  '/projects/$projectId/source-maps': typeof AppProjectsProjectIdSourceMapsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -343,6 +352,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId/performance/': typeof AppProjectsProjectIdPerformanceIndexRoute
   '/_app/projects/$projectId/profiling/': typeof AppProjectsProjectIdProfilingIndexRoute
   '/_app/projects/$projectId/releases/': typeof AppProjectsProjectIdReleasesIndexRoute
+  '/_app/projects/$projectId/source-maps/': typeof AppProjectsProjectIdSourceMapsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -381,6 +391,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/performance/'
     | '/projects/$projectId/profiling/'
     | '/projects/$projectId/releases/'
+    | '/projects/$projectId/source-maps/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invite'
@@ -416,6 +427,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/performance'
     | '/projects/$projectId/profiling'
     | '/projects/$projectId/releases'
+    | '/projects/$projectId/source-maps'
   id:
     | '__root__'
     | '/_app'
@@ -453,6 +465,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId/performance/'
     | '/_app/projects/$projectId/profiling/'
     | '/_app/projects/$projectId/releases/'
+    | '/_app/projects/$projectId/source-maps/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -627,6 +640,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdFeedbackRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId/source-maps/': {
+      id: '/_app/projects/$projectId/source-maps/'
+      path: '/projects/$projectId/source-maps'
+      fullPath: '/projects/$projectId/source-maps/'
+      preLoaderRoute: typeof AppProjectsProjectIdSourceMapsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId/releases/': {
       id: '/_app/projects/$projectId/releases/'
       path: '/projects/$projectId/releases'
@@ -763,6 +783,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdPerformanceIndexRoute: typeof AppProjectsProjectIdPerformanceIndexRoute
   AppProjectsProjectIdProfilingIndexRoute: typeof AppProjectsProjectIdProfilingIndexRoute
   AppProjectsProjectIdReleasesIndexRoute: typeof AppProjectsProjectIdReleasesIndexRoute
+  AppProjectsProjectIdSourceMapsIndexRoute: typeof AppProjectsProjectIdSourceMapsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -797,6 +818,8 @@ const AppRouteChildren: AppRouteChildren = {
     AppProjectsProjectIdProfilingIndexRoute,
   AppProjectsProjectIdReleasesIndexRoute:
     AppProjectsProjectIdReleasesIndexRoute,
+  AppProjectsProjectIdSourceMapsIndexRoute:
+    AppProjectsProjectIdSourceMapsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

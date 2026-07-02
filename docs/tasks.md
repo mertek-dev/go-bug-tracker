@@ -660,3 +660,32 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   org:admin implies org:read; empty scopes unrestricted; `denyBearer` blocks Bearer token-minting;
   personal event:read hits `/auth/me` but is denied `/projects`; scopes persist in list payload; create
   dialog + scope badges screenshot-verified (light).
+
+## Phase 18 — Source Maps management page (project) ☑
+- [x] Backend: extended `internal/sourcemaps` with `ListReleases` (per-release summary — count, total
+  size, most-recent upload; `GET /projects/:id/artifacts` was per-release only, no project-wide view)
+  and `Delete` (reclaims the blob when unreferenced — see blob-GC below). New routes
+  `GET /projects/:id/artifact-releases` (project:read) and `DELETE /projects/:id/artifacts/:artifactId`
+  (project:releases). Migration N/A (reuses 0008 table).
+- [x] UI: new project page `/projects/$projectId/source-maps` — two-pane (releases list → files
+  table), per-file type `Badge` (minified/source map) + size + uploaded time + delete (inline
+  confirm). Multi-file **upload dialog**: release field (prefilled from selection) + multi `<input
+  type=file>`; type auto-detected from `.map` extension; uploads each file (base64) sequentially.
+  Added **Source Maps** sidebar nav item (FileCode2) between Releases and Monitors.
+- [x] `api.ts` (`ArtifactRelease` type + `listArtifactReleases`/`deleteArtifact`), i18n en+vi, OpenAPI
+  (`ArtifactRelease` schema + the paths). Tests: `sourcemaps/repo_test.go` (release grouping +
+  scoped delete + not-found). **Headless-verified**: populated page (light+dark), upload dialog,
+  empty state; `artifact-releases` payload confirmed (grouped counts/sizes).
+- [x] **Zip upload**: `POST /projects/:id/artifact-bundle` (project:releases) extracts a zip
+  server-side — `.js/.mjs/.cjs/.jsbundle`→minified, `.map`→sourcemap, other files skipped; returns
+  `{uploaded, skipped, artifacts}`. Decompression-bomb guarded (per-file `maxBytes`, per-archive
+  `maxZipTotalBytes`=256 MiB, `maxZipEntries`=4096, limited-reader). The upload dialog accepts `.zip`
+  (shown with an "archive" badge) alongside loose files, routing each to the right endpoint.
+- [x] **Download**: `GET …/artifacts/:artifactId/download` (single file, attachment) and
+  `GET …/artifact-bundle?release=` (whole release re-zipped); UI adds a per-file download icon + a
+  "Download all" button (session-cookie anchor hrefs).
+- [x] **Blob GC**: deleting an artifact reclaims its blob **iff** no row in any table sharing the
+  content-addressed store (`sourcemap_artifacts`, `events`, `profiles`, `event_attachments`) still
+  references the key (`repo.BlobReferenced` + `blob.Store.Delete`) — no orphans, no corrupting a
+  shared attachment/profile/event. **Headless-verified**: zip extract (2 uploaded / 1 skipped),
+  single + bundle download, blob-file count 3→2 on delete, and a zip uploaded through the dialog.

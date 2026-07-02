@@ -7,7 +7,14 @@ import {
 	type RowSelectionState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { type ReactNode, useMemo } from "react";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import {
+	type ReactNode,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { AssigneePicker } from "#/components/issue/AssigneePicker";
 import { IssueTrend } from "#/components/issue/IssueTrend";
 import { PlatformBadge } from "#/components/issue/PlatformBadge";
@@ -298,9 +305,35 @@ export function IssuesDataTable({
 
 	const selectedCount = table.getSelectedRowModel().rows.length;
 	const headers = table.getHeaderGroups()[0]?.headers ?? [];
+	const rows = table.getRowModel().rows;
+
+	// Window-virtualize the rows against the page scroll: only the visible slice
+	// (plus overscan) is mounted, so the DOM stays bounded no matter how many
+	// pages "Load more" accumulates. Spacer rows preserve the table's own layout
+	// (column widths, sticky-free header) — no fixed-height scroll container.
+	const containerRef = useRef<HTMLDivElement>(null);
+	const [scrollMargin, setScrollMargin] = useState(0);
+	useLayoutEffect(() => {
+		if (containerRef.current) setScrollMargin(containerRef.current.offsetTop);
+	}, []);
+	const virtualizer = useWindowVirtualizer({
+		count: rows.length,
+		estimateSize: () => 49,
+		overscan: 10,
+		scrollMargin,
+		getItemKey: (i) => rows[i].id,
+	});
+	const virtualRows = virtualizer.getVirtualItems();
+	const padTop = virtualRows.length ? virtualRows[0].start - scrollMargin : 0;
+	const padBottom = virtualRows.length
+		? virtualizer.getTotalSize() - virtualRows[virtualRows.length - 1].end
+		: 0;
 
 	return (
-		<div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+		<div
+			ref={containerRef}
+			className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+		>
 			<Table>
 				<TableHeader>
 					<TableRow className="bg-accent/40 hover:bg-accent/40">
@@ -345,33 +378,48 @@ export function IssuesDataTable({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{table.getRowModel().rows.map((row) => (
-						<TableRow
-							key={row.id}
-							data-state={row.getIsSelected() ? "selected" : undefined}
-							className="group cursor-pointer"
-							onClick={(e) => {
-								if ((e.target as HTMLElement).closest("[data-no-rownav]"))
-									return;
-								navigate({
-									to: "/projects/$projectId/issues/$issueId",
-									params: { projectId, issueId: row.original.id },
-								});
-							}}
-						>
-							{row.getVisibleCells().map((cell) => (
-								<TableCell
-									key={cell.id}
-									className={
-										(cell.column.columnDef.meta as ColMeta | undefined)
-											?.cellClass
-									}
-								>
-									{flexRender(cell.column.columnDef.cell, cell.getContext())}
-								</TableCell>
-							))}
-						</TableRow>
-					))}
+					{padTop > 0 ? (
+						<tr aria-hidden>
+							<td colSpan={columns.length} style={{ height: padTop }} />
+						</tr>
+					) : null}
+					{virtualRows.map((vr) => {
+						const row = rows[vr.index];
+						return (
+							<TableRow
+								key={row.id}
+								data-index={vr.index}
+								ref={virtualizer.measureElement}
+								data-state={row.getIsSelected() ? "selected" : undefined}
+								className="group cursor-pointer"
+								onClick={(e) => {
+									if ((e.target as HTMLElement).closest("[data-no-rownav]"))
+										return;
+									navigate({
+										to: "/projects/$projectId/issues/$issueId",
+										params: { projectId, issueId: row.original.id },
+									});
+								}}
+							>
+								{row.getVisibleCells().map((cell) => (
+									<TableCell
+										key={cell.id}
+										className={
+											(cell.column.columnDef.meta as ColMeta | undefined)
+												?.cellClass
+										}
+									>
+										{flexRender(cell.column.columnDef.cell, cell.getContext())}
+									</TableCell>
+								))}
+							</TableRow>
+						);
+					})}
+					{padBottom > 0 ? (
+						<tr aria-hidden>
+							<td colSpan={columns.length} style={{ height: padBottom }} />
+						</tr>
+					) : null}
 				</TableBody>
 			</Table>
 		</div>

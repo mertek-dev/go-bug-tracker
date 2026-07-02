@@ -40,10 +40,12 @@ type Config struct {
 	MaxEventsGlobalPerMonth int
 
 	// Retention.
-	RetentionMaxEvents     int
-	RetentionSweepInterval time.Duration
-	PerfRetentionDays      int
-	ProfileRetentionDays   int
+	RetentionMaxEvents        int
+	RetentionSweepInterval    time.Duration
+	PerfRetentionDays         int
+	ProfileRetentionDays      int
+	HousekeepingRetentionDays int           // age cap for buckets/flag_changes/alert_deliveries/check_ins
+	BlobGCInterval            time.Duration // orphaned-blob reclamation cadence
 
 	// Monitors (crons + uptime).
 	MonitorEvalInterval        time.Duration
@@ -111,10 +113,12 @@ func Load() (*Config, error) {
 		MaxEventsGlobalPerHour:  getInt("MAX_EVENTS_GLOBAL_PER_HOUR", 200000),
 		MaxEventsGlobalPerMonth: getInt("MAX_EVENTS_GLOBAL_PER_MONTH", 10000000),
 
-		RetentionMaxEvents:     getInt("RETENTION_MAX_EVENTS_PER_PROJECT", 10000),
-		RetentionSweepInterval: time.Duration(getInt("RETENTION_SWEEP_INTERVAL_SECONDS", 600)) * time.Second,
-		PerfRetentionDays:      getInt("PERF_RETENTION_DAYS", 7),
-		ProfileRetentionDays:   getInt("PROFILE_RETENTION_DAYS", 7),
+		RetentionMaxEvents:        getInt("RETENTION_MAX_EVENTS_PER_PROJECT", 10000),
+		RetentionSweepInterval:    time.Duration(getInt("RETENTION_SWEEP_INTERVAL_SECONDS", 600)) * time.Second,
+		PerfRetentionDays:         getInt("PERF_RETENTION_DAYS", 7),
+		ProfileRetentionDays:      getInt("PROFILE_RETENTION_DAYS", 7),
+		HousekeepingRetentionDays: getInt("HOUSEKEEPING_RETENTION_DAYS", 90),
+		BlobGCInterval:            time.Duration(getInt("BLOB_GC_INTERVAL_HOURS", 24)) * time.Hour,
 
 		MonitorEvalInterval:             time.Duration(getInt("MONITOR_EVAL_INTERVAL_SECONDS", 30)) * time.Second,
 		AlertEvalInterval:               time.Duration(getInt("ALERT_EVAL_INTERVAL_SECONDS", 60)) * time.Second,

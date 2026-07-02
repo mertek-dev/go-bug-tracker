@@ -271,6 +271,8 @@ func run(args []string) error {
 	sweeper := retention.NewSweeper(db, cfg.RetentionMaxEvents, cfg.RetentionSweepInterval, logger)
 	sweeper.SetPerf(perfStore, cfg.PerfRetentionDays)
 	sweeper.SetProfiles(profileStore, cfg.ProfileRetentionDays)
+	sweeper.SetHousekeeping(cfg.HousekeepingRetentionDays)
+	sweeper.SetBlobGC(blobStore, cfg.BlobGCInterval)
 
 	// Triage sweeper (background): time-based unarchive + new→ongoing aging.
 	triageSweeper := issues.NewSweeper(db, time.Minute, logger)
@@ -333,6 +335,7 @@ func run(args []string) error {
 
 	go pool.Run(ctx)
 	go sweeper.Run(ctx)
+	go sweeper.RunBlobGC(ctx)
 	go triageSweeper.Run(ctx)
 	go monitorScheduler.Run(ctx)
 	go alertScheduler.Run(ctx)

@@ -28,6 +28,19 @@ func Open(dsn string) (*sql.DB, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("ping sqlite: %w", err)
 	}
+	// On a brand-new database (no tables yet, before migrations run), enable
+	// incremental auto-vacuum so the housekeeping sweep's `PRAGMA
+	// incremental_vacuum` can return freed pages to the OS. This must happen while
+	// the DB is empty (auto_vacuum only changes on an empty file or via a full
+	// VACUUM); the VACUUM here is instant on an empty file. Existing databases are
+	// left untouched — adopting incremental mode there needs a one-time offline
+	// VACUUM. Best-effort: never block startup.
+	var tables int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table'`).Scan(&tables); err == nil && tables == 0 {
+		if _, err := db.Exec(`PRAGMA auto_vacuum=INCREMENTAL`); err == nil {
+			_, _ = db.Exec(`VACUUM`)
+		}
+	}
 	return db, nil
 }
 

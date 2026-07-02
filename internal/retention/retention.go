@@ -23,12 +23,18 @@ type Sweeper struct {
 	maxEvents int
 	interval  time.Duration
 	log       *slog.Logger
+	now       func() time.Time
 
 	perf     PerfEvictor // optional: transactions/spans eviction
 	perfDays int         // perf_retention_days
 
 	profiles     PerfEvictor // optional: profile eviction
 	profilesDays int         // profile_retention_days
+
+	housekeepingDays int // age cap for unbounded rollup/log/session tables
+
+	blob         BlobStore     // optional: orphaned-blob GC
+	blobInterval time.Duration // GC cadence (separate, slower clock)
 }
 
 // SetPerf enables performance-data eviction on the same sweep clock, keeping
@@ -97,7 +103,7 @@ func NewSweeper(db *sql.DB, maxEvents int, interval time.Duration, log *slog.Log
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Sweeper{db: db, maxEvents: maxEvents, interval: interval, log: log}
+	return &Sweeper{db: db, maxEvents: maxEvents, interval: interval, log: log, now: time.Now}
 }
 
 // SweepProject evicts the oldest, most-irrelevant non-protected events for one
@@ -189,7 +195,8 @@ func (s *Sweeper) SweepAll(ctx context.Context) (int, error) {
 func (s *Sweeper) Run(ctx context.Context) {
 	perfOff := s.perf == nil || s.perfDays <= 0
 	profilesOff := s.profiles == nil || s.profilesDays <= 0
-	if s.interval <= 0 || (s.maxEvents <= 0 && perfOff && profilesOff) {
+	houseOff := s.housekeepingDays <= 0
+	if s.interval <= 0 || (s.maxEvents <= 0 && perfOff && profilesOff && houseOff) {
 		s.log.Info("retention: sweeper disabled", "max_events", s.maxEvents)
 		return
 	}
@@ -216,6 +223,11 @@ func (s *Sweeper) Run(ctx context.Context) {
 				s.log.Warn("retention: profile sweep failed", "err", err)
 			} else if n > 0 {
 				s.log.Info("retention: evicted profiles", "deleted", n)
+			}
+			if n, err := s.SweepHousekeeping(ctx); err != nil {
+				s.log.Warn("retention: housekeeping sweep failed", "err", err)
+			} else if n > 0 {
+				s.log.Info("retention: housekeeping pruned rows", "deleted", n)
 			}
 		}
 	}

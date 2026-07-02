@@ -45,7 +45,7 @@ backend tasks within a phase can interleave.
 - [x] tests: parser (incl. oversized), auth/DSN, grouping table (9), digest store (`-race`), end-to-end pipeline; **live-verified** (HTTP envelope → 200 → grouped issue; bad key → 403)
 
 ## Phase 2 — Issue experience
-- [~] issue list API: `GET /projects/:id/issues` — status filter + keyset cursor pagination + sort by last_seen done (live-verified); level/env/release filters pending (free-text + `key:value` done)
+- [x] issue list API: `GET /projects/:id/issues` — status filter + keyset cursor pagination + sort by last_seen (live-verified); level/env/release filters ship via the `key:value` / `is:` search grammar (`parseSearchSQL`) + the toolbar environment dropdown
 - [x] issue detail API: `GET /issues/:id` + `GET /issues/:id/events/latest` (raw event `data`) + `GET /issues/:id/activity` + `GET /issues/:id/stats?hours=N` (hourly volume buckets); specific event/neighbors pending
 - [x] state actions API: `POST /issues/:id/{resolve,mute,unmute,assign}` (+ turning points); `GET /users` for the assignee picker. **resolve-in-next-release done** (`resolve {in_next_release:true}` → `resolved_in_release`; digest suppresses same/older-release recurrences, regresses on a strictly newer release ranked by `releases.first_event_at`; migration 0041; tested + headless-verified)
 - [x] regression detection in digest (event on a resolved issue → reopen + `regressed` turning point; tested `-race`)
@@ -136,7 +136,13 @@ Scope (locked): single org · global roles (admin/member) · no per-team isolati
 - [x] **realtime via SSE**: `GET /monitors/events` (text/event-stream) backed by an in-process `Hub`; the scheduler publishes status changes (poll/missed/timeout) and the store publishes on every persisted check-in (so cron streams too); list page + detail page subscribe via `EventSource` and debounce-refetch. — **verified** (stream pushes `{type:monitor,id,status}`)
 - [x] **monitor detail = per-check status bar**: the "recent checks" list is now a `CheckBars` strip (1 bar = 1 check, colored by status, hover shows time + code·latency / duration), SSE-streamed. Optimized for large history: fetch capped (150) + render capped (150) + debounced refetch — a monitor with thousands of results renders 150 bars, no lag. — **headless-verified** (2160 results in DB → 150 bars)
 - [x] **uptime headers + auth**: custom request headers + Basic/Bearer auth on uptime checks (migration 0024 cols; applied by the poller, unit-tested; secret stored, never returned). — **verified**
-- [-] follow-up: per-day uptime rollup table (avoid scanning raw `uptime_results` on each status-page load for very high-frequency monitors) — deferred; age-prune + index is adequate for typical monitor counts.
+- [x] **per-day uptime rollup table** (migration 0044 `uptime_daily(monitor_id, day, total, down)`): the
+  poller upserts the day's bucket in the same tx as each raw `uptime_results` insert (so the rollup
+  never drifts), and `UptimeDaily` reads the pre-aggregated buckets instead of scanning every raw row
+  — O(days) not O(polls), so a 30s-interval monitor no longer scans ~260k rows per status-page load.
+  Backfilled from existing raw results on migrate; rollup pruned past the 95-day window alongside raw.
+  Cron check-ins still use the (cheap) direct scan. API response unchanged. Go tests (rollup parity +
+  rollup-only read) + `-race`.
 - [x] design spec: `docs/ui-style-spec.md` "Forms: dialog vs. dedicated page" — dialog for small forms, page for large; never inline a form above a list.
 
 ## Phase 10 — Dashboards
@@ -374,7 +380,7 @@ away from a project. — **headless-verified**
   custom_fingerprint / synthetic) + the key components + custom fingerprint + hash (ComputeGrouping
   now delegates to it). Surfaced as a `grouping` field on the event view (recomputed from the stored
   payload) and a **Grouping** panel on the issue detail. Go tests + OpenAPI + i18n. — **headless-verified**.
-- [~] **merge / unmerge** issues + **similar issues** surfacing (heuristic): **merge** + **similar** done;
+- [x] **merge** issues + **similar issues** surfacing (heuristic): **merge** + **similar** done; **unmerge** deferred (follow-up, see end of item);
   **unmerge** deferred. `issues.Merge` (transactional) repoints groupings + events onto the target,
   merges the denormalized aggregates (issue_tags sum, issue_users/issue_user_buckets dedup-union,
   event_buckets sum, comments/turning_points/seen/subscriptions moved, FTS source rows dropped),
@@ -399,7 +405,7 @@ away from a project. — **headless-verified**
   added `sentry.Request` (URL + tolerant headers) for UA/URL checks; project settings get/PATCH +
   **Inbound filters** settings section (3 toggles + release/message denylists). Go tests + OpenAPI + i18n.
   — **end-to-end + headless-verified** (crawler/localhost/denylisted dropped, real error kept).
-- [ ] tests + i18n + OpenAPI
+- [x] tests + i18n + OpenAPI — shipped per-feature above (grouping-info, fingerprint rules, inbound filters, merge).
 
 ## Phase 15 — Source context & integrations (Sentry gap)
 - [x] **code mapping**: per-project config (migration 0036 `projects.code_mapping` JSON — provider

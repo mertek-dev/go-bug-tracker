@@ -33,7 +33,9 @@ func newStore(t *testing.T) (*Store, *sql.DB) {
 
 type fakeNotifier struct{ alerts []notify.MonitorAlert }
 
-func (f *fakeNotifier) MonitorAlert(_ context.Context, a notify.MonitorAlert) { f.alerts = append(f.alerts, a) }
+func (f *fakeNotifier) MonitorAlert(_ context.Context, a notify.MonitorAlert) {
+	f.alerts = append(f.alerts, a)
+}
 
 func cronConfig(expr string, margin, maxRuntime int) *sentry.MonitorConfig {
 	return &sentry.MonitorConfig{
@@ -213,6 +215,11 @@ func TestUptimeDaily(t *testing.T) {
 			 VALUES (?, ?, 'p1', ?, 200, 5, '', ?)`, ids.New(), m.ID, status, atMS); err != nil {
 			t.Fatalf("insert: %v", err)
 		}
+		// Mirror the poller: keep the per-day rollup (the read path's source) in sync.
+		down := status != StatusUp && status != StatusOK
+		if err := bumpUptimeDaily(ctx, db, m.ID, atMS, down); err != nil {
+			t.Fatalf("rollup: %v", err)
+		}
 	}
 	// today: 2 up; yesterday: 1 up + 1 down (degraded); 2 days ago: 1 down.
 	ins(StatusUp, today+1000)
@@ -243,6 +250,50 @@ func TestUptimeDaily(t *testing.T) {
 	// up=3, total=5 → 60%.
 	if overall < 59.9 || overall > 60.1 {
 		t.Errorf("overall = %.2f, want 60", overall)
+	}
+}
+
+// TestUptimeDailyReadsRollup proves the uptime status page is served from the
+// per-day rollup alone — no raw uptime_results rows are needed (so aggressive
+// raw pruning never affects the daily history).
+func TestUptimeDailyReadsRollup(t *testing.T) {
+	s, db := newStore(t)
+	ctx := context.Background()
+	m, err := s.CreateMonitor(ctx, "p1", CreateInput{Type: TypeUptime, Name: "API", URL: "https://x.test/h"})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	now := time.Now()
+	// Populate ONLY the rollup: 3 up + 1 down today → degraded, 75%.
+	for i := 0; i < 3; i++ {
+		if err := bumpUptimeDaily(ctx, db, m.ID, now.UnixMilli(), false); err != nil {
+			t.Fatalf("bump up: %v", err)
+		}
+	}
+	if err := bumpUptimeDaily(ctx, db, m.ID, now.UnixMilli(), true); err != nil {
+		t.Fatalf("bump down: %v", err)
+	}
+
+	var rawRows int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM uptime_results WHERE monitor_id = ?`, m.ID).Scan(&rawRows); err != nil {
+		t.Fatalf("count raw: %v", err)
+	}
+	if rawRows != 0 {
+		t.Fatalf("expected no raw rows, got %d", rawRows)
+	}
+
+	buckets, overall, err := s.UptimeDaily(ctx, *m, 7, now)
+	if err != nil {
+		t.Fatalf("UptimeDaily: %v", err)
+	}
+	if got := buckets[len(buckets)-1].Status; got != "degraded" {
+		t.Errorf("today = %q, want degraded (from rollup only)", got)
+	}
+	if buckets[len(buckets)-1].Total != 4 {
+		t.Errorf("today total = %d, want 4", buckets[len(buckets)-1].Total)
+	}
+	if overall < 74.9 || overall > 75.1 {
+		t.Errorf("overall = %.2f, want 75", overall)
 	}
 }
 

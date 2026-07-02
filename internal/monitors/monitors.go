@@ -35,7 +35,7 @@ var ErrNotFound = errors.New("monitor not found")
 // Monitor is a cron or uptime monitor.
 type Monitor struct {
 	ID, ProjectID, Slug, Name, Type, Status string
-	Enabled                                  bool
+	Enabled                                 bool
 	// cron schedule
 	ScheduleType, Schedule, ScheduleUnit string
 	CheckinMargin, MaxRuntime            int
@@ -354,6 +354,26 @@ type DayStatus struct {
 
 func dayIndex(ms int64) int64 { return ms / 86_400_000 }
 
+// dbExecer is the write subset shared by *sql.DB and *sql.Tx.
+type dbExecer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+// bumpUptimeDaily increments the per-day uptime rollup for one terminal poll
+// result. Called by the poller (inside the same tx as the raw insert) so the
+// rollup stays exactly consistent with uptime_results.
+func bumpUptimeDaily(ctx context.Context, db dbExecer, monitorID string, checkedMS int64, down bool) error {
+	d := 0
+	if down {
+		d = 1
+	}
+	_, err := db.ExecContext(ctx,
+		`INSERT INTO uptime_daily (monitor_id, day, total, down) VALUES (?, ?, 1, ?)
+		 ON CONFLICT(monitor_id, day) DO UPDATE SET total = total + 1, down = down + excluded.down`,
+		monitorID, dayIndex(checkedMS), d)
+	return err
+}
+
 // UptimeDaily rolls a monitor's checks into per-day buckets over the last `days`
 // (capped 90), filling empty days as "nodata", and returns the overall uptime %.
 // Uptime monitors aggregate uptime_results; cron monitors aggregate check_ins.
@@ -382,31 +402,52 @@ func (s *Store) UptimeDaily(ctx context.Context, m Monitor, days int, now time.T
 		}
 	}
 
-	var query string
 	if m.Type == TypeUptime {
-		query = `SELECT status, checked_at FROM uptime_results WHERE monitor_id = ? AND checked_at >= ?`
-	} else {
-		query = `SELECT status, created_at FROM check_ins WHERE monitor_id = ? AND created_at >= ?`
-	}
-	rows, err := s.db.QueryContext(ctx, query, m.ID, startMS)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var status string
-		var ms int64
-		if err := rows.Scan(&status, &ms); err != nil {
+		// Uptime: read the pre-aggregated per-day rollup (maintained by the
+		// poller) rather than scanning every raw result.
+		rows, err := s.db.QueryContext(ctx,
+			`SELECT day, total, down FROM uptime_daily WHERE monitor_id = ? AND day >= ?`, m.ID, start)
+		if err != nil {
 			return nil, 0, err
 		}
-		if status == "in_progress" {
-			continue // not a terminal result
+		defer rows.Close()
+		for rows.Next() {
+			var di, total, down int64
+			if err := rows.Scan(&di, &total, &down); err != nil {
+				return nil, 0, err
+			}
+			if di < start || di > today {
+				continue
+			}
+			cells[di] = &cell{total: int(total), down: int(down)}
 		}
-		down := status != StatusOK && status != StatusUp
-		add(dayIndex(ms), down)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, 0, err
+		if err := rows.Err(); err != nil {
+			return nil, 0, err
+		}
+	} else {
+		// Cron: check-ins are low-frequency (≈one per schedule period), so a
+		// direct scan is cheap and needs no rollup.
+		rows, err := s.db.QueryContext(ctx,
+			`SELECT status, created_at FROM check_ins WHERE monitor_id = ? AND created_at >= ?`, m.ID, startMS)
+		if err != nil {
+			return nil, 0, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var status string
+			var ms int64
+			if err := rows.Scan(&status, &ms); err != nil {
+				return nil, 0, err
+			}
+			if status == "in_progress" {
+				continue // not a terminal result
+			}
+			down := status != StatusOK && status != StatusUp
+			add(dayIndex(ms), down)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, 0, err
+		}
 	}
 
 	out := make([]DayStatus, 0, days)

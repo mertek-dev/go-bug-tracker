@@ -149,10 +149,25 @@ func (s *Scheduler) pollDue(ctx context.Context, now time.Time) error {
 	for _, m := range due {
 		res := s.poller.Poll(ctx, m)
 		checkedMS := time.Now().UnixMilli()
-		if _, err := s.db.ExecContext(ctx,
+		down := res.Status != StatusUp && res.Status != StatusOK
+		// Raw result + per-day rollup increment in one tx so the rollup can never
+		// drift from uptime_results.
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO uptime_results (id, monitor_id, project_id, status, status_code, latency_ms, error, checked_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			ids.New(), m.ID, m.ProjectID, res.Status, res.StatusCode, res.LatencyMS, res.Err, checkedMS); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if err := bumpUptimeDaily(ctx, tx, m.ID, checkedMS, down); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
 			return err
 		}
 		if _, err := s.db.ExecContext(ctx,
@@ -161,12 +176,14 @@ func (s *Scheduler) pollDue(ctx context.Context, now time.Time) error {
 			res.Status, checkedMS, checkedMS, float64(res.LatencyMS), checkedMS, m.ID); err != nil {
 			return err
 		}
-		// Bound history by age (keep a little over the 90-day status-page window)
-		// rather than by row count — high-frequency monitors must still retain a
-		// full 90 days of daily buckets.
+		// Bound history by age (keep a little over the 90-day status-page window).
+		// Raw rows can be pruned aggressively now that the rollup carries the
+		// daily buckets; both are pruned past the window.
 		cutoff := now.Add(-95 * 24 * time.Hour).UnixMilli()
 		_, _ = s.db.ExecContext(ctx,
 			`DELETE FROM uptime_results WHERE monitor_id = ? AND checked_at < ?`, m.ID, cutoff)
+		_, _ = s.db.ExecContext(ctx,
+			`DELETE FROM uptime_daily WHERE monitor_id = ? AND day < ?`, m.ID, dayIndex(cutoff))
 
 		// Realtime: every poll publishes the current status (so the status page
 		// updates live, not only on transitions).

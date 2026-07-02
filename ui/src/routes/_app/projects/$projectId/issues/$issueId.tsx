@@ -22,6 +22,7 @@ import { FeatureFlags, type FlagEval } from "#/components/issue/FeatureFlags";
 import { GroupingInfoPanel } from "#/components/issue/GroupingInfo";
 import { Highlights } from "#/components/issue/Highlights";
 import { IssueComments } from "#/components/issue/IssueComments";
+import { IssueDetailSkeleton } from "#/components/issue/IssueDetailSkeleton";
 import { IssueFeedback } from "#/components/issue/IssueFeedback";
 import { IssuePeople } from "#/components/issue/IssuePeople";
 import { IssueSeriesChart } from "#/components/issue/IssueSeriesChart";
@@ -52,7 +53,6 @@ import {
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { Input } from "#/components/ui/input";
-import { FullscreenSpinner } from "#/components/ui/spinner";
 import { Tooltip } from "#/components/ui/tooltip";
 import {
 	ApiError,
@@ -100,6 +100,42 @@ function IssueDetailPage() {
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [subBusy, setSubBusy] = useState(false);
+	// Scroll-driven UI: `scrolled` reveals the sticky bar's condensed action once
+	// the header leaves view; `activeSection` scroll-spies the jump nav (the last
+	// section whose top has passed under the sticky headers). Queries the DOM live
+	// so it tracks sections that mount after async data arrives.
+	const [scrolled, setScrolled] = useState(false);
+	// Seed with the always-present first section so a chip is highlighted at rest
+	// (before any scroll); the scroll handler below takes over from there.
+	const [activeSection, setActiveSection] = useState("sec-events");
+	useEffect(() => {
+		const compute = () => {
+			setScrolled(window.scrollY > 180);
+			const els = document.querySelectorAll<HTMLElement>('[id^="sec-"]');
+			if (!els.length) return;
+			const line = 140; // just below the sticky header + jump-nav
+			const vh = window.innerHeight;
+			const maxScroll = document.documentElement.scrollHeight - vh;
+			// Short trailing sections can never scroll up to `line` (the page ends
+			// first). As we near the bottom, sweep the anchor downward toward the
+			// viewport bottom so those sections still activate in order.
+			const remaining = Math.max(0, maxScroll - window.scrollY);
+			const f = Math.max(0, Math.min(1, 1 - remaining / vh));
+			const anchor = maxScroll > 0 ? line + (vh - line) * f : line;
+			let current = els[0].id;
+			els.forEach((el) => {
+				if (el.getBoundingClientRect().top <= anchor) current = el.id;
+			});
+			setActiveSection(current);
+		};
+		compute();
+		window.addEventListener("scroll", compute, { passive: true });
+		window.addEventListener("resize", compute);
+		return () => {
+			window.removeEventListener("scroll", compute);
+			window.removeEventListener("resize", compute);
+		};
+	}, []);
 	// On large screens the sidebar is an inline, animated collapsible column
 	// (its open state is remembered across issues). On small screens it lives in
 	// a Drawer instead, toggled by the same button.
@@ -225,7 +261,7 @@ function IssueDetailPage() {
 
 	if (error && !issue)
 		return <div className="p-3 sm:p-4 text-error text-sm">{error}</div>;
-	if (!issue) return <FullscreenSpinner />;
+	if (!issue) return <IssueDetailSkeleton />;
 
 	const exceptions = event?.data?.exception?.values ?? [];
 	const breadcrumbs = event?.data?.breadcrumbs?.values ?? [];
@@ -246,6 +282,32 @@ function IssueDetailPage() {
 	);
 	const resolved = issue.status === "resolved";
 	const ignored = issue.status === "ignored";
+
+	// "On this page" anchors — only the sections actually rendered below, in DOM
+	// order. Each target carries `scroll-mt-28` so it clears the sticky headers.
+	const navSections = [
+		{ id: "sec-events", label: m.issue_nav_events() },
+		event && { id: "sec-highlights", label: m.issue_highlights() },
+		{ id: "sec-stacktrace", label: m.issue_stacktrace() },
+		breadcrumbs.length > 0 && {
+			id: "sec-breadcrumbs",
+			label: m.issue_nav_breadcrumbs(),
+		},
+		tagDist.length > 0 && { id: "sec-tags", label: m.issue_tags() },
+		event?.grouping && { id: "sec-grouping", label: m.issue_grouping() },
+		flagEvals.length > 0 && { id: "sec-flags", label: m.issue_nav_flags() },
+		Object.keys(otherContexts).length > 0 && {
+			id: "sec-context",
+			label: m.issue_context(),
+		},
+		traceId && { id: "sec-trace", label: m.issue_nav_trace() },
+		modules &&
+			Object.keys(modules).length > 0 && {
+				id: "sec-packages",
+				label: m.issue_nav_packages(),
+			},
+		(request || user || sdk) && { id: "sec-more", label: m.issue_nav_more() },
+	].filter(Boolean) as { id: string; label: string }[];
 
 	// Sidebar content is shared by the desktop column and the mobile Drawer
 	// (only one is mounted at a time, chosen by viewport).
@@ -415,161 +477,167 @@ function IssueDetailPage() {
 						    together (this cluster never wraps); only Mark reviewed may wrap
 						    below on narrow screens. */}
 						<div className="flex items-center gap-2">
-						{resolved ? (
-							// Resolved: a green status label, then an Unresolve button beside it.
-							<>
-								<span className="inline-flex items-center gap-1.5 font-medium text-success text-sm">
-									<Check className="size-4" />
-									{m.issue_status_resolved()}
-								</span>
+							{resolved ? (
+								// Resolved: a green status label, then an Unresolve button beside it.
+								<>
+									<span className="inline-flex items-center gap-1.5 font-medium text-success text-sm">
+										<Check className="size-4" />
+										{m.issue_status_resolved()}
+									</span>
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={busy}
+										onClick={() => act(() => api.unmuteIssue(issue.id))}
+									>
+										{m.issue_unresolve()}
+									</Button>
+								</>
+							) : (
+								// Split button: primary resolve + a caret for "resolve in
+								// next release" (both `default` variant — at most two variants).
+								<div className="flex items-center">
+									<Button
+										variant="default"
+										size="sm"
+										disabled={busy}
+										className="rounded-r-none"
+										onClick={() => act(() => api.resolveIssue(issue.id))}
+									>
+										<Check className="size-4" />
+										{m.issue_resolve()}
+									</Button>
+									<DropdownMenu>
+										<DropdownMenuTrigger asChild>
+											<Button
+												variant="default"
+												size="sm"
+												disabled={busy}
+												aria-label={m.issue_resolve_options()}
+												className="-ml-px rounded-l-none px-1.5"
+											>
+												<ChevronDown className="size-3.5" />
+											</Button>
+										</DropdownMenuTrigger>
+										<DropdownMenuContent align="start">
+											<DropdownMenuItem
+												onSelect={() => act(() => api.resolveIssue(issue.id))}
+											>
+												{m.issue_resolve()}
+											</DropdownMenuItem>
+											<DropdownMenuItem
+												onSelect={() =>
+													act(() =>
+														api.resolveIssue(issue.id, {
+															in_next_release: true,
+														}),
+													)
+												}
+											>
+												{m.issue_resolve_next_release()}
+											</DropdownMenuItem>
+										</DropdownMenuContent>
+									</DropdownMenu>
+								</div>
+							)}
+							{ignored ? (
 								<Button
-									variant="outline"
+									variant="secondary"
 									size="sm"
 									disabled={busy}
 									onClick={() => act(() => api.unmuteIssue(issue.id))}
 								>
-									{m.issue_unresolve()}
+									<Eye className="size-4" />
+									{m.issue_unarchive()}
 								</Button>
-							</>
-						) : (
-							// Split button: primary resolve + a caret for "resolve in
-							// next release" (both `default` variant — at most two variants).
-							<div className="flex items-center">
-								<Button
-									variant="default"
-									size="sm"
-									disabled={busy}
-									className="rounded-r-none"
-									onClick={() => act(() => api.resolveIssue(issue.id))}
-								>
-									<Check className="size-4" />
-									{m.issue_resolve()}
-								</Button>
+							) : (
 								<DropdownMenu>
 									<DropdownMenuTrigger asChild>
 										<Button
-											variant="default"
+											variant="secondary"
 											size="sm"
 											disabled={busy}
-											aria-label={m.issue_resolve_options()}
-											className="-ml-px rounded-l-none px-1.5"
+											aria-label={m.issue_archive()}
+											// Mobile: square icon button matching the subscribe bell's
+											// icon-sm (size-8); desktop restores the labelled sm width.
+											className="max-sm:w-8 max-sm:px-0!"
 										>
-											<ChevronDown className="size-3.5" />
+											<EyeOff className="size-4" />
+											{/* Icon-only on mobile to keep the action cluster from
+										    overflowing; label + caret return at sm. */}
+											<span className="hidden sm:inline">
+												{m.issue_archive()}
+											</span>
+											<ChevronDown className="hidden size-3.5 text-muted-foreground sm:inline" />
 										</Button>
 									</DropdownMenuTrigger>
 									<DropdownMenuContent align="start">
 										<DropdownMenuItem
-											onSelect={() => act(() => api.resolveIssue(issue.id))}
+											onSelect={() => act(() => api.archiveIssue(issue.id))}
 										>
-											{m.issue_resolve()}
+											{m.issue_archive_until_escalating()}
 										</DropdownMenuItem>
 										<DropdownMenuItem
 											onSelect={() =>
 												act(() =>
-													api.resolveIssue(issue.id, { in_next_release: true }),
+													api.archiveIssue(issue.id, { until_count: 10 }),
 												)
 											}
 										>
-											{m.issue_resolve_next_release()}
+											{m.issue_archive_until_events({ count: 10 })}
+										</DropdownMenuItem>
+										<DropdownMenuItem
+											onSelect={() =>
+												act(() =>
+													api.archiveIssue(issue.id, {
+														until: new Date(
+															Date.now() + 7 * 86_400_000,
+														).toISOString(),
+													}),
+												)
+											}
+										>
+											{m.issue_archive_for_week()}
+										</DropdownMenuItem>
+										<DropdownMenuItem
+											onSelect={() =>
+												act(() => api.archiveIssue(issue.id, { forever: true }))
+											}
+										>
+											{m.issue_archive_forever()}
 										</DropdownMenuItem>
 									</DropdownMenuContent>
 								</DropdownMenu>
-							</div>
-						)}
-						{ignored ? (
-							<Button
-								variant="secondary"
-								size="sm"
-								disabled={busy}
-								onClick={() => act(() => api.unmuteIssue(issue.id))}
-							>
-								<Eye className="size-4" />
-								{m.issue_unarchive()}
-							</Button>
-						) : (
-							<DropdownMenu>
-								<DropdownMenuTrigger asChild>
-									<Button
-										variant="secondary"
-										size="sm"
-										disabled={busy}
-										aria-label={m.issue_archive()}
-										// Mobile: square icon button matching the subscribe bell's
-										// icon-sm (size-8); desktop restores the labelled sm width.
-										className="max-sm:w-8 max-sm:px-0!"
-									>
-										<EyeOff className="size-4" />
-										{/* Icon-only on mobile to keep the action cluster from
-										    overflowing; label + caret return at sm. */}
-										<span className="hidden sm:inline">
-											{m.issue_archive()}
-										</span>
-										<ChevronDown className="hidden size-3.5 text-muted-foreground sm:inline" />
-									</Button>
-								</DropdownMenuTrigger>
-								<DropdownMenuContent align="start">
-									<DropdownMenuItem
-										onSelect={() => act(() => api.archiveIssue(issue.id))}
-									>
-										{m.issue_archive_until_escalating()}
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onSelect={() =>
-											act(() => api.archiveIssue(issue.id, { until_count: 10 }))
-										}
-									>
-										{m.issue_archive_until_events({ count: 10 })}
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onSelect={() =>
-											act(() =>
-												api.archiveIssue(issue.id, {
-													until: new Date(
-														Date.now() + 7 * 86_400_000,
-													).toISOString(),
-												}),
-											)
-										}
-									>
-										{m.issue_archive_for_week()}
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onSelect={() =>
-											act(() => api.archiveIssue(issue.id, { forever: true }))
-										}
-									>
-										{m.issue_archive_forever()}
-									</DropdownMenuItem>
-								</DropdownMenuContent>
-							</DropdownMenu>
-						)}
-						{people ? (
-							<Tooltip
-								content={
-									people.subscribed ? m.issue_subscribed() : m.issue_subscribe()
-								}
-							>
-								<Button
-									variant="secondary"
-									size="icon-sm"
-									aria-label={
+							)}
+							{people ? (
+								<Tooltip
+									content={
 										people.subscribed
 											? m.issue_subscribed()
 											: m.issue_subscribe()
 									}
-									aria-pressed={people.subscribed}
-									disabled={subBusy}
-									onClick={toggleSubscribe}
-									className={people.subscribed ? "text-primary" : undefined}
 								>
-									{people.subscribed ? (
-										<Bell className="size-4" />
-									) : (
-										<BellOff className="size-4" />
-									)}
-								</Button>
-							</Tooltip>
-						) : null}
+									<Button
+										variant="secondary"
+										size="icon-sm"
+										aria-label={
+											people.subscribed
+												? m.issue_subscribed()
+												: m.issue_subscribe()
+										}
+										aria-pressed={people.subscribed}
+										disabled={subBusy}
+										onClick={toggleSubscribe}
+										className={people.subscribed ? "text-primary" : undefined}
+									>
+										{people.subscribed ? (
+											<Bell className="size-4" />
+										) : (
+											<BellOff className="size-4" />
+										)}
+									</Button>
+								</Tooltip>
+							) : null}
 						</div>
 						{issue.substatus === "new" ? (
 							<Button
@@ -615,21 +683,93 @@ function IssueDetailPage() {
 				</div>
 			</Card>
 
+			{/* "On this page" jump nav — sticks under the site header on desktop so
+			    any section (and a condensed primary action) is one click away on the
+			    long page. Not tabs: every section stays rendered; this only scrolls. */}
+			<nav
+				aria-label={m.issue_on_this_page()}
+				className="-mx-3 sm:-mx-4 z-20 mt-3 flex items-center gap-3 border-border border-y bg-card px-3 py-2 shadow-sm sm:px-4 lg:sticky lg:top-12"
+			>
+				<div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+					{navSections.map((s) => (
+						<a
+							key={s.id}
+							href={`#${s.id}`}
+							aria-current={activeSection === s.id ? "location" : undefined}
+							onClick={(e) => {
+								e.preventDefault();
+								const el = document.getElementById(s.id);
+								if (!el) return;
+								setActiveSection(s.id);
+								el.scrollIntoView({
+									behavior: window.matchMedia(
+										"(prefers-reduced-motion: reduce)",
+									).matches
+										? "auto"
+										: "smooth",
+									block: "start",
+								});
+								history.replaceState(null, "", `#${s.id}`);
+							}}
+							className={cn(
+								"shrink-0 cursor-pointer rounded-full px-2.5 py-1 font-medium text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+								activeSection === s.id
+									? "bg-primary text-primary-foreground"
+									: "text-muted-foreground hover:bg-accent hover:text-foreground",
+							)}
+						>
+							{s.label}
+						</a>
+					))}
+				</div>
+				{scrolled ? (
+					<div className="hidden shrink-0 animate-[fade-in_140ms_ease-out] lg:block">
+						{resolved ? (
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={busy}
+								onClick={() => act(() => api.unmuteIssue(issue.id))}
+							>
+								{m.issue_unresolve()}
+							</Button>
+						) : (
+							<Button
+								variant="default"
+								size="sm"
+								disabled={busy}
+								onClick={() => act(() => api.resolveIssue(issue.id))}
+							>
+								<Check className="size-4" />
+								{m.issue_resolve()}
+							</Button>
+						)}
+					</div>
+				) : null}
+			</nav>
+
 			{/* Two columns on large screens: detail content on the left, a Sentry-
 			    style metadata/activity sidebar on the right. The sidebar is an inline,
 			    width-animated column on desktop and a Drawer on mobile. */}
 			<div className={cn("lg:flex", sidebarOpen && "lg:gap-6")}>
 				<div className="min-w-0 lg:flex-1">
-					<IssueSeriesChart
-						issueId={issueId}
-						headerClass={!sidebarOpen ? "pr-6" : ""}
-					/>
+					<div id="sec-events" className="scroll-mt-28">
+						<IssueSeriesChart
+							issueId={issueId}
+							headerClass={!sidebarOpen ? "pr-6" : ""}
+						/>
+					</div>
 
 					{event ? (
-						<Highlights data={event.data} paths={project?.highlights?.paths} />
+						<div id="sec-highlights" className="scroll-mt-28">
+							<Highlights
+								data={event.data}
+								paths={project?.highlights?.paths}
+							/>
+						</div>
 					) : null}
 
-					<Card className="mt-6">
+					<Card id="sec-stacktrace" className="mt-6 scroll-mt-28">
 						<div className="flex items-center gap-3 border-border border-b px-4 py-2.5">
 							<h2 className="font-medium text-sm">{m.issue_stacktrace()}</h2>
 							{event ? (
@@ -691,31 +831,40 @@ function IssueDetailPage() {
 					</Card>
 
 					{event?.event_id ? (
-						<EventAttachments projectId={projectId} eventId={event.event_id} />
+						<div id="sec-attachments" className="scroll-mt-28">
+							<EventAttachments
+								projectId={projectId}
+								eventId={event.event_id}
+							/>
+						</div>
 					) : null}
 
 					{breadcrumbs.length > 0 ? (
-						<BreadcrumbList breadcrumbs={breadcrumbs} />
+						<div id="sec-breadcrumbs" className="scroll-mt-28">
+							<BreadcrumbList breadcrumbs={breadcrumbs} />
+						</div>
 					) : null}
 
 					{tagDist.length > 0 ? (
-						<section className="mt-6">
+						<section id="sec-tags" className="mt-6 scroll-mt-28">
 							<h2 className="mb-2 font-medium text-sm">{m.issue_tags()}</h2>
 							<TagDistribution tags={tagDist} />
 						</section>
 					) : null}
 
 					{event?.grouping ? (
-						<section className="mt-6">
+						<section id="sec-grouping" className="mt-6 scroll-mt-28">
 							<h2 className="mb-2 font-medium text-sm">{m.issue_grouping()}</h2>
 							<GroupingInfoPanel grouping={event.grouping} />
 						</section>
 					) : null}
 
-					<FeatureFlags flags={flagEvals} />
+					<div id="sec-flags" className="scroll-mt-28">
+						<FeatureFlags flags={flagEvals} />
+					</div>
 
 					{Object.keys(otherContexts).length > 0 ? (
-						<section className="mt-6">
+						<section id="sec-context" className="mt-6 scroll-mt-28">
 							<h2 className="mb-2 font-medium text-sm">{m.issue_context()}</h2>
 							<div className="grid gap-3 sm:grid-cols-2">
 								{orderContextEntries(Object.entries(otherContexts)).map(
@@ -749,11 +898,15 @@ function IssueDetailPage() {
 					) : null}
 
 					{traceId ? (
-						<TraceWaterfall projectId={projectId} traceId={traceId} />
+						<div id="sec-trace" className="scroll-mt-28">
+							<TraceWaterfall projectId={projectId} traceId={traceId} />
+						</div>
 					) : null}
 
 					{modules && Object.keys(modules).length > 0 ? (
-						<PackagesSection modules={modules} />
+						<div id="sec-packages" className="scroll-mt-28">
+							<PackagesSection modules={modules} />
+						</div>
 					) : null}
 
 					{extra && Object.keys(extra).length > 0 ? (
@@ -783,7 +936,10 @@ function IssueDetailPage() {
 					) : null}
 
 					{request || user || sdk ? (
-						<section className="mt-6 grid gap-3 sm:grid-cols-2">
+						<section
+							id="sec-more"
+							className="mt-6 grid scroll-mt-28 gap-3 sm:grid-cols-2"
+						>
 							{sdk?.name ? (
 								<Card className="p-3">
 									<div className="mb-1 font-medium text-xs">
@@ -837,7 +993,7 @@ function IssueDetailPage() {
 				{/* Desktop: an inline, width-animated collapsible column. Mobile: a
 				    Drawer. Only the active one mounts, so the panels fetch once. */}
 				{isDesktop ? (
-					<div className="flex shrink-0 relative">
+					<div className="relative flex shrink-0 lg:sticky lg:top-[5.5rem] lg:self-start">
 						{/* Toggle pinned to the sidebar's top-left, always visible (sits
 						    outside the collapsing panel so it survives the width animation). */}
 						<Tooltip content={m.issue_sidebar_toggle()}>
@@ -859,7 +1015,7 @@ function IssueDetailPage() {
 							)}
 							aria-hidden={!sidebarOpen}
 						>
-							<div className="h-full w-[22rem] border-border border-l p-6 [&>:first-child]:mt-0">
+							<div className="no-scrollbar w-[22rem] border-border border-l p-6 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto [&>:first-child]:mt-0">
 								{sidebarContent}
 							</div>
 						</aside>

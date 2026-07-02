@@ -602,3 +602,14 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   their events onto `email.Notification`. HTML auto-escapes user content (issue titles). Tests: email
   render/escaping/button-omission + multipart `buildMessage`; updated notify/alerts sender fakes.
   Visually verified (headless render of reset + issue emails); reset E2E still green.
+- [x] **issue-detail UI/UX redesign** (ui-ux-pro-max "data-dense dashboard" pass, kept neutral/shadcn
+  + the no-tabs Sentry-style vertical spread): **skeleton** loading placeholder matching the layout
+  (`IssueDetailSkeleton`) replaces the full-screen spinner (no content jump); a sticky **"On this
+  page" jump-nav** under the site header (anchor chips to the sections actually rendered, smooth-scroll
+  respecting reduced-motion, `scroll-mt-28` targets, **scroll-spy** highlights the active section's
+  chip) — not tabs, every section stays rendered; a **condensed primary action** (Resolve/Unresolve)
+  surfaces in that bar once the header scrolls out of view (desktop); the metadata **right rail is
+  sticky** on desktop (pins under the nav, scrolls internally when tall); consistent section anchors/ids.
+  The nav bar is a solid `bg-card` surface and the active chip a filled `bg-primary` pill for contrast
+  against the gray canvas. New i18n (en/vi). Gates green; headless-verified desktop light+dark (full +
+  scrolled/sticky, scroll-spy) + mobile.

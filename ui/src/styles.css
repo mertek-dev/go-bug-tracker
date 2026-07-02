@@ -200,6 +200,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Keep an element scrollable but hide its scrollbar — used for the sticky
+   issue-detail rail and horizontal chip rows so they don't add a second bar
+   next to the page scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* legacy Edge */
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
 /* Used by the issue-list header to fly the column labels / bulk-action menu in
    when they swap. Referenced via `animate-[fly-in_160ms_ease-out]`. */
 @keyframes fly-in {

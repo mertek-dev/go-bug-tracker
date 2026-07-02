@@ -1,8 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { UserPlus } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { UserAvatar } from "#/components/UserAvatar";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
+import {
+	Dialog,
+	DialogClose,
+	DialogContent,
+	DialogFooter,
+	DialogHeader,
+	DialogTrigger,
+} from "#/components/ui/dialog";
 import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
@@ -25,10 +34,6 @@ function MembersPage() {
 	const [invites, setInvites] = useState<Invitation[]>([]);
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState("");
-
-	const [email, setEmail] = useState("");
-	const [role, setRole] = useState("member");
-	const [inviteBusy, setInviteBusy] = useState(false);
 	const [copied, setCopied] = useState("");
 
 	async function reload() {
@@ -60,24 +65,6 @@ function MembersPage() {
 		}
 	}
 
-	async function invite(e: FormEvent) {
-		e.preventDefault();
-		setInviteBusy(true);
-		setError("");
-		try {
-			await api.inviteMember({ email, role });
-			setEmail("");
-			setRole("member");
-			await reload();
-		} catch (err) {
-			setError(
-				err instanceof ApiError ? err.message : m.common_error_generic(),
-			);
-		} finally {
-			setInviteBusy(false);
-		}
-	}
-
 	async function copy(token: string) {
 		await navigator.clipboard.writeText(inviteLink(token));
 		setCopied(token);
@@ -97,10 +84,15 @@ function MembersPage() {
 			{error ? <p className="text-error text-sm">{error}</p> : null}
 
 			<Card className="p-5">
-				<h2 className="font-medium">{m.members_title()}</h2>
-				<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
-					{m.members_desc()}
-				</p>
+				<div className="mb-4 flex items-start justify-between gap-4">
+					<div className="min-w-0">
+						<h2 className="font-medium">{m.members_title()}</h2>
+						<p className="mt-0.5 text-muted-foreground text-sm">
+							{m.members_desc()}
+						</p>
+					</div>
+					<InviteMemberDialog onInvited={reload} />
+				</div>
 				<ul className="divide-y divide-border">
 					{members.map((u) => {
 						const isSelf = u.id === meId;
@@ -170,79 +162,137 @@ function MembersPage() {
 				</ul>
 			</Card>
 
-			<Card className="p-5">
-				<h2 className="font-medium">{m.members_invite_title()}</h2>
-				<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
-					{m.members_invite_desc()}
-				</p>
-				<form onSubmit={invite} className="flex flex-wrap items-end gap-3">
-					<Field id="invite_email" label={m.members_invite_email()}>
-						<Input
-							id="invite_email"
-							type="email"
-							required
-							value={email}
-							onChange={(e) => setEmail(e.target.value)}
-							className="w-64"
-						/>
-					</Field>
-					<Field id="invite_role" label={m.members_invite_role()}>
-						<Select
-							id="invite_role"
-							className="w-32"
-							value={role}
-							onChange={(e) => setRole(e.target.value)}
-						>
-							<option value="member">{m.members_role_member()}</option>
-							<option value="admin">{m.members_role_admin()}</option>
-						</Select>
-					</Field>
-					<Button type="submit" disabled={inviteBusy}>
-						{m.members_invite_button()}
-					</Button>
-				</form>
-
-				{invites.length > 0 ? (
-					<div className="mt-5">
-						<h3 className="mb-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-							{m.members_invites_pending()}
-						</h3>
-						<ul className="divide-y divide-border">
-							{invites.map((inv) => (
-								<li key={inv.id} className="flex items-center gap-3 py-2.5">
-									<div className="min-w-0 flex-1">
-										<div className="truncate text-sm">{inv.email}</div>
-										<div className="text-muted-foreground text-xs">
-											{inv.role === "admin"
-												? m.members_role_admin()
-												: m.members_role_member()}
-										</div>
+			{invites.length > 0 ? (
+				<Card className="p-5">
+					<h2 className="font-medium">{m.members_invites_pending()}</h2>
+					<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
+						{m.members_invite_desc()}
+					</p>
+					<ul className="divide-y divide-border">
+						{invites.map((inv) => (
+							<li key={inv.id} className="flex items-center gap-3 py-2.5">
+								<div className="min-w-0 flex-1">
+									<div className="truncate text-sm">{inv.email}</div>
+									<div className="text-muted-foreground text-xs">
+										{inv.role === "admin"
+											? m.members_role_admin()
+											: m.members_role_member()}
 									</div>
-									<Button
-										variant="ghost"
-										size="sm"
-										onClick={() => copy(inv.token)}
-									>
-										{copied === inv.token
-											? m.members_invite_copied()
-											: m.members_invite_copy()}
-									</Button>
-									<Button
-										variant="ghost"
-										size="sm"
-										disabled={busy === inv.id}
-										onClick={() =>
-											act(inv.id, () => api.revokeInvitation(inv.id))
-										}
-									>
-										{m.members_invite_revoke()}
-									</Button>
-								</li>
-							))}
-						</ul>
-					</div>
-				) : null}
-			</Card>
+								</div>
+								<Button
+									variant="ghost"
+									size="sm"
+									onClick={() => copy(inv.token)}
+								>
+									{copied === inv.token
+										? m.members_invite_copied()
+										: m.members_invite_copy()}
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									disabled={busy === inv.id}
+									onClick={() =>
+										act(inv.id, () => api.revokeInvitation(inv.id))
+									}
+								>
+									{m.members_invite_revoke()}
+								</Button>
+							</li>
+						))}
+					</ul>
+				</Card>
+			) : null}
 		</div>
+	);
+}
+
+// InviteMemberDialog collects an email + role and creates an invitation, then
+// refreshes the list. Closes itself on success.
+function InviteMemberDialog({ onInvited }: { onInvited: () => Promise<void> }) {
+	const [open, setOpen] = useState(false);
+	const [email, setEmail] = useState("");
+	const [role, setRole] = useState("member");
+	const [busy, setBusy] = useState(false);
+	const [err, setErr] = useState("");
+
+	function reset() {
+		setEmail("");
+		setRole("member");
+		setErr("");
+	}
+
+	async function submit(e: FormEvent) {
+		e.preventDefault();
+		setBusy(true);
+		setErr("");
+		try {
+			await api.inviteMember({ email, role });
+			await onInvited();
+			reset();
+			setOpen(false);
+		} catch (e) {
+			setErr(e instanceof ApiError ? e.message : m.common_error_generic());
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<Dialog
+			open={open}
+			onOpenChange={(o) => {
+				setOpen(o);
+				if (!o) reset();
+			}}
+		>
+			<DialogTrigger asChild>
+				<Button size="sm" className="shrink-0">
+					<UserPlus className="size-4" />
+					{m.members_invite_button()}
+				</Button>
+			</DialogTrigger>
+			<DialogContent className="max-w-md">
+				<DialogHeader
+					title={m.members_invite_title()}
+					description={m.members_invite_desc()}
+				/>
+				<form onSubmit={submit}>
+					<div className="space-y-4">
+						<Field id="invite_email" label={m.members_invite_email()}>
+							<Input
+								id="invite_email"
+								type="email"
+								required
+								autoFocus
+								value={email}
+								onChange={(e) => setEmail(e.target.value)}
+							/>
+						</Field>
+						<Field id="invite_role" label={m.members_invite_role()}>
+							<Select
+								id="invite_role"
+								value={role}
+								onChange={(e) => setRole(e.target.value)}
+							>
+								<option value="member">{m.members_role_member()}</option>
+								<option value="admin">{m.members_role_admin()}</option>
+							</Select>
+						</Field>
+					</div>
+					{err ? <p className="mt-3 text-error text-sm">{err}</p> : null}
+					<DialogFooter>
+						<DialogClose asChild>
+							<Button type="button" variant="ghost" size="sm">
+								{m.common_cancel()}
+							</Button>
+						</DialogClose>
+						<Button type="submit" size="sm" disabled={busy || !email.trim()}>
+							{m.members_invite_button()}
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
 	);
 }

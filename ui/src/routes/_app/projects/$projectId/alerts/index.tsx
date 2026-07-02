@@ -136,7 +136,6 @@ function AlertsPage() {
 							{isAdmin ? (
 								<Button
 									size="sm"
-									variant="secondary"
 									onClick={() => {
 										setEditRule(undefined);
 										setRuleOpen(true);
@@ -218,7 +217,6 @@ function AlertsPage() {
 									</Button>
 									<Button
 										size="sm"
-										variant="secondary"
 										onClick={() => {
 											setEditCh(undefined);
 											setChOpen(true);

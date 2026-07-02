@@ -23,6 +23,13 @@ export function PageHeader({
 	docContext?: string;
 }) {
 	useDocumentTitle(docTitle ?? crumbs[crumbs.length - 1]?.label, docContext);
+	// The breadcrumb trail renders in the SiteHeader (top bar), so Breadcrumbs
+	// only publishes to the store — it draws nothing inline. When a page has no
+	// subtitle or actions there's nothing to show here, so skip the wrapper
+	// entirely; otherwise its `mb-5` would leave an empty gap at the top.
+	if (!subtitle && !actions) {
+		return <Breadcrumbs items={crumbs} />;
+	}
 	return (
 		<div className={cn("mb-5", className)}>
 			<div className="flex items-start justify-between gap-3">

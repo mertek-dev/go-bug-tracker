@@ -49,6 +49,7 @@ function ReleasesPage() {
 					},
 					{ label: m.releases_title() },
 				]}
+				subtitle={m.releases_desc()}
 			/>
 
 			{error ? <p className="mb-4 text-error text-sm">{error}</p> : null}

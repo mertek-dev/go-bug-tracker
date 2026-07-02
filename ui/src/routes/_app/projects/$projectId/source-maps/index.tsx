@@ -71,18 +71,15 @@ function SourceMapsPage() {
 					},
 					{ label: m.source_maps_title() },
 				]}
+				subtitle={<span className="max-w-2xl">{m.source_maps_desc()}</span>}
+				actions={
+					<UploadDialog
+						projectId={projectId}
+						defaultRelease={selected ?? ""}
+						onUploaded={(rel) => loadReleases(rel)}
+					/>
+				}
 			/>
-
-			<div className="mb-4 flex items-start justify-between gap-4">
-				<p className="max-w-2xl text-muted-foreground text-sm">
-					{m.source_maps_desc()}
-				</p>
-				<UploadDialog
-					projectId={projectId}
-					defaultRelease={selected ?? ""}
-					onUploaded={(rel) => loadReleases(rel)}
-				/>
-			</div>
 
 			{error ? <p className="mb-4 text-error text-sm">{error}</p> : null}
 

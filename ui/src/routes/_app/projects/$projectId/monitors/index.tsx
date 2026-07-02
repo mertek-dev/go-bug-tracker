@@ -69,6 +69,7 @@ function MonitorsPage() {
 					},
 					{ label: m.monitors_title() },
 				]}
+				subtitle={m.monitors_desc()}
 				docTitle={m.monitors_title()}
 				actions={
 					<Button size="sm" onClick={() => setDialogOpen(true)}>

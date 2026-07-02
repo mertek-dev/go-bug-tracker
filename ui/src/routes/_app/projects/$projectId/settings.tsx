@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Check, Copy } from "lucide-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Check, Copy, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
 import { CodeBlock } from "#/components/CodeBlock";
@@ -7,6 +7,14 @@ import { PlatformSelect } from "#/components/PlatformSelect";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Checkbox } from "#/components/ui/checkbox";
+import {
+	Dialog,
+	DialogClose,
+	DialogContent,
+	DialogFooter,
+	DialogHeader,
+	DialogTrigger,
+} from "#/components/ui/dialog";
 import { Field } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
 import { Select } from "#/components/ui/select";
@@ -18,6 +26,7 @@ import { cn } from "#/lib/cn";
 import { sdkSamples } from "#/lib/sdkSamples";
 import { slugify, slugifyInput } from "#/lib/slug";
 import { useDocumentTitle } from "#/lib/useDocumentTitle";
+import { invalidateProject } from "#/lib/useProject";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
 
@@ -69,7 +78,7 @@ function ProjectSettingsPage() {
 				]}
 			/>
 
-			<div className="mt-4 space-y-4">
+			<div className="space-y-4">
 				<GeneralSection project={project} onSaved={setProject} />
 
 				<SettingsCard title={m.project_dsn_title()} desc={m.project_dsn_desc()}>
@@ -115,8 +124,75 @@ function ProjectSettingsPage() {
 				<CodeMappingSection project={project} onSaved={setProject} />
 
 				<HighlightsSection project={project} onSaved={setProject} />
+
+				<DangerZoneSection project={project} />
 			</div>
 		</div>
+	);
+}
+
+// DangerZoneSection lets an admin schedule the project for deletion (soft delete
+// with a grace period), behind a confirmation dialog. Restore lives on the
+// projects list — a pending project is no longer reachable here.
+function DangerZoneSection({ project }: { project: Project }) {
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
+	const navigate = useNavigate();
+	const [open, setOpen] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const [err, setErr] = useState("");
+	if (!isAdmin) return null;
+
+	async function del() {
+		setBusy(true);
+		setErr("");
+		try {
+			await api.deleteProject(project.id);
+			invalidateProject(project.id); // so it can't be reopened from cache
+			setOpen(false);
+			navigate({ to: "/projects" });
+		} catch (e) {
+			setErr(e instanceof ApiError ? e.message : m.common_error_network());
+			setBusy(false);
+		}
+	}
+
+	return (
+		<SettingsCard
+			title={m.project_danger_zone()}
+			desc={m.project_delete_desc()}
+			className="border-destructive/40"
+		>
+			<Dialog open={open} onOpenChange={setOpen}>
+				<DialogTrigger asChild>
+					<Button variant="destructive" size="sm">
+						<Trash2 className="size-4" />
+						{m.project_delete_button()}
+					</Button>
+				</DialogTrigger>
+				<DialogContent className="max-w-md">
+					<DialogHeader
+						title={m.project_delete_confirm_title({ name: project.name })}
+						description={m.project_delete_confirm_desc()}
+					/>
+					{err ? <p className="text-error text-sm">{err}</p> : null}
+					<DialogFooter>
+						<DialogClose asChild>
+							<Button type="button" variant="ghost" size="sm">
+								{m.common_cancel()}
+							</Button>
+						</DialogClose>
+						<Button
+							variant="destructive"
+							size="sm"
+							disabled={busy}
+							onClick={del}
+						>
+							{m.project_delete_button()}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+		</SettingsCard>
 	);
 }
 

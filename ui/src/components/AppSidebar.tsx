@@ -47,6 +47,7 @@ import {
 import { Skeleton } from "#/components/ui/skeleton";
 import { api, type Project } from "#/lib/api";
 import {
+	clearLastProject,
 	getLastProject,
 	type LastProject,
 	setLastProject,
@@ -70,7 +71,10 @@ export function AppSidebar() {
 	const project = useProject(projectId);
 	const [projects, setProjects] = useState<Project[]>([]);
 
-	// The project list powers the sidebar project switcher.
+	// The project list powers the sidebar project switcher. Refetch when the
+	// active project changes (e.g. after deleting one and landing on /projects)
+	// so the switcher never keeps a stale/soft-deleted entry.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: projectId is a refetch trigger, not read
 	useEffect(() => {
 		let active = true;
 		api
@@ -80,7 +84,7 @@ export function AppSidebar() {
 		return () => {
 			active = false;
 		};
-	}, []);
+	}, [projectId]);
 
 	// Remember the last visited project so the sub-nav persists on non-project
 	// routes (/settings, /dashboard). Only cache it once the name is known — never
@@ -92,6 +96,19 @@ export function AppSidebar() {
 		setLastProject(next);
 		setLast(next);
 	}, [projectId, project?.name]);
+
+	// Forget the remembered project if it's no longer in the active list (e.g.
+	// deleted), so its stale sub-nav doesn't linger on non-project routes.
+	useEffect(() => {
+		if (
+			last &&
+			projects.length > 0 &&
+			!projects.some((p) => p.id === last.id)
+		) {
+			clearLastProject();
+			setLast(null);
+		}
+	}, [projects, last]);
 
 	const navProjectId = projectId ?? last?.id;
 	const currentProject = projects.find((p) => p.id === navProjectId);
@@ -109,7 +126,11 @@ export function AppSidebar() {
 		/\/+$/,
 		"",
 	);
-	const base = projectId ? `/projects/${projectId}` : "";
+	// Use navProjectId (which includes the remembered `last` project), not
+	// projectId: the sub-nav links point at navProjectId, so its active state must
+	// too. Otherwise base collapses to "" on non-project routes and the project
+	// "Settings" item wrongly matches the account /settings/* pages.
+	const base = navProjectId ? `/projects/${navProjectId}` : "";
 	const active = {
 		dashboard: pathname === "/dashboard" || pathname.startsWith("/dashboard/"),
 		projects: pathname === "/projects",
@@ -308,7 +329,7 @@ export function AppSidebar() {
 									to="/projects/$projectId/settings"
 									params={{ projectId: navProjectId }}
 									icon={SlidersHorizontal}
-									label={m.issues_view_settings()}
+									label={m.nav_project_settings()}
 									active={active.settings}
 									onNavigate={onNavigate}
 								/>

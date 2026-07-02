@@ -30,12 +30,17 @@ type CreateInput struct {
 	TeamID   string // optional owning team
 }
 
+// DefaultPurgeGraceDays is how long a soft-deleted project is retained before
+// the background purge hard-deletes it.
+const DefaultPurgeGraceDays = 30
+
 // Service is the projects application service.
 type Service struct {
 	repo               Repository
 	baseURL            string
 	retentionMaxEvents int
 	perfRetentionDays  int
+	purgeGraceDays     int
 	now                func() time.Time
 }
 
@@ -44,16 +49,32 @@ type Config struct {
 	BaseURL            string
 	RetentionMaxEvents int
 	PerfRetentionDays  int
+	PurgeGraceDays     int // grace before a soft-deleted project is purged (0 → default)
 }
 
 func NewService(repo Repository, cfg Config) *Service {
+	grace := cfg.PurgeGraceDays
+	if grace <= 0 {
+		grace = DefaultPurgeGraceDays
+	}
 	return &Service{
 		repo:               repo,
 		baseURL:            strings.TrimRight(cfg.BaseURL, "/"),
 		retentionMaxEvents: cfg.RetentionMaxEvents,
 		perfRetentionDays:  cfg.PerfRetentionDays,
+		purgeGraceDays:     grace,
 		now:                time.Now,
 	}
+}
+
+// PurgeGraceDays is the retention window for soft-deleted projects.
+func (s *Service) PurgeGraceDays() int { return s.purgeGraceDays }
+
+// AccessState reports whether a project exists and whether it is pending delete,
+// for the transport access guard. Kept separate from Get so internal callers
+// (e.g. resolving a name for an in-flight alert) still see pending projects.
+func (s *Service) AccessState(ctx context.Context, id string) (found, pending bool, err error) {
+	return s.repo.AccessState(ctx, id)
 }
 
 // Create makes a new project with one default DSN key. Slug is derived from the
@@ -95,8 +116,58 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Project, error) 
 	return p, nil
 }
 
-// List returns all projects (without keys).
+// List returns all active projects (without keys). Pending-delete projects are
+// excluded.
 func (s *Service) List(ctx context.Context) ([]Project, error) { return s.repo.List(ctx) }
+
+// ListPendingDelete returns projects scheduled for deletion (the trash view).
+func (s *Service) ListPendingDelete(ctx context.Context) ([]Project, error) {
+	return s.repo.ListPendingDelete(ctx)
+}
+
+// Delete schedules a project for deletion: it is hidden and stops accepting
+// events immediately, and is hard-deleted after the grace period unless
+// restored. Idempotent — re-deleting a pending project leaves its original
+// schedule intact so restore/purge timing doesn't reset.
+func (s *Service) Delete(ctx context.Context, id string) (*Project, error) {
+	p, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if p.PendingDeleteAt == nil {
+		at := s.now().UnixMilli()
+		if err := s.repo.SetPendingDelete(ctx, id, &at); err != nil {
+			return nil, err
+		}
+	}
+	return s.Get(ctx, id)
+}
+
+// Restore cancels a pending deletion, making the project active again.
+func (s *Service) Restore(ctx context.Context, id string) (*Project, error) {
+	if err := s.repo.SetPendingDelete(ctx, id, nil); err != nil {
+		return nil, err
+	}
+	return s.Get(ctx, id)
+}
+
+// PurgeExpired hard-deletes every project whose grace period has elapsed. Meant
+// to run on the retention clock. Returns the number of projects purged.
+func (s *Service) PurgeExpired(ctx context.Context) (int, error) {
+	cutoff := s.now().Add(-time.Duration(s.purgeGraceDays) * 24 * time.Hour).UnixMilli()
+	ids, err := s.repo.ListExpired(ctx, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	purged := 0
+	for _, id := range ids {
+		if err := s.repo.Purge(ctx, id); err != nil {
+			return purged, err
+		}
+		purged++
+	}
+	return purged, nil
+}
 
 // ResolveForIngest authenticates an inbound event: it returns the project id for
 // a (project_number, sentry_key) pair, or ErrProjectNotFound.

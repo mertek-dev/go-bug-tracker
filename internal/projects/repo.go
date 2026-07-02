@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -33,6 +34,17 @@ type Repository interface {
 	// UpdateNameSlug sets a project's display name + slug.
 	UpdateNameSlug(ctx context.Context, id, name, slug string) error
 	List(ctx context.Context) ([]Project, error)
+	// ListPendingDelete returns projects scheduled for deletion (the trash view).
+	ListPendingDelete(ctx context.Context) ([]Project, error)
+	// SetPendingDelete stamps the pending-delete time in ms, or clears it (nil).
+	SetPendingDelete(ctx context.Context, id string, atMS *int64) error
+	// ListExpired returns ids of projects whose pending-delete time is <= cutoffMS.
+	ListExpired(ctx context.Context, cutoffMS int64) ([]string, error)
+	// AccessState reports whether a project exists and whether it is pending
+	// delete — a lightweight lookup for the access-guard middleware.
+	AccessState(ctx context.Context, id string) (found, pending bool, err error)
+	// Purge hard-deletes a project and all its data across every scoped table.
+	Purge(ctx context.Context, id string) error
 	GetByID(ctx context.Context, id string) (*Project, error)
 	GetByNumber(ctx context.Context, number int64) (*Project, error)
 	SlugExists(ctx context.Context, slug string) (bool, error)
@@ -53,7 +65,7 @@ const projectColumns = `id, project_number, slug, name, platform, retention_max_
 	alert_on_new_issue, alert_on_regression, created_at, COALESCE(team_id, ''),
 	scrub_defaults, COALESCE(scrub_fields, '[]'), COALESCE(scrub_regexes, '[]'),
 	COALESCE(inbound_filters, '{}'), COALESCE(grouping_config, '{}'),
-	COALESCE(code_mapping, '{}'), COALESCE(highlights, '{}')`
+	COALESCE(code_mapping, '{}'), COALESCE(highlights, '{}'), pending_delete_at`
 
 func (r *repo) Create(ctx context.Context, p *Project, key *ProjectKey) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -89,7 +101,18 @@ func (r *repo) Create(ctx context.Context, p *Project, key *ProjectKey) error {
 }
 
 func (r *repo) List(ctx context.Context) ([]Project, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT `+projectColumns+` FROM projects ORDER BY created_at DESC`)
+	// Active projects only; pending-delete projects are hidden from normal lists.
+	return r.list(ctx, `WHERE pending_delete_at IS NULL ORDER BY created_at DESC`)
+}
+
+// ListPendingDelete returns projects scheduled for deletion, soonest-requested
+// first, for the trash / restore view.
+func (r *repo) ListPendingDelete(ctx context.Context) ([]Project, error) {
+	return r.list(ctx, `WHERE pending_delete_at IS NOT NULL ORDER BY pending_delete_at ASC`)
+}
+
+func (r *repo) list(ctx context.Context, clause string) ([]Project, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+projectColumns+` FROM projects `+clause)
 	if err != nil {
 		return nil, err
 	}
@@ -103,6 +126,121 @@ func (r *repo) List(ctx context.Context) ([]Project, error) {
 		out = append(out, *p)
 	}
 	return out, rows.Err()
+}
+
+// SetPendingDelete stamps (or clears, when atMS is nil) the pending-delete time.
+func (r *repo) SetPendingDelete(ctx context.Context, id string, atMS *int64) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE projects SET pending_delete_at = ? WHERE id = ?`, atMS, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrProjectNotFound
+	}
+	return nil
+}
+
+// ListExpired returns ids of projects whose pending-delete time is at or before
+// cutoffMS — ready to be purged.
+func (r *repo) ListExpired(ctx context.Context, cutoffMS int64) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id FROM projects WHERE pending_delete_at IS NOT NULL AND pending_delete_at <= ?`, cutoffMS)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// purgeStatements deletes all of a project's data. Children whose scoping reads a
+// parent table come first (the parent must still exist for the subquery), then
+// the direct project_id tables, then the project row. FK enforcement is off in
+// this app, so this explicit sweep — not ON DELETE CASCADE — is what prevents
+// orphaned rows. Every `?` binds the project id. KEEP IN SYNC WITH THE SCHEMA:
+// a new project-scoped table must be added here (TestPurgeLeavesNoOrphans guards
+// the common ones).
+var purgeStatements = []string{
+	// Issue-scoped children (read the issues table).
+	`DELETE FROM comments WHERE issue_id IN (SELECT id FROM issues WHERE project_id = ?)`,
+	`DELETE FROM issue_seen WHERE issue_id IN (SELECT id FROM issues WHERE project_id = ?)`,
+	`DELETE FROM issue_subscriptions WHERE issue_id IN (SELECT id FROM issues WHERE project_id = ?)`,
+	`DELETE FROM issue_tags WHERE issue_id IN (SELECT id FROM issues WHERE project_id = ?)`,
+	`DELETE FROM issue_users WHERE issue_id IN (SELECT id FROM issues WHERE project_id = ?)`,
+	`DELETE FROM issue_user_buckets WHERE issue_id IN (SELECT id FROM issues WHERE project_id = ?)`,
+	`DELETE FROM turning_points WHERE issue_id IN (SELECT id FROM issues WHERE project_id = ?)`,
+	// Other transitive children (read events / releases / monitors / alert_rules).
+	`DELETE FROM event_tags WHERE event_id IN (SELECT id FROM events WHERE project_id = ?)`,
+	`DELETE FROM release_commits WHERE release_id IN (SELECT id FROM releases WHERE project_id = ?)`,
+	`DELETE FROM uptime_daily WHERE monitor_id IN (SELECT id FROM monitors WHERE project_id = ?)`,
+	`DELETE FROM alert_rule_targets WHERE rule_id IN (SELECT id FROM alert_rules WHERE project_id = ?)`,
+	// event_buckets is scope-based (project rows + this project's issue rows).
+	`DELETE FROM event_buckets WHERE (scope = 'project' AND scope_id = ?)
+		 OR (scope = 'issue' AND scope_id IN (SELECT id FROM issues WHERE project_id = ?))`,
+	// Direct project_id tables.
+	`DELETE FROM alert_deliveries WHERE project_id = ?`,
+	`DELETE FROM alert_rules WHERE project_id = ?`,
+	`DELETE FROM alert_channels WHERE project_id = ?`,
+	`DELETE FROM check_ins WHERE project_id = ?`,
+	`DELETE FROM uptime_results WHERE project_id = ?`,
+	`DELETE FROM monitors WHERE project_id = ?`,
+	`DELETE FROM deploys WHERE project_id = ?`,
+	`DELETE FROM releases WHERE project_id = ?`,
+	`DELETE FROM sourcemap_artifacts WHERE project_id = ?`,
+	`DELETE FROM spans WHERE project_id = ?`,
+	`DELETE FROM transactions WHERE project_id = ?`,
+	`DELETE FROM profiles WHERE project_id = ?`,
+	`DELETE FROM event_attachments WHERE project_id = ?`,
+	`DELETE FROM user_feedback WHERE project_id = ?`,
+	`DELETE FROM flag_changes WHERE project_id = ?`,
+	`DELETE FROM flag_state WHERE project_id = ?`,
+	`DELETE FROM events WHERE project_id = ?`,
+	`DELETE FROM groupings WHERE project_id = ?`,
+	`DELETE FROM issues WHERE project_id = ?`,
+	`DELETE FROM saved_searches WHERE project_id = ?`,
+	`DELETE FROM dashboards WHERE project_id = ?`,
+	`DELETE FROM session_aggregates WHERE project_id = ?`,
+	`DELETE FROM session_users WHERE project_id = ?`,
+	`DELETE FROM ingest_stats WHERE project_id = ?`,
+	`DELETE FROM project_keys WHERE project_id = ?`,
+	`DELETE FROM projects WHERE id = ?`,
+}
+
+func (r *repo) AccessState(ctx context.Context, id string) (found, pending bool, err error) {
+	var pd sql.NullInt64
+	err = r.db.QueryRowContext(ctx, `SELECT pending_delete_at FROM projects WHERE id = ?`, id).Scan(&pd)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	return true, pd.Valid, nil
+}
+
+func (r *repo) Purge(ctx context.Context, id string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, q := range purgeStatements {
+		args := make([]any, strings.Count(q, "?"))
+		for i := range args {
+			args[i] = id
+		}
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return fmt.Errorf("purge project %s: %w", id, err)
+		}
+	}
+	return tx.Commit()
 }
 
 func (r *repo) GetByID(ctx context.Context, id string) (*Project, error) {
@@ -190,7 +328,8 @@ func (r *repo) ResolveForIngest(ctx context.Context, number int64, sentryKey str
 	err := r.db.QueryRowContext(ctx,
 		`SELECT k.id, k.project_id, k.sentry_key, k.label, k.is_active, k.created_at
 		 FROM project_keys k JOIN projects p ON p.id = k.project_id
-		 WHERE p.project_number = ? AND k.sentry_key = ? AND k.is_active = 1`, number, sentryKey).
+		 WHERE p.project_number = ? AND k.sentry_key = ? AND k.is_active = 1
+		   AND p.pending_delete_at IS NULL`, number, sentryKey).
 		Scan(&k.ID, &k.ProjectID, &k.SentryKey, &k.Label, &active, &createdMS)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, ErrProjectNotFound
@@ -213,12 +352,17 @@ func scanProject(s scanner) (*Project, error) {
 	var p Project
 	var alertNew, alertReg, scrubDefaults int
 	var createdMS int64
+	var pendingDeleteMS sql.NullInt64
 	var scrubFields, scrubRegexes, inboundFilters, groupingConfig, codeMapping, highlights string
 	if err := s.Scan(&p.ID, &p.ProjectNumber, &p.Slug, &p.Name, &p.Platform, &p.RetentionMaxEvents,
 		&p.PerfRetentionDays, &p.IssueCount, &p.StoredEventCount, &p.DigestedEventCount,
 		&alertNew, &alertReg, &createdMS, &p.TeamID, &scrubDefaults, &scrubFields, &scrubRegexes,
-		&inboundFilters, &groupingConfig, &codeMapping, &highlights); err != nil {
+		&inboundFilters, &groupingConfig, &codeMapping, &highlights, &pendingDeleteMS); err != nil {
 		return nil, err
+	}
+	if pendingDeleteMS.Valid {
+		t := time.UnixMilli(pendingDeleteMS.Int64)
+		p.PendingDeleteAt = &t
 	}
 	p.AlertOnNewIssue = alertNew != 0
 	p.AlertOnRegression = alertReg != 0

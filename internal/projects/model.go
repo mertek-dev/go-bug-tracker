@@ -25,6 +25,10 @@ type Project struct {
 	CodeMapping        string   // code-mapping config as raw JSON ("{}" when unset)
 	Highlights         string   // highlight field paths as raw JSON ("{}" when unset)
 	CreatedAt          time.Time
+	// PendingDeleteAt is when the project was scheduled for deletion (nil =
+	// active). While set, the project is hidden and rejects ingest, pending a
+	// background purge after the grace period.
+	PendingDeleteAt *time.Time
 
 	Keys []ProjectKey // populated on detail reads
 }

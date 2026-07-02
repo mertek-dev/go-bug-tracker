@@ -1,12 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Code2, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Code2, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { Breadcrumbs } from "#/components/Breadcrumbs";
+import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Spinner } from "#/components/ui/spinner";
 import { ApiError, api, type Project } from "#/lib/api";
 import { findPlatform } from "#/lib/platforms";
+import { relativeTime } from "#/lib/time";
 import { useDocumentTitle } from "#/lib/useDocumentTitle";
+import { invalidateProject } from "#/lib/useProject";
+import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
 
 export const Route = createFileRoute("/_app/projects/")({
@@ -18,25 +22,28 @@ const newProjectButton =
 
 function ProjectsPage() {
 	const [projects, setProjects] = useState<Project[] | null>(null);
+	const [pending, setPending] = useState<Project[]>([]);
 	const [error, setError] = useState("");
+	const isAdmin = useAuth((s) => s.user?.role === "admin");
 	useDocumentTitle(m.projects_title());
 
-	useEffect(() => {
-		let active = true;
+	const reload = useCallback(() => {
 		api
 			.listProjects()
-			.then((ps) => active && setProjects(ps ?? []))
-			.catch(
-				(e) =>
-					active &&
-					setError(
-						e instanceof ApiError ? e.message : m.common_error_network(),
-					),
+			.then((ps) => setProjects(ps ?? []))
+			.catch((e) =>
+				setError(e instanceof ApiError ? e.message : m.common_error_network()),
 			);
-		return () => {
-			active = false;
-		};
-	}, []);
+		// Pending-delete listing is admin-only; ignore errors for members.
+		if (isAdmin) {
+			api
+				.listPendingDeleteProjects()
+				.then((ps) => setPending(ps ?? []))
+				.catch(() => setPending([]));
+		}
+	}, [isAdmin]);
+
+	useEffect(reload, [reload]);
 
 	return (
 		<div className="p-3 sm:p-4">
@@ -102,6 +109,51 @@ function ProjectsPage() {
 					})}
 				</ul>
 			)}
+
+			{pending.length > 0 ? (
+				<section className="mt-8">
+					<h2 className="mb-2 flex items-center gap-2 font-medium text-muted-foreground text-sm">
+						<Trash2 className="size-4" />
+						{m.projects_pending_delete_title()}
+					</h2>
+					<ul className="space-y-2">
+						{pending.map((p) => (
+							<li key={p.id}>
+								<Card className="flex items-center gap-3 px-4 py-3">
+									<span className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-background text-muted-foreground">
+										<Trash2 size={16} />
+									</span>
+									<div className="min-w-0 flex-1">
+										<div className="truncate font-medium text-muted-foreground">
+											{p.name}
+										</div>
+										<div className="text-muted-foreground text-xs">
+											{p.purge_at
+												? m.projects_pending_delete_when({
+														when: relativeTime(p.purge_at),
+													})
+												: null}
+										</div>
+									</div>
+									<Button
+										variant="secondary"
+										size="sm"
+										onClick={() =>
+											api.restoreProject(p.id).then(() => {
+												invalidateProject(p.id);
+												reload();
+											})
+										}
+									>
+										<RotateCcw className="size-4" />
+										{m.project_restore()}
+									</Button>
+								</Card>
+							</li>
+						))}
+					</ul>
+				</section>
+			) : null}
 		</div>
 	);
 }

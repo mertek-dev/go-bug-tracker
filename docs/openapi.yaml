@@ -961,6 +961,56 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [projects]
+      summary: Schedule a project for deletion (admin, soft delete)
+      description: >
+        The project stops receiving events and is hidden immediately; its data is
+        retained for a grace period (default 30 days) and can be restored, after
+        which a background job hard-deletes it. Returns the now-pending project.
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Scheduled for deletion
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Project" } }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/_/projects/pending-delete:
+    get:
+      tags: [projects]
+      summary: List projects scheduled for deletion (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Project" } }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/_/projects/{id}/restore:
+    post:
+      tags: [projects]
+      summary: Cancel a project's pending deletion (admin)
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: "#/components/schemas/Project" } }
+        "404": { $ref: "#/components/responses/Error" }
 
   # ---------------- App API: issues ----------------
   /api/_/projects/{id}/issues:
@@ -2773,6 +2823,14 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ProjectKey" }
         created_at: { type: string, format: date-time }
+        pending_delete_at:
+          type: string
+          format: date-time
+          description: "Set only when scheduled for deletion (soft-deleted)."
+        purge_at:
+          type: string
+          format: date-time
+          description: "When the grace period ends and the data is hard-deleted."
     Highlights:
       type: object
       description: "Curated event field paths shown atop an issue's event detail; empty = built-in defaults."

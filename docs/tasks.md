@@ -689,3 +689,33 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   references the key (`repo.BlobReferenced` + `blob.Store.Delete`) — no orphans, no corrupting a
   shared attachment/profile/event. **Headless-verified**: zip extract (2 uploaded / 1 skipped),
   single + bundle download, blob-file count 3→2 on delete, and a zip uploaded through the dialog.
+
+## Phase 19 — Project soft-delete (30-day grace) + restore ☑
+- [x] Migration 0049: `projects.pending_delete_at` (nullable ms) + index. NULL = active.
+- [x] `projects` domain: `Delete` stamps `pending_delete_at` (idempotent — keeps the original
+  schedule), `Restore` clears it, `List` hides pending projects, `ListPendingDelete` for the trash
+  view, `ResolveForIngest` excludes pending (ingest rejected immediately). `PurgeExpired` hard-deletes
+  projects past the grace window (`DefaultPurgeGraceDays` = 30, `Config.PurgeGraceDays`). The
+  **purge is an explicit multi-table sweep** (`repo.Purge`): FK enforcement is off in this app, so
+  ON DELETE CASCADE can't be relied on — it deletes across every project-scoped table (direct
+  project_id + transitive via issue/event/release/monitor/rule + scope-based `event_buckets`),
+  children before parents, in one transaction; orphaned blobs are then reclaimed by the Tier-1 blob
+  GC. `purge_at` (pending + grace) surfaced in the API for the countdown.
+- [x] Retention sweeper runs `PurgeExpired` on its clock (`SetProjectPurger`).
+- [x] HTTP (admin): `DELETE /projects/:id` (schedule), `POST /:id/restore`, `GET /projects/pending-delete`.
+- [x] UI: project Settings "Danger zone" → delete (confirm dialog); a "Pending deletion" section on
+  the projects list with per-project purge countdown + **Restore**. api.ts + i18n (en/vi) + OpenAPI
+  (`delete`/`restore`/`pending-delete` paths + `pending_delete_at`/`purge_at` on Project).
+- [x] **Access guard**: a soft-deleted project must be fully unreachable, not just hidden. Added
+  `requireProjectActive` middleware on the `/projects/:id/*` group — it 404s pending (or missing)
+  projects for every sub-resource (detail, issues, dashboard, monitors, edit, …), exempting the
+  collection routes, `DELETE` (idempotent), and `/restore`. It parses the id from the path because
+  group middleware runs before Fiber binds `:id`. Frontend: `useProject` drops the cache entry and
+  redirects to `/projects` on a 404 (kills direct-URL access + stale switcher clicks); the sidebar
+  refetches its list on navigation and forgets a deleted `last`-project; delete/restore call
+  `invalidateProject`. `service.Get` stays permissive for internal callers (e.g. alert-name lookup).
+- [x] Tests: lifecycle (delete→hidden/ingest-rejected→restore, idempotent re-delete), `AccessState`,
+  purge completeness + cross-project isolation. **Headless-verified**: sweeper purged an expired
+  project (404, ingest 403); soft-delete set purge_at +30d, hid it, rejected ingest; **every pending
+  sub-resource endpoint 404s while an active sibling stays 200**; direct URL to a pending project
+  redirects to /projects; the switcher excludes it; restore returns it to the active list.

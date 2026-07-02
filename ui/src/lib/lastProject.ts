@@ -26,3 +26,11 @@ export function setLastProject(p: LastProject): void {
 		// ignore (private mode / quota)
 	}
 }
+
+export function clearLastProject(): void {
+	try {
+		localStorage.removeItem(KEY);
+	} catch {
+		// ignore
+	}
+}

@@ -273,6 +273,7 @@ func run(args []string) error {
 	sweeper.SetProfiles(profileStore, cfg.ProfileRetentionDays)
 	sweeper.SetHousekeeping(cfg.HousekeepingRetentionDays)
 	sweeper.SetBlobGC(blobStore, cfg.BlobGCInterval)
+	sweeper.SetProjectPurger(projectsSvc)
 
 	// Triage sweeper (background): time-based unarchive + new→ongoing aging.
 	triageSweeper := issues.NewSweeper(db, time.Minute, logger)

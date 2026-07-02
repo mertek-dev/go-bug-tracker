@@ -23,14 +23,14 @@ type keyView struct {
 }
 
 type projectView struct {
-	ID                 string    `json:"id"`
-	ProjectNumber      int64     `json:"project_number"`
-	TeamID             string    `json:"team_id"`
-	Slug               string    `json:"slug"`
-	Name               string    `json:"name"`
-	Platform           string    `json:"platform"`
-	IssueCount         int64     `json:"issue_count"`
-	RetentionMaxEvents int       `json:"retention_max_events"`
+	ID                 string          `json:"id"`
+	ProjectNumber      int64           `json:"project_number"`
+	TeamID             string          `json:"team_id"`
+	Slug               string          `json:"slug"`
+	Name               string          `json:"name"`
+	Platform           string          `json:"platform"`
+	IssueCount         int64           `json:"issue_count"`
+	RetentionMaxEvents int             `json:"retention_max_events"`
 	ScrubDefaults      bool            `json:"scrub_defaults"`
 	ScrubFields        []string        `json:"scrub_fields"`
 	ScrubRegexes       []string        `json:"scrub_regexes"`
@@ -40,6 +40,10 @@ type projectView struct {
 	Highlights         json.RawMessage `json:"highlights"`
 	Keys               []keyView       `json:"keys,omitempty"`
 	CreatedAt          string          `json:"created_at"`
+	// Set only when the project is scheduled for deletion. PurgeAt is when the
+	// grace period ends and the data is hard-deleted.
+	PendingDeleteAt string `json:"pending_delete_at,omitempty"`
+	PurgeAt         string `json:"purge_at,omitempty"`
 }
 
 func (s *Server) projectView(p *projects.Project) projectView {
@@ -60,6 +64,11 @@ func (s *Server) projectView(p *projects.Project) projectView {
 		CodeMapping:        rawJSONOrEmpty(p.CodeMapping),
 		Highlights:         rawJSONOrEmpty(p.Highlights),
 		CreatedAt:          p.CreatedAt.UTC().Format(time.RFC3339),
+	}
+	if p.PendingDeleteAt != nil {
+		v.PendingDeleteAt = p.PendingDeleteAt.UTC().Format(time.RFC3339)
+		v.PurgeAt = p.PendingDeleteAt.
+			AddDate(0, 0, s.projects.PurgeGraceDays()).UTC().Format(time.RFC3339)
 	}
 	for _, k := range p.Keys {
 		v.Keys = append(v.Keys, keyView{
@@ -133,6 +142,41 @@ func (s *Server) handleGetProject(c *fiber.Ctx) error {
 	if err != nil {
 		return mapProjectError(err)
 	}
+	return ok(c, s.projectView(p))
+}
+
+// handleListPendingDeleteProjects lists projects scheduled for deletion (the
+// trash / restore view), admin-only.
+func (s *Server) handleListPendingDeleteProjects(c *fiber.Ctx) error {
+	ps, err := s.projects.ListPendingDelete(c.UserContext())
+	if err != nil {
+		return err
+	}
+	views := make([]projectView, 0, len(ps))
+	for i := range ps {
+		views = append(views, s.projectView(&ps[i]))
+	}
+	return ok(c, views)
+}
+
+// handleDeleteProject schedules a project for deletion after the grace period
+// (soft delete). Its data is retained and can be restored until purged.
+func (s *Server) handleDeleteProject(c *fiber.Ctx) error {
+	p, err := s.projects.Delete(c.UserContext(), c.Params("id"))
+	if err != nil {
+		return mapProjectError(err)
+	}
+	s.recordAudit(c, "project.delete", "project", p.ID, p.Name)
+	return ok(c, s.projectView(p))
+}
+
+// handleRestoreProject cancels a project's pending deletion.
+func (s *Server) handleRestoreProject(c *fiber.Ctx) error {
+	p, err := s.projects.Restore(c.UserContext(), c.Params("id"))
+	if err != nil {
+		return mapProjectError(err)
+	}
+	s.recordAudit(c, "project.restore", "project", p.ID, p.Name)
 	return ok(c, s.projectView(p))
 }
 

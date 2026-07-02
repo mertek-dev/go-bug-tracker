@@ -17,6 +17,12 @@ type PerfEvictor interface {
 	EvictOlderThan(ctx context.Context, projectID string, cutoffMS int64) (int, error)
 }
 
+// ProjectPurger hard-deletes soft-deleted projects whose grace period elapsed
+// (satisfied by projects.Service). Returns the number purged.
+type ProjectPurger interface {
+	PurgeExpired(ctx context.Context) (int, error)
+}
+
 // Sweeper performs retention eviction.
 type Sweeper struct {
 	db        *sql.DB
@@ -33,9 +39,15 @@ type Sweeper struct {
 
 	housekeepingDays int // age cap for unbounded rollup/log/session tables
 
+	projectPurger ProjectPurger // optional: purge expired soft-deleted projects
+
 	blob         BlobStore     // optional: orphaned-blob GC
 	blobInterval time.Duration // GC cadence (separate, slower clock)
 }
+
+// SetProjectPurger enables purging of soft-deleted projects past their grace
+// period on the retention sweep clock.
+func (s *Sweeper) SetProjectPurger(p ProjectPurger) { s.projectPurger = p }
 
 // SetPerf enables performance-data eviction on the same sweep clock, keeping
 // transactions/spans bounded independently of error retention.
@@ -196,7 +208,7 @@ func (s *Sweeper) Run(ctx context.Context) {
 	perfOff := s.perf == nil || s.perfDays <= 0
 	profilesOff := s.profiles == nil || s.profilesDays <= 0
 	houseOff := s.housekeepingDays <= 0
-	if s.interval <= 0 || (s.maxEvents <= 0 && perfOff && profilesOff && houseOff) {
+	if s.interval <= 0 || (s.maxEvents <= 0 && perfOff && profilesOff && houseOff && s.projectPurger == nil) {
 		s.log.Info("retention: sweeper disabled", "max_events", s.maxEvents)
 		return
 	}
@@ -228,6 +240,13 @@ func (s *Sweeper) Run(ctx context.Context) {
 				s.log.Warn("retention: housekeeping sweep failed", "err", err)
 			} else if n > 0 {
 				s.log.Info("retention: housekeeping pruned rows", "deleted", n)
+			}
+			if s.projectPurger != nil {
+				if n, err := s.projectPurger.PurgeExpired(ctx); err != nil {
+					s.log.Warn("retention: project purge failed", "err", err)
+				} else if n > 0 {
+					s.log.Info("retention: purged deleted projects", "count", n)
+				}
 			}
 		}
 	}

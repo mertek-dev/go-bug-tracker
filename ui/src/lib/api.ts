@@ -467,6 +467,9 @@ export interface Project {
 	highlights: Highlights;
 	keys?: ProjectKey[];
 	created_at: string;
+	/** Set only when scheduled for deletion; purge_at is when data is hard-deleted. */
+	pending_delete_at?: string;
+	purge_at?: string;
 }
 
 // Triage substatus. Unresolved issues are new→ongoing or regressed/escalating;
@@ -939,6 +942,11 @@ export const api = {
 		team_id?: string;
 	}) => request<Project>("POST", "/projects/", b),
 	getProject: (id: string) => request<Project>("GET", `/projects/${id}`),
+	listPendingDeleteProjects: () =>
+		request<Project[]>("GET", "/projects/pending-delete"),
+	deleteProject: (id: string) => request<Project>("DELETE", `/projects/${id}`),
+	restoreProject: (id: string) =>
+		request<Project>("POST", `/projects/${id}/restore`),
 	updateProjectTeam: (id: string, teamID: string) =>
 		request<Project>("PATCH", `/projects/${id}`, { team_id: teamID }),
 	updateProject: (

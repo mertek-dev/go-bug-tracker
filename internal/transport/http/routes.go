@@ -102,12 +102,16 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 
 	// Reads are gated at the group level (project:read); writes carry their own
 	// per-route scope (project:write, or project:releases for artifact upload).
-	proj := api.Group("/projects", s.requireAuth, s.scopeMethod(auth.ScopeProjectRead, ""))
+	proj := api.Group("/projects", s.requireAuth, s.scopeMethod(auth.ScopeProjectRead, ""), s.requireProjectActive)
 	projW := s.scope(auth.ScopeProjectWrite)
 	proj.Get("/", s.handleListProjects)
 	proj.Post("/", projW, s.handleCreateProject)
+	// Static segment before "/:id" so it isn't captured as an id.
+	proj.Get("/pending-delete", s.requireAdmin, s.handleListPendingDeleteProjects)
 	proj.Get("/:id", s.handleGetProject)
 	proj.Patch("/:id", s.requireAdmin, projW, s.handleUpdateProject)
+	proj.Delete("/:id", s.requireAdmin, projW, s.handleDeleteProject)
+	proj.Post("/:id/restore", s.requireAdmin, projW, s.handleRestoreProject)
 	proj.Get("/:id/dashboard", s.handleProjectDashboard)
 	proj.Get("/:id/dashboards", s.handleListProjectDashboards)
 	proj.Post("/:id/dashboards", projW, s.handleCreateProjectDashboard)

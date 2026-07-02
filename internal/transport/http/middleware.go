@@ -111,6 +111,35 @@ func (s *Server) denyBearer(c *fiber.Ctx) error {
 	return c.Next()
 }
 
+// requireProjectActive rejects access to a project that is pending deletion (or
+// doesn't exist), so every /projects/:id/* endpoint is uniformly blocked once a
+// project is soft-deleted. `service.Get` stays permissive for internal callers;
+// this guard is the edge enforcement.
+//
+// It parses the id from the path rather than c.Params("id"): as group-level
+// middleware it runs before Fiber binds the final route's params, so c.Params
+// would be empty. Exemptions: the collection routes (no id / "pending-delete"),
+// DELETE (idempotent re-delete), and the restore route (acts on a pending one).
+func (s *Server) requireProjectActive(c *fiber.Ctx) error {
+	rest := strings.TrimPrefix(c.Path(), "/api/_/projects/")
+	if rest == c.Path() {
+		return c.Next() // not under /projects/<id>
+	}
+	id, _, _ := strings.Cut(rest, "/")
+	if id == "" || id == "pending-delete" || c.Method() == fiber.MethodDelete ||
+		strings.HasSuffix(c.Path(), "/restore") {
+		return c.Next()
+	}
+	found, pending, err := s.projects.AccessState(c.UserContext(), id)
+	if err != nil {
+		return err
+	}
+	if !found || pending {
+		return apiErr(fiber.StatusNotFound, "project_not_found", "project not found")
+	}
+	return c.Next()
+}
+
 func (s *Server) setSessionCookie(c *fiber.Ctx, sid string, ttl time.Duration) {
 	c.Cookie(&fiber.Cookie{
 		Name:     sessionCookieName,

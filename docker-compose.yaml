@@ -20,11 +20,13 @@ services:
   # Optional: a local SMTP catcher to test email alerts in dev (http://localhost:8025).
   mailpit:
     image: axllent/mailpit:latest
-    profiles: ["dev"]
     ports:
       - "8025:8025"
       - "1025:1025"
     restart: unless-stopped
+    volumes:
+      - mailpit-data:/data
 
 volumes:
-  gobugtracker-data:
+  # gobugtracker-data:
+  mailpit-data:

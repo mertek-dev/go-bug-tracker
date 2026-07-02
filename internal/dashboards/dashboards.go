@@ -132,6 +132,35 @@ func (s *Store) Overview(ctx context.Context, projectID string, sinceMS, untilMS
 
 // projClause returns "AND <col> = ?" + the arg when scoped to one project, or
 // ("", nil) for the global view.
+// Breakdown is the coarse issue-status split for a window (issues seen in it).
+type Breakdown struct {
+	New      int64 `json:"new"`
+	Ongoing  int64 `json:"ongoing"`
+	Resolved int64 `json:"resolved"`
+	Ignored  int64 `json:"ignored"`
+	Total    int64 `json:"total"`
+}
+
+// IssueBreakdown counts issues last seen in [sinceMS, untilMS) by coarse status
+// bucket (new / ongoing = other unresolved / resolved / ignored). projectID ""
+// aggregates across every project. Used for the weekly report's stacked bar.
+func (s *Store) IssueBreakdown(ctx context.Context, projectID string, sinceMS, untilMS int64) (Breakdown, error) {
+	clause, cargs := projClause("project_id", projectID)
+	q := `SELECT
+	    COALESCE(SUM(CASE WHEN status = 'unresolved' AND substatus = 'new' THEN 1 ELSE 0 END), 0),
+	    COALESCE(SUM(CASE WHEN status = 'unresolved' AND substatus <> 'new' THEN 1 ELSE 0 END), 0),
+	    COALESCE(SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END), 0),
+	    COALESCE(SUM(CASE WHEN status = 'ignored'  THEN 1 ELSE 0 END), 0)
+	  FROM issues WHERE last_seen >= ? AND last_seen < ?` + clause
+	args := append([]any{sinceMS, untilMS}, cargs...)
+	var b Breakdown
+	if err := s.db.QueryRowContext(ctx, q, args...).Scan(&b.New, &b.Ongoing, &b.Resolved, &b.Ignored); err != nil {
+		return Breakdown{}, err
+	}
+	b.Total = b.New + b.Ongoing + b.Resolved + b.Ignored
+	return b, nil
+}
+
 func projClause(col, projectID string) (string, []any) {
 	if projectID == "" {
 		return "", nil

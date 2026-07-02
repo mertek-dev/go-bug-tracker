@@ -83,6 +83,12 @@ type Config struct {
 	// Optional first-admin bootstrap (otherwise the web setup wizard is used).
 	BootstrapAdminEmail    string
 	BootstrapAdminPassword string
+
+	// Weekly report email — an org-wide digest of the past week, sent to all
+	// active members at the start of each week (skipped when there were no events).
+	WeeklyReportEnabled bool
+	WeeklyReportHour    int          // hour-of-day (server local, 0–23) to send on the week-start day
+	ReportWeekStart     time.Weekday // first day of the week (REPORT_WEEK_START)
 }
 
 // Load reads configuration from the environment (loading a .env file in dev if
@@ -144,6 +150,10 @@ func Load() (*Config, error) {
 
 		BootstrapAdminEmail:    getStr("BOOTSTRAP_ADMIN_EMAIL", ""),
 		BootstrapAdminPassword: getStr("BOOTSTRAP_ADMIN_PASSWORD", ""),
+
+		WeeklyReportEnabled: getBool("WEEKLY_REPORT_ENABLED", true),
+		WeeklyReportHour:    getInt("WEEKLY_REPORT_HOUR", 9),
+		ReportWeekStart:     parseWeekday(getStr("REPORT_WEEK_START", "monday")),
 	}
 
 	c.BaseURL = strings.TrimRight(getStr("BASE_URL", "http://localhost:"+c.Port), "/")
@@ -195,6 +205,29 @@ func getInt64(key string, def int64) int64 {
 		}
 	}
 	return def
+}
+
+// parseWeekday maps a day name/abbreviation (case-insensitive) or a 0–6 number
+// (0=Sunday) to a time.Weekday, defaulting to Monday when unrecognized.
+func parseWeekday(v string) time.Weekday {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "sunday", "sun", "0":
+		return time.Sunday
+	case "monday", "mon", "1":
+		return time.Monday
+	case "tuesday", "tue", "2":
+		return time.Tuesday
+	case "wednesday", "wed", "3":
+		return time.Wednesday
+	case "thursday", "thu", "4":
+		return time.Thursday
+	case "friday", "fri", "5":
+		return time.Friday
+	case "saturday", "sat", "6":
+		return time.Saturday
+	default:
+		return time.Monday
+	}
 }
 
 func getBool(key string, def bool) bool {

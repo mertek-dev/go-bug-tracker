@@ -43,6 +43,7 @@ import (
 	"go-bug-tracker/internal/projects"
 	"go-bug-tracker/internal/quota"
 	"go-bug-tracker/internal/releases"
+	"go-bug-tracker/internal/report"
 	"go-bug-tracker/internal/retention"
 	"go-bug-tracker/internal/savedsearch"
 	"go-bug-tracker/internal/scrub"
@@ -300,6 +301,20 @@ func run(args []string) error {
 	// Volume-spike rule evaluator (background, one goroutine like the sweeper).
 	alertScheduler := alerts.NewScheduler(alertsSvc, cfg.AlertEvalInterval, logger)
 
+	// Weekly report emailer (background): an org-wide digest of the past week,
+	// sent to all members at the start of each week (configurable first day).
+	reportSvc := report.NewService(report.Config{
+		DB:         db,
+		Dashboards: dashboardsStore,
+		Sender:     alertSender,
+		Recipients: report.RecipientFunc(alertMembers),
+		BaseURL:    cfg.BaseURL,
+		WeekStart:  cfg.ReportWeekStart,
+		Hour:       cfg.WeeklyReportHour,
+		Enabled:    cfg.WeeklyReportEnabled,
+		Logger:     logger,
+	})
+
 	srv := httptransport.New(httptransport.Params{
 		Config:        cfg,
 		DB:            db,
@@ -340,6 +355,7 @@ func run(args []string) error {
 	go triageSweeper.Run(ctx)
 	go monitorScheduler.Run(ctx)
 	go alertScheduler.Run(ctx)
+	go reportSvc.Run(ctx)
 
 	listenErr := make(chan error, 1)
 	go func() {

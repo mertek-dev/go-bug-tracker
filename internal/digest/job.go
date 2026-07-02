@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 
 	"go-bug-tracker/internal/issues"
@@ -109,13 +110,69 @@ func (s *Store) notify(ctx context.Context, projectID string, res Result, g issu
 	default:
 		return
 	}
-	s.notifier.IssueAlert(ctx, notify.Alert{
-		Kind:      kind,
-		ProjectID: projectID,
-		IssueID:   res.IssueID,
-		ShortID:   res.ShortID,
-		Title:     issues.Title(g.Type, g.Value),
-		Culprit:   g.Transaction,
-		Level:     string(e.Level),
-	})
+	a := notify.Alert{
+		Kind:        kind,
+		ProjectID:   projectID,
+		IssueID:     res.IssueID,
+		ShortID:     res.ShortID,
+		Title:       issues.Title(g.Type, g.Value),
+		Culprit:     g.Transaction,
+		Level:       string(e.Level),
+		Environment: e.Environment,
+		EventID:     e.EventID,
+		When:        e.Time(),
+	}
+	if ex := e.MainException(); ex != nil {
+		a.ExcType, a.ExcValue = ex.Type, ex.Value
+		if ex.Stacktrace != nil {
+			a.Frames = alertFrames(ex.Stacktrace.Frames)
+		}
+	}
+	a.Tags = alertTags(e.Tags)
+	if e.User != nil {
+		a.UserID, a.UserEmail, a.UserName = e.User.ID, e.User.Email, e.User.Username
+	}
+	s.notifier.IssueAlert(ctx, a)
 }
+
+// maxAlertFrames caps how many stack frames an alert email carries.
+const maxAlertFrames = 6
+
+// alertFrames trims a stacktrace to most-recent-call-first frames for an alert
+// email: crashing frame first, capped at maxAlertFrames.
+func alertFrames(frames []sentry.Frame) []notify.Frame {
+	out := make([]notify.Frame, 0, maxAlertFrames)
+	for i := len(frames) - 1; i >= 0 && len(out) < maxAlertFrames; i-- {
+		f := frames[i]
+		file := f.Filename
+		if file == "" {
+			file = f.Module
+		}
+		inApp := f.InApp != nil && *f.InApp
+		out = append(out, notify.Frame{Function: f.Function, File: file, Line: f.Lineno, InApp: inApp})
+	}
+	return out
+}
+
+// alertTags flattens event tags into a sorted, capped slice for an alert email.
+func alertTags(tags sentry.Tags) []notify.Tag {
+	if len(tags) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(tags))
+	for k := range tags {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	if len(keys) > maxAlertTags {
+		keys = keys[:maxAlertTags]
+	}
+	out := make([]notify.Tag, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, notify.Tag{Key: k, Value: tags[k]})
+	}
+	return out
+}
+
+// maxAlertTags caps how many tags an alert email carries.
+const maxAlertTags = 12

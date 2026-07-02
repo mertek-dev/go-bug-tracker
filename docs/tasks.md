@@ -719,3 +719,25 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   project (404, ingest 403); soft-delete set purge_at +30d, hid it, rejected ingest; **every pending
   sub-resource endpoint 404s while an active sibling stays 200**; direct URL to a pending project
   redirects to /projects; the switcher excludes it; restore returns it to the active list.
+
+## Phase 20 — Notification emails: richer alerts + weekly report ☑
+- [x] **Alert emails carry event detail** (Sentry-style). `notify.Alert` gained an event snapshot
+  (environment, event id, timestamp, exception type/value, top stack frames, tags, user); the digest
+  populates it from the parsed event (`alertFrames` = crashing-frame-first, capped; `alertTags` =
+  sorted, capped). Threaded through `alerts.Event` (persisted in the delivery payload) into the
+  email: a monospace **Exception** block (type + value + frames, in-app frames badged), a **Tags**
+  pill grid, and User/When meta rows. `email.Notification` extended; HTML + text templates updated.
+- [x] **Weekly report email** (`internal/report`). Org-wide digest of the past week — errors,
+  transactions, new/unresolved issues, crash-free, a **daily-events column bar chart**, an
+  **errors-by-project horizontal bar chart**, top issues, and slowest transactions — reusing
+  `dashboards.Overview("")`. Sent to all active members at the start of each week; **skipped when the
+  week had no events**. Idempotent via `report_runs` (migration 0050) so a restart/extra tick never
+  double-sends. Charts are **CSS/HTML only** (no SVG/JS) so they render in every mail client, with a
+  distinct categorical color per bar.
+- [x] Config: `WEEKLY_REPORT_ENABLED`, `WEEKLY_REPORT_HOUR`, and `REPORT_WEEK_START`
+  (monday…sunday or 0-6) — the configurable first day of the week sets both the reporting window and
+  the send day. Wired a background scheduler in `cmd/server` (hourly tick, like the other sweepers).
+- [x] Tests: email render (exception/frames/tags + report bars/colors), report build (skip-empty,
+  full content, per-bar colors), `weekStartOnOrBefore` (Monday/Sunday/boundary). **Verified**: the
+  enriched alert email delivered through the live pipeline to Mailpit; report + alert emails rendered
+  and screenshotted (light).

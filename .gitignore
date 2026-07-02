@@ -26,3 +26,4 @@ coverage.*
 *.swp
 node_modules
 __pycache__
+*.log

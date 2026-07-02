@@ -48,6 +48,39 @@ func TestRenderNotification(t *testing.T) {
 	}
 }
 
+func TestRenderExceptionAndTags(t *testing.T) {
+	html, text, err := Render(Notification{
+		Heading:        "New issue in Checkout",
+		Body:           "KeyError: 'shipping_address'",
+		ExceptionType:  "KeyError",
+		ExceptionValue: "'shipping_address'",
+		Frames: []Frame{
+			{Function: "submit_order", Location: "checkout/service.py:88", InApp: true},
+			{Function: "main", Location: "app.py:10", InApp: false},
+		},
+		FramesNote: "4 more frames not shown",
+		Tags:       []MetaRow{{Label: "region", Value: "eu-west"}, {Label: "payment_provider", Value: "stripe"}},
+	})
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	for _, want := range []string{
+		"Exception", "KeyError", "shipping_address", // value present (quotes are HTML-escaped)
+		"submit_order", "checkout/service.py:88", "in-app",
+		"main", "app.py:10", "4 more frames not shown",
+		"Tags", "region", "eu-west", "payment_provider", "stripe",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("html missing %q", want)
+		}
+	}
+	for _, want := range []string{"KeyError", "submit_order", "checkout/service.py:88", "region = eu-west"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("text missing %q", want)
+		}
+	}
+}
+
 func TestRenderEscapesUserContent(t *testing.T) {
 	html, _, err := Render(Notification{
 		Heading: "Alert",
@@ -91,10 +124,21 @@ func TestRenderPreview(t *testing.T) {
 			Footnote:    "This link expires in 1 hour and can be used once. If you didn't request a password reset, you can safely ignore this email.",
 		},
 		"issue_alert": {
-			Preheader:   "New issue in Checkout Service",
-			Heading:     "New issue in Checkout Service",
-			Body:        "TypeError: Cannot read properties of undefined (reading 'id')",
-			Meta:        []MetaRow{{Label: "Culprit", Value: "src/checkout.ts in renderCart"}, {Label: "Level", Value: "error"}},
+			Preheader: "New issue in Checkout Service",
+			Heading:   "New issue in Checkout Service",
+			Body:      "TypeError: Cannot read properties of undefined (reading 'id')",
+			Meta: []MetaRow{
+				{Label: "Environment", Value: "production"}, {Label: "Culprit", Value: "GET /checkout/submit"},
+				{Label: "Level", Value: "error"}, {Label: "User", Value: "buyer@example.com"},
+			},
+			ExceptionType:  "TypeError",
+			ExceptionValue: "Cannot read properties of undefined (reading 'id')",
+			Frames: []Frame{
+				{Function: "renderCart", Location: "src/checkout.ts:88", InApp: true},
+				{Function: "handler", Location: "src/server.ts:41", InApp: true},
+				{Function: "dispatch", Location: "node_modules/next/dist/server.js:1200", InApp: false},
+			},
+			Tags:        []MetaRow{{Label: "region", Value: "eu-west"}, {Label: "browser", Value: "Chrome 120"}},
 			ButtonLabel: "View issue",
 			ButtonURL:   "https://bt.example.com/projects/p1/issues/i1",
 		},
@@ -107,5 +151,45 @@ func TestRenderPreview(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, name+".html"), []byte(html), 0o644); err != nil {
 			t.Fatalf("write %s: %v", name, err)
 		}
+	}
+
+	reportHTML, _, err := RenderReport(Report{
+		Preheader: "1,234 errors, 45,678 transactions this week",
+		Heading:   "Weekly report",
+		Period:    "Jun 23 – Jun 29, 2026",
+		Events:    1234, Transactions: 45678, NewIssues: 18, Unresolved: 42, CrashFree: 97.4,
+		Breakdown: []ReportSegment{
+			{Label: "New", Count: 18, Pct: 9, Color: "#6366f1"},
+			{Label: "Ongoing", Count: 96, Pct: 48, Color: "#f59e0b"},
+			{Label: "Resolved", Count: 74, Pct: 37, Color: "#22c55e"},
+			{Label: "Ignored", Count: 12, Pct: 6, Color: "#a1a1aa"},
+		},
+		Volume: []ReportBar{
+			{Label: "Mon", Count: 120, HeightPx: 43, Color: "#6366f1"}, {Label: "Tue", Count: 250, HeightPx: 90, Color: "#8b5cf6"},
+			{Label: "Wed", Count: 90, HeightPx: 32, Color: "#0ea5e9"}, {Label: "Thu", Count: 200, HeightPx: 72, Color: "#14b8a6"},
+			{Label: "Fri", Count: 180, HeightPx: 65, Color: "#f59e0b"}, {Label: "Sat", Count: 40, HeightPx: 14, Color: "#ef4444"},
+			{Label: "Sun", Count: 0, HeightPx: 0, Color: "#ec4899"},
+		},
+		Projects: []ReportProject{
+			{Name: "Checkout Service", Events: 900, Unresolved: 20, CrashFree: 96.1, BarPct: 100, Color: "#6366f1"},
+			{Name: "Web App", Events: 300, Unresolved: 15, CrashFree: 99.2, BarPct: 33, Color: "#8b5cf6"},
+			{Name: "Worker", Events: 34, Unresolved: 7, CrashFree: -1, BarPct: 4, Color: "#0ea5e9"},
+		},
+		TopIssues: []ReportIssue{
+			{Title: "KeyError: 'shipping_address'", Level: "error", Count: 412, URL: "https://bt.example.com/i/1"},
+			{Title: "TimeoutError: upstream timed out", Level: "error", Count: 208, URL: "https://bt.example.com/i/2"},
+			{Title: "OutOfMemoryError: heap exceeded", Level: "fatal", Count: 96, URL: "https://bt.example.com/i/3"},
+		},
+		TopTxns: []ReportTxn{
+			{Transaction: "GET /api/orders", Op: "http.server", P95Ms: 1240},
+			{Transaction: "POST /checkout/pay", Op: "http.server", P95Ms: 812},
+		},
+		ButtonLabel: "Open dashboard", ButtonURL: "https://bt.example.com/dashboard",
+	})
+	if err != nil {
+		t.Fatalf("render report: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "weekly_report.html"), []byte(reportHTML), 0o644); err != nil {
+		t.Fatalf("write report: %v", err)
 	}
 }

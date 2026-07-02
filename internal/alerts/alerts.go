@@ -39,11 +39,11 @@ type ProjectNameFunc func(ctx context.Context, projectID string) (string, error)
 
 // Config wires a Service.
 type Config struct {
-	DB                 *sql.DB
-	Queue              Enqueuer
-	Sender             notify.Sender
-	BaseURL            string
-	Members            RecipientFunc
+	DB      *sql.DB
+	Queue   Enqueuer
+	Sender  notify.Sender
+	BaseURL string
+	Members RecipientFunc
 	// UserEmails resolves emails for explicit member ids; TeamEmails resolves the
 	// emails of the members of the given teams. Both optional (nil → skipped).
 	UserEmails         EmailsByIDsFunc
@@ -123,8 +123,32 @@ type Event struct {
 	Count  int64  `json:"count,omitempty"`  // volume_spike: events in window
 	Detail string `json:"detail,omitempty"` // human reason (monitor/volume)
 
+	// Event snapshot for richer issue-alert emails (all optional).
+	EventID   string       `json:"event_id,omitempty"`
+	ExcType   string       `json:"exc_type,omitempty"`
+	ExcValue  string       `json:"exc_value,omitempty"`
+	Frames    []EventFrame `json:"frames,omitempty"`
+	Tags      []EventTag   `json:"tags,omitempty"`
+	UserID    string       `json:"user_id,omitempty"`
+	UserEmail string       `json:"user_email,omitempty"`
+	UserName  string       `json:"user_name,omitempty"`
+
 	DedupKey   string    `json:"-"`
 	OccurredAt time.Time `json:"occurred_at"`
+}
+
+// EventFrame is one stack frame carried on an Event for alert emails.
+type EventFrame struct {
+	Function string `json:"function,omitempty"`
+	File     string `json:"file,omitempty"`
+	Line     int    `json:"line,omitempty"`
+	InApp    bool   `json:"in_app,omitempty"`
+}
+
+// EventTag is one event tag carried on an Event for alert emails.
+type EventTag struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
 }
 
 // IssueAlert (notify.IssueNotifier) maps a digest issue alert to an Event.
@@ -137,10 +161,24 @@ func (s *Service) IssueAlert(ctx context.Context, a notify.Alert) {
 	if trigger == "" {
 		return
 	}
+	when := a.When
+	if when.IsZero() {
+		when = time.Now()
+	}
+	frames := make([]EventFrame, 0, len(a.Frames))
+	for _, f := range a.Frames {
+		frames = append(frames, EventFrame{Function: f.Function, File: f.File, Line: f.Line, InApp: f.InApp})
+	}
+	tags := make([]EventTag, 0, len(a.Tags))
+	for _, t := range a.Tags {
+		tags = append(tags, EventTag{Key: t.Key, Value: t.Value})
+	}
 	s.Dispatch(ctx, Event{
-		Trigger: trigger, ProjectID: a.ProjectID, Level: a.Level,
+		Trigger: trigger, ProjectID: a.ProjectID, Level: a.Level, Environment: a.Environment,
 		IssueID: a.IssueID, ShortID: a.ShortID, Title: a.Title, Culprit: a.Culprit,
-		DedupKey: a.IssueID, OccurredAt: time.Now(),
+		EventID: a.EventID, ExcType: a.ExcType, ExcValue: a.ExcValue, Frames: frames, Tags: tags,
+		UserID: a.UserID, UserEmail: a.UserEmail, UserName: a.UserName,
+		DedupKey: a.IssueID, OccurredAt: when,
 	})
 }
 

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
+	"time"
 
 	"go-bug-tracker/internal/notify/email"
 )
@@ -26,7 +27,10 @@ const (
 	KindUptimeUp       = "uptime_recovered" // an uptime check recovered
 )
 
-// Alert describes the issue event worth notifying about.
+// Alert describes the issue event worth notifying about. The trailing fields
+// carry a snapshot of the triggering event so alert emails can show the
+// exception, a few key stack frames, tags and the affected user — best-effort;
+// all are optional and omitted from the message when empty.
 type Alert struct {
 	Kind      string
 	ProjectID string
@@ -35,7 +39,30 @@ type Alert struct {
 	Title     string
 	Culprit   string
 	Level     string
+
+	// Event snapshot (optional).
+	Environment string
+	EventID     string
+	When        time.Time
+	ExcType     string  // exception type, e.g. "KeyError"
+	ExcValue    string  // exception message
+	Frames      []Frame // crashing frame first (most-recent call first)
+	Tags        []Tag   // sorted key/value tags
+	UserID      string
+	UserEmail   string
+	UserName    string
 }
+
+// Frame is a single stack frame carried on an Alert (already trimmed/ordered).
+type Frame struct {
+	Function string
+	File     string // filename (or module) — best available
+	Line     int
+	InApp    bool
+}
+
+// Tag is one event tag carried on an Alert.
+type Tag struct{ Key, Value string }
 
 // IssueNotifier is the seam the digest stage depends on.
 type IssueNotifier interface {

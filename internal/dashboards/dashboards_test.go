@@ -242,3 +242,30 @@ func TestOverviewEmptyWindow(t *testing.T) {
 		t.Errorf("expected empty top lists, got issues=%d txns=%d", len(o.TopIssues), len(o.TopTxns))
 	}
 }
+
+func TestIssueBreakdown(t *testing.T) {
+	s, db := newStore(t)
+	seedProject(t, db, "p1", 1)
+	var short int64
+	ins := func(id, status, substatus string, lastSeen int64) {
+		short++
+		exec(t, db, `INSERT INTO issues (id, project_id, short_id, calculated_type, calculated_value, level, status, substatus, first_seen, last_seen, created_at)
+			VALUES (?,?,?,'E','v','error',?,?,?,?,?)`, id, "p1", short, status, substatus, lastSeen, lastSeen, lastSeen)
+	}
+	const since, until = int64(1000), int64(2000)
+	ins("i1", "unresolved", "new", 1200)
+	ins("i2", "unresolved", "new", 1500)
+	ins("i3", "unresolved", "ongoing", 1600)
+	ins("i4", "resolved", "", 1700)
+	ins("i5", "ignored", "archived_forever", 1800)
+	ins("i6", "unresolved", "new", 500) // before window → excluded
+	ins("i7", "resolved", "", 2500)     // after window → excluded
+
+	b, err := s.IssueBreakdown(context.Background(), "p1", since, until)
+	if err != nil {
+		t.Fatalf("IssueBreakdown: %v", err)
+	}
+	if b.New != 2 || b.Ongoing != 1 || b.Resolved != 1 || b.Ignored != 1 || b.Total != 5 {
+		t.Fatalf("breakdown = %+v; want New=2 Ongoing=1 Resolved=1 Ignored=1 Total=5", b)
+	}
+}

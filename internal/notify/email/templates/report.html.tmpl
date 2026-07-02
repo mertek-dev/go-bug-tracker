@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<title>{{.Heading}}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;-webkit-font-smoothing:antialiased;">
+{{if .Preheader}}<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f4f4f5;">{{.Preheader}}</div>{{end}}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f5;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;">
+        {{template "email_header" .}}
+        <tr>
+          <td style="background-color:#ffffff;border:1px solid #e4e4e7;border-radius:10px;padding:32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+            <h1 style="margin:0 0 4px;font-size:19px;line-height:1.4;color:#18181b;font-weight:600;">{{.Heading}}</h1>
+            {{if .Period}}<p style="margin:0 0 20px;font-size:13px;color:#71717a;">{{.Period}}</p>{{end}}
+
+            <!-- Headline totals -->
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+              <tr>
+                <td width="50%" style="padding:14px 16px;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:8px;vertical-align:top;">
+                  <div style="font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Errors</div>
+                  <div style="font-size:26px;font-weight:700;color:#18181b;margin-top:2px;">{{num .Events}}</div>
+                </td>
+                <td width="8"></td>
+                <td width="50%" style="padding:14px 16px;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:8px;vertical-align:top;">
+                  <div style="font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Transactions</div>
+                  <div style="font-size:26px;font-weight:700;color:#18181b;margin-top:2px;">{{num .Transactions}}</div>
+                </td>
+              </tr>
+            </table>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">
+              <tr>
+                <td style="padding:6px 0;font-size:13px;color:#71717a;">New issues</td>
+                <td align="right" style="padding:6px 0;font-size:13px;color:#18181b;font-weight:600;">{{num .NewIssues}}</td>
+              </tr>
+              <tr>
+                <td style="padding:6px 0;font-size:13px;color:#71717a;border-top:1px solid #f4f4f5;">Unresolved issues</td>
+                <td align="right" style="padding:6px 0;font-size:13px;color:#18181b;font-weight:600;border-top:1px solid #f4f4f5;">{{num .Unresolved}}</td>
+              </tr>
+              <tr>
+                <td style="padding:6px 0;font-size:13px;color:#71717a;border-top:1px solid #f4f4f5;">Crash-free sessions</td>
+                <td align="right" style="padding:6px 0;font-size:13px;color:#18181b;font-weight:600;border-top:1px solid #f4f4f5;">{{pct .CrashFree}}</td>
+              </tr>
+            </table>
+
+            {{if .Breakdown}}
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Issues breakdown</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;table-layout:fixed;border-radius:5px;overflow:hidden;">
+              <tr>
+                {{range .Breakdown}}<td width="{{.Pct}}%" style="height:12px;background-color:{{.Color}};font-size:0;line-height:0;">&nbsp;</td>{{end}}
+              </tr>
+            </table>
+            <div style="margin-top:8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+              {{range .Breakdown}}<span style="display:inline-block;margin:0 14px 4px 0;font-size:12px;color:#3f3f46;">
+                <span style="display:inline-block;width:9px;height:9px;background-color:{{.Color}};border-radius:2px;">&nbsp;</span>
+                {{.Label}} <span style="color:#18181b;font-weight:600;">{{num .Count}}</span> <span style="color:#a1a1aa;">({{.Pct}}%)</span>
+              </span>{{end}}
+            </div>
+            {{end}}
+
+            {{if .Volume}}
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Daily events</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;">
+              <tr>
+                {{range .Volume}}<td valign="bottom" align="center" height="108" style="padding:0 3px;">
+                  <div style="font-size:10px;color:#a1a1aa;margin-bottom:3px;">{{if .Count}}{{num .Count}}{{end}}</div>
+                  <div style="height:{{.HeightPx}}px;background-color:{{.Color}};border-radius:3px 3px 0 0;"></div>
+                </td>{{end}}
+              </tr>
+              <tr>
+                {{range .Volume}}<td align="center" style="font-size:10px;color:#71717a;padding-top:5px;">{{.Label}}</td>{{end}}
+              </tr>
+            </table>
+            {{end}}
+
+            {{if .Projects}}
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Errors by project</div>
+            {{range .Projects}}
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;font-size:13px;">
+              <tr>
+                <td style="color:#18181b;">{{.Name}}</td>
+                <td align="right" style="color:#71717a;font-size:12px;">{{num .Events}} errors · {{num .Unresolved}} unresolved · {{pct .CrashFree}} crash-free</td>
+              </tr>
+            </table>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:4px;"><tr>
+              <td style="height:8px;background-color:#f4f4f5;border-radius:4px;">
+                <table role="presentation" width="{{.BarPct}}%" cellpadding="0" cellspacing="0"><tr>
+                  <td style="height:8px;background-color:{{.Color}};border-radius:4px;font-size:0;line-height:0;">&nbsp;</td>
+                </tr></table>
+              </td>
+            </tr></table>
+            {{end}}
+            {{end}}
+
+            {{if .TopIssues}}
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Issues with the most errors</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;font-size:13px;">
+              {{range .TopIssues}}<tr>
+                <td style="padding:7px 0;border-top:1px solid #f4f4f5;">
+                  {{if .URL}}<a href="{{.URL}}" style="color:#18181b;text-decoration:none;font-weight:600;">{{.Title}}</a>{{else}}<span style="color:#18181b;font-weight:600;">{{.Title}}</span>{{end}}
+                  {{if .Level}}<span style="color:#a1a1aa;"> · {{.Level}}</span>{{end}}
+                </td>
+                <td align="right" style="padding:7px 0;color:#3f3f46;border-top:1px solid #f4f4f5;white-space:nowrap;">{{num .Count}}</td>
+              </tr>{{end}}
+            </table>
+            {{end}}
+
+            {{if .TopTxns}}
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Slowest transactions (p95)</div>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;font-size:13px;">
+              {{range .TopTxns}}<tr>
+                <td style="padding:7px 0;border-top:1px solid #f4f4f5;color:#18181b;">{{.Transaction}}{{if .Op}}<span style="color:#a1a1aa;"> · {{.Op}}</span>{{end}}</td>
+                <td align="right" style="padding:7px 0;border-top:1px solid #f4f4f5;color:#3f3f46;white-space:nowrap;">{{ms .P95Ms}}</td>
+              </tr>{{end}}
+            </table>
+            {{end}}
+
+            {{if .ButtonURL}}{{template "email_button" .}}{{end}}
+          </td>
+        </tr>
+        {{template "email_footer" .}}
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

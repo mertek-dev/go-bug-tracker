@@ -292,6 +292,21 @@ func (s *Service) notification(ev Event, project string) email.Notification {
 		if ev.Level != "" {
 			n.Meta = append(n.Meta, email.MetaRow{Label: "Level", Value: ev.Level})
 		}
+		if u := userDisplay(ev); u != "" {
+			n.Meta = append(n.Meta, email.MetaRow{Label: "User", Value: u})
+		}
+		if !ev.OccurredAt.IsZero() {
+			n.Meta = append(n.Meta, email.MetaRow{Label: "When", Value: ev.OccurredAt.UTC().Format("2006-01-02 15:04 MST")})
+		}
+		// Exception detail + tags (Sentry-style).
+		n.ExceptionType = ev.ExcType
+		n.ExceptionValue = ev.ExcValue
+		for _, f := range ev.Frames {
+			n.Frames = append(n.Frames, email.Frame{Function: f.Function, Location: frameLocation(f), InApp: f.InApp})
+		}
+		for _, t := range ev.Tags {
+			n.Tags = append(n.Tags, email.MetaRow{Label: t.Key, Value: t.Value})
+		}
 		n.ButtonLabel = "View issue"
 	}
 	n.Preheader = n.Heading
@@ -301,6 +316,31 @@ func (s *Service) notification(ev Event, project string) email.Notification {
 		n.ButtonLabel = ""
 	}
 	return n
+}
+
+// userDisplay picks the most identifying user field for the email meta row.
+func userDisplay(ev Event) string {
+	switch {
+	case ev.UserEmail != "":
+		return ev.UserEmail
+	case ev.UserName != "":
+		return ev.UserName
+	case ev.UserID != "":
+		return ev.UserID
+	}
+	return ""
+}
+
+// frameLocation formats a frame's source location as "file:line" (or just the
+// file when there's no line number).
+func frameLocation(f EventFrame) string {
+	if f.File == "" {
+		return ""
+	}
+	if f.Line > 0 {
+		return fmt.Sprintf("%s:%d", f.File, f.Line)
+	}
+	return f.File
 }
 
 // recordResult updates the delivery row after a send attempt.

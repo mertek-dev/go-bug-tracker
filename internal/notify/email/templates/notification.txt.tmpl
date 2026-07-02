@@ -3,6 +3,14 @@
 {{.Body}}
 {{end}}{{if .Meta}}{{range .Meta}}
 {{.Label}}: {{.Value}}{{end}}
+{{end}}{{if .ExceptionType}}
+Exception:
+  {{.ExceptionType}}{{if .ExceptionValue}}: {{.ExceptionValue}}{{end}}{{range .Frames}}
+  at {{if .Function}}{{.Function}}{{else}}?{{end}}{{if .Location}} ({{.Location}}){{end}}{{if .InApp}} [in-app]{{end}}{{end}}{{if .FramesNote}}
+  {{.FramesNote}}{{end}}
+{{end}}{{if .Tags}}
+Tags:{{range .Tags}}
+  {{.Label}} = {{.Value}}{{end}}
 {{end}}{{if .ButtonURL}}
 {{if .ButtonLabel}}{{.ButtonLabel}}: {{end}}{{.ButtonURL}}
 {{end}}{{if .Footnote}}

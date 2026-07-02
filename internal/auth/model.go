@@ -9,6 +9,10 @@ const (
 )
 
 // User is an account that can sign in to the dashboard.
+//
+// Scopes is populated ONLY for bearer-token principals (personal/org API
+// tokens); it carries the token's permission scopes so the transport layer can
+// enforce them. It is nil for session logins (unrestricted — role governs).
 type User struct {
 	ID           string
 	Email        string
@@ -19,14 +23,30 @@ type User struct {
 	TOTPSecret   string
 	TOTPEnabled  bool
 	CreatedAt    time.Time
+	Scopes       []string
 }
 
 // APIToken is a personal access token. Only its SHA-256 hash is stored; the raw
-// value is shown to the user once at creation.
+// value is shown to the user once at creation. Scopes restrict what the token
+// may do (empty = unrestricted, i.e. equivalent to the owning user).
 type APIToken struct {
 	ID         string
 	UserID     string
 	Name       string
+	Scopes     []string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+}
+
+// OrgToken is an organization auth token: org-scoped, not tied to a user, for
+// CI/automation. Admin-equivalent when presented as a bearer token. Only its
+// hash is stored; the raw value is shown once. CreatedBy is the minting admin
+// (nullable so it survives that user's deletion).
+type OrgToken struct {
+	ID         string
+	Name       string
+	Scopes     []string
+	CreatedBy  string
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
 }

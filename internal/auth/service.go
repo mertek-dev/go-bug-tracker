@@ -486,14 +486,16 @@ func (s *Service) DisableTOTP(ctx context.Context, userID, code string) error {
 	return s.repo.DeleteRecoveryCodes(ctx, userID)
 }
 
-// CreateAPIToken mints a personal access token, returning the raw value (shown once).
-func (s *Service) CreateAPIToken(ctx context.Context, userID, name string) (string, *APIToken, error) {
+// CreateAPIToken mints a personal access token, returning the raw value (shown
+// once). scopes restrict the token (empty = unrestricted / equivalent to the
+// owning user); unrecognized scopes are dropped.
+func (s *Service) CreateAPIToken(ctx context.Context, userID, name string, scopes []string) (string, *APIToken, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		name = "token"
 	}
-	raw := "gbt_" + newToken()
-	t := APIToken{ID: ids.New(), UserID: userID, Name: name, CreatedAt: s.now()}
+	raw := "gbt_" + newAlphanumToken()
+	t := APIToken{ID: ids.New(), UserID: userID, Name: name, Scopes: SanitizeScopes(scopes), CreatedAt: s.now()}
 	if err := s.repo.CreateToken(ctx, t, hashToken(raw)); err != nil {
 		return "", nil, err
 	}
@@ -510,13 +512,71 @@ func (s *Service) RevokeAPIToken(ctx context.Context, userID, id string) error {
 	return s.repo.DeleteToken(ctx, id, userID)
 }
 
-// AuthenticateToken resolves a raw bearer token to its active user.
+// OrgTokenActorPrefix marks the synthetic principal an org token authenticates
+// as: its User.ID is this prefix + the org-token id (so audit rows are traceable
+// to the token, and it never collides with a real user id).
+const OrgTokenActorPrefix = "orgtok:"
+
+// CreateOrgToken mints an organization token, returning the raw value (shown
+// once). scopes restrict the token (empty = unrestricted / admin-equivalent);
+// unrecognized scopes are dropped.
+func (s *Service) CreateOrgToken(ctx context.Context, name, createdBy string, scopes []string) (string, *OrgToken, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "token"
+	}
+	// An org token minting another token isn't a real user — don't store a
+	// dangling created_by.
+	if strings.HasPrefix(createdBy, OrgTokenActorPrefix) {
+		createdBy = ""
+	}
+	raw := "gbto_" + newAlphanumToken()
+	t := OrgToken{ID: ids.New(), Name: name, Scopes: SanitizeScopes(scopes), CreatedBy: createdBy, CreatedAt: s.now()}
+	if err := s.repo.CreateOrgToken(ctx, t, hashToken(raw)); err != nil {
+		return "", nil, err
+	}
+	return raw, &t, nil
+}
+
+// ListOrgTokens returns all org tokens (no secrets).
+func (s *Service) ListOrgTokens(ctx context.Context) ([]OrgToken, error) {
+	return s.repo.ListOrgTokens(ctx)
+}
+
+// RevokeOrgToken deletes an org token.
+func (s *Service) RevokeOrgToken(ctx context.Context, id string) error {
+	return s.repo.DeleteOrgToken(ctx, id)
+}
+
+// AuthenticateToken resolves a raw bearer token to a principal. It first tries a
+// personal access token (→ its active user), then an organization token (→ a
+// synthetic admin principal). A valid personal token for an inactive user is
+// rejected rather than falling through.
 func (s *Service) AuthenticateToken(ctx context.Context, raw string) (*User, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, ErrTokenNotFound
 	}
-	return s.repo.UserByTokenHash(ctx, hashToken(raw))
+	hash := hashToken(raw)
+	u, err := s.repo.UserByTokenHash(ctx, hash)
+	if err == nil {
+		return u, nil
+	}
+	if !errors.Is(err, ErrTokenNotFound) {
+		return nil, err
+	}
+	t, err := s.repo.OrgTokenByHash(ctx, hash)
+	if err != nil {
+		return nil, err
+	}
+	return &User{
+		ID:          OrgTokenActorPrefix + t.ID,
+		Email:       "org-token:" + t.Name,
+		DisplayName: t.Name,
+		Role:        RoleAdmin,
+		IsActive:    true,
+		Scopes:      t.Scopes,
+	}, nil
 }
 
 // guardLastAdmin returns ErrLastAdmin when only one active admin remains.

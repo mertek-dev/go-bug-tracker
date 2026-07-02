@@ -112,7 +112,7 @@ func TestAPITokens(t *testing.T) {
 	s := newService(t)
 	u, _ := s.Setup(ctx, "admin@example.com", "supersecret", "")
 
-	raw, tok, err := s.CreateAPIToken(ctx, u.ID, "CI deploy")
+	raw, tok, err := s.CreateAPIToken(ctx, u.ID, "CI deploy", nil)
 	if err != nil {
 		t.Fatalf("CreateAPIToken: %v", err)
 	}

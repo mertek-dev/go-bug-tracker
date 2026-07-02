@@ -4,7 +4,7 @@ import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
 import { Input } from "#/components/ui/input";
 import { Spinner } from "#/components/ui/spinner";
-import { ApiError, type ApiToken, api, type Session } from "#/lib/api";
+import { ApiError, api, type Session } from "#/lib/api";
 import { relativeTime } from "#/lib/time";
 import { useAuth } from "#/stores/auth";
 import { m } from "#/translate/messages.js";
@@ -18,7 +18,6 @@ function SecurityPage() {
 		<div className="max-w-2xl space-y-6">
 			<SessionsCard />
 			<TwoFactorCard />
-			<TokensCard />
 		</div>
 	);
 }
@@ -341,109 +340,5 @@ function TotpInput({
 			value={value}
 			onChange={(e) => onChange(e.target.value)}
 		/>
-	);
-}
-
-function TokensCard() {
-	const [tokens, setTokens] = useState<ApiToken[] | null>(null);
-	const [name, setName] = useState("");
-	const [busy, setBusy] = useState(false);
-	const [fresh, setFresh] = useState("");
-
-	async function reload() {
-		setTokens((await api.listTokens()) ?? []);
-	}
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: reload is stable; load once on mount
-	useEffect(() => {
-		reload().catch(() => setTokens([]));
-	}, []);
-
-	async function create(e: FormEvent) {
-		e.preventDefault();
-		setBusy(true);
-		try {
-			const t = await api.createToken(name.trim() || "token");
-			setFresh(t.token);
-			setName("");
-			await reload();
-		} finally {
-			setBusy(false);
-		}
-	}
-
-	async function revoke(id: string) {
-		setBusy(true);
-		try {
-			await api.revokeToken(id);
-			await reload();
-		} finally {
-			setBusy(false);
-		}
-	}
-
-	return (
-		<Card className="p-5">
-			<h2 className="font-medium">{m.security_tokens_title()}</h2>
-			<p className="mt-0.5 mb-4 text-muted-foreground text-sm">
-				{m.security_tokens_desc()}
-			</p>
-
-			{fresh ? (
-				<div className="mb-4 rounded-md border border-primary/40 bg-primary/10/40 p-3">
-					<p className="mb-1 text-muted-foreground text-xs">
-						{m.security_token_new_desc()}
-					</p>
-					<code className="block break-all font-mono text-foreground text-xs">
-						{fresh}
-					</code>
-				</div>
-			) : null}
-
-			{tokens && tokens.length > 0 ? (
-				<ul className="mb-4 divide-y divide-border">
-					{tokens.map((t) => (
-						<li key={t.id} className="flex items-center gap-3 py-2.5">
-							<div className="min-w-0 flex-1">
-								<div className="truncate text-sm">{t.name}</div>
-								<div className="text-muted-foreground text-xs">
-									{relativeTime(t.created_at)} ·{" "}
-									{t.last_used_at
-										? m.security_token_last_used({
-												when: relativeTime(t.last_used_at),
-											})
-										: m.security_token_never_used()}
-								</div>
-							</div>
-							<Button
-								variant="ghost"
-								size="sm"
-								disabled={busy}
-								onClick={() => revoke(t.id)}
-							>
-								{m.security_token_revoke()}
-							</Button>
-						</li>
-					))}
-				</ul>
-			) : tokens && tokens.length === 0 ? (
-				<p className="mb-4 text-muted-foreground text-sm">
-					{m.security_tokens_empty()}
-				</p>
-			) : null}
-
-			<form onSubmit={create} className="flex items-end gap-3">
-				<Input
-					aria-label={m.security_token_name()}
-					placeholder={m.security_token_name()}
-					className="w-64"
-					value={name}
-					onChange={(e) => setName(e.target.value)}
-				/>
-				<Button type="submit" size="sm" disabled={busy}>
-					{m.security_token_create()}
-				</Button>
-			</form>
-		</Card>
 	);
 }

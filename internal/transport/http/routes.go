@@ -1,10 +1,13 @@
 package http
 
 import (
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/csrf"
+
+	"go-bug-tracker/internal/auth"
 )
 
 // registerAPIRoutes mounts the App API under /api/_ with CSRF protection.
@@ -19,6 +22,12 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 		CookieSecure:   s.secureCookies,
 		CookieHTTPOnly: false,
 		Expiration:     1 * time.Hour,
+		// Bearer-token clients (personal + org tokens) aren't cookie-based, so
+		// they're not exposed to CSRF — skip the double-submit check for them so
+		// automation can POST/PATCH/DELETE (create releases, upload artifacts…).
+		Next: func(c *fiber.Ctx) bool {
+			return strings.HasPrefix(c.Get("Authorization"), "Bearer ")
+		},
 	}))
 
 	api.Get("/setup/status", s.handleSetupStatus)
@@ -31,18 +40,20 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	api.Get("/auth/reset-password/:token", s.handleValidateResetToken)
 	api.Post("/auth/reset-password", s.handleResetPassword)
 
-	api.Get("/users", s.requireAuth, s.handleListUsers)
-	api.Get("/dashboard", s.requireAuth, s.handleGlobalDashboard)
-	api.Get("/audit-log", s.requireAuth, s.requireAdmin, s.handleListAuditLog)
+	api.Get("/users", s.requireAuth, s.scope(auth.ScopeOrgRead), s.handleListUsers)
+	api.Get("/dashboard", s.requireAuth, s.scope(auth.ScopeProjectRead), s.handleGlobalDashboard)
+	api.Get("/audit-log", s.requireAuth, s.requireAdmin, s.scope(auth.ScopeOrgRead), s.handleListAuditLog)
 
-	dash := api.Group("/dashboards", s.requireAuth)
+	dash := api.Group("/dashboards", s.requireAuth, s.scopeMethod(auth.ScopeProjectRead, auth.ScopeProjectWrite))
 	dash.Get("/", s.handleListGlobalDashboards)
 	dash.Post("/", s.handleCreateGlobalDashboard)
 	dash.Get("/:id", s.handleGetDashboard)
 	dash.Patch("/:id", s.handleUpdateDashboard)
 	dash.Delete("/:id", s.handleDeleteDashboard)
 
-	acct := api.Group("/account", s.requireAuth)
+	// Account self-management is interactive-only: an API token must not be able
+	// to change the owner's credentials/2FA or mint further tokens (escalation).
+	acct := api.Group("/account", s.requireAuth, s.denyBearer)
 	acct.Patch("/profile", s.handleUpdateProfile)
 	acct.Post("/password", s.handleChangePassword)
 	acct.Get("/sessions", s.handleListSessions)
@@ -57,7 +68,7 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	acct.Delete("/tokens/:id", s.handleRevokeToken)
 
 	// Member + invite management is admin-only.
-	mem := api.Group("/members", s.requireAuth, s.requireAdmin)
+	mem := api.Group("/members", s.requireAuth, s.requireAdmin, s.scopeMethod(auth.ScopeOrgRead, auth.ScopeOrgAdmin))
 	mem.Get("/", s.handleListMembers)
 	mem.Post("/invite", s.handleInviteMember)
 	mem.Get("/invites", s.handleListInvitations)
@@ -69,7 +80,15 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	api.Get("/invites/:token", s.handleGetInvite)
 	api.Post("/invites/:token/accept", s.handleAcceptInvite)
 
-	team := api.Group("/teams", s.requireAuth)
+	// Organization auth tokens (admin-only) — org-scoped bearer tokens for
+	// automation. Token administration is interactive-only (see denyBearer): a
+	// token cannot mint or revoke tokens.
+	orgtok := api.Group("/org-tokens", s.requireAuth, s.requireAdmin, s.denyBearer)
+	orgtok.Get("/", s.handleListOrgTokens)
+	orgtok.Post("/", s.handleCreateOrgToken)
+	orgtok.Delete("/:id", s.handleRevokeOrgToken)
+
+	team := api.Group("/teams", s.requireAuth, s.scopeMethod(auth.ScopeOrgRead, auth.ScopeOrgWrite))
 	team.Get("/", s.handleListTeams)
 	team.Post("/", s.requireAdmin, s.handleCreateTeam)
 	team.Patch("/:id", s.requireAdmin, s.handleUpdateTeam)
@@ -77,24 +96,27 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	team.Get("/:id/members", s.handleListTeamMembers)
 	team.Put("/:id/members", s.requireAdmin, s.handleSetTeamMembers)
 
-	org := api.Group("/org", s.requireAuth)
+	org := api.Group("/org", s.requireAuth, s.scopeMethod(auth.ScopeOrgRead, auth.ScopeOrgWrite))
 	org.Get("/", s.handleGetOrg)
 	org.Put("/", s.requireAdmin, s.handleUpdateOrg)
 
-	proj := api.Group("/projects", s.requireAuth)
+	// Reads are gated at the group level (project:read); writes carry their own
+	// per-route scope (project:write, or project:releases for artifact upload).
+	proj := api.Group("/projects", s.requireAuth, s.scopeMethod(auth.ScopeProjectRead, ""))
+	projW := s.scope(auth.ScopeProjectWrite)
 	proj.Get("/", s.handleListProjects)
-	proj.Post("/", s.handleCreateProject)
+	proj.Post("/", projW, s.handleCreateProject)
 	proj.Get("/:id", s.handleGetProject)
-	proj.Patch("/:id", s.requireAdmin, s.handleUpdateProject)
+	proj.Patch("/:id", s.requireAdmin, projW, s.handleUpdateProject)
 	proj.Get("/:id/dashboard", s.handleProjectDashboard)
 	proj.Get("/:id/dashboards", s.handleListProjectDashboards)
-	proj.Post("/:id/dashboards", s.handleCreateProjectDashboard)
+	proj.Post("/:id/dashboards", projW, s.handleCreateProjectDashboard)
 	proj.Get("/:id/issues", s.handleListIssues)
 	proj.Get("/:id/issue-stats", s.handleBatchIssueStats)
 	proj.Get("/:id/environments", s.handleListEnvironments)
 	proj.Get("/:id/tags/:key/values", s.handleListTagValues)
 	proj.Get("/:id/saved-searches", s.handleListSavedSearches)
-	proj.Post("/:id/saved-searches", s.handleCreateSavedSearch)
+	proj.Post("/:id/saved-searches", projW, s.handleCreateSavedSearch)
 	proj.Get("/:id/performance", s.handleListPerformance)
 	proj.Get("/:id/traces/:traceId", s.handleGetTrace)
 	proj.Get("/:id/profiles", s.handleListProfiles)
@@ -105,42 +127,45 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	proj.Get("/:id/monitors", s.handleListMonitors)
 	proj.Get("/:id/monitors/uptime", s.handleMonitorsUptime)
 	proj.Get("/:id/monitors/events", s.handleMonitorEvents)
-	proj.Post("/:id/monitors/test", s.requireAdmin, s.handleTestMonitor)
-	proj.Post("/:id/monitors", s.requireAdmin, s.handleCreateMonitor)
+	proj.Post("/:id/monitors/test", s.requireAdmin, projW, s.handleTestMonitor)
+	proj.Post("/:id/monitors", s.requireAdmin, projW, s.handleCreateMonitor)
 	proj.Get("/:id/monitors/:monitorId", s.handleGetMonitor)
-	proj.Patch("/:id/monitors/:monitorId", s.requireAdmin, s.handleUpdateMonitor)
-	proj.Delete("/:id/monitors/:monitorId", s.requireAdmin, s.handleDeleteMonitor)
+	proj.Patch("/:id/monitors/:monitorId", s.requireAdmin, projW, s.handleUpdateMonitor)
+	proj.Delete("/:id/monitors/:monitorId", s.requireAdmin, projW, s.handleDeleteMonitor)
 	proj.Get("/:id/monitors/:monitorId/check-ins", s.handleListCheckIns)
 	proj.Get("/:id/monitors/:monitorId/uptime-results", s.handleListUptimeResults)
 	proj.Get("/:id/alert-channels", s.handleListAlertChannels)
-	proj.Post("/:id/alert-channels", s.requireAdmin, s.handleCreateAlertChannel)
-	proj.Patch("/:id/alert-channels/:channelId", s.requireAdmin, s.handleUpdateAlertChannel)
-	proj.Delete("/:id/alert-channels/:channelId", s.requireAdmin, s.handleDeleteAlertChannel)
-	proj.Post("/:id/alert-channels/:channelId/test", s.requireAdmin, s.handleTestAlertChannel)
+	proj.Post("/:id/alert-channels", s.requireAdmin, projW, s.handleCreateAlertChannel)
+	proj.Patch("/:id/alert-channels/:channelId", s.requireAdmin, projW, s.handleUpdateAlertChannel)
+	proj.Delete("/:id/alert-channels/:channelId", s.requireAdmin, projW, s.handleDeleteAlertChannel)
+	proj.Post("/:id/alert-channels/:channelId/test", s.requireAdmin, projW, s.handleTestAlertChannel)
 	proj.Get("/:id/alert-rules", s.handleListAlertRules)
-	proj.Post("/:id/alert-rules", s.requireAdmin, s.handleCreateAlertRule)
-	proj.Patch("/:id/alert-rules/:ruleId", s.requireAdmin, s.handleUpdateAlertRule)
-	proj.Delete("/:id/alert-rules/:ruleId", s.requireAdmin, s.handleDeleteAlertRule)
+	proj.Post("/:id/alert-rules", s.requireAdmin, projW, s.handleCreateAlertRule)
+	proj.Patch("/:id/alert-rules/:ruleId", s.requireAdmin, projW, s.handleUpdateAlertRule)
+	proj.Delete("/:id/alert-rules/:ruleId", s.requireAdmin, projW, s.handleDeleteAlertRule)
 	proj.Get("/:id/alert-deliveries", s.handleListAlertDeliveries)
-	proj.Post("/:id/slack/connect", s.requireAdmin, s.handleSlackConnect)
+	proj.Post("/:id/slack/connect", s.requireAdmin, projW, s.handleSlackConnect)
 	proj.Get("/:id/releases", s.handleListReleases)
 	proj.Get("/:id/ingest-stats", s.handleIngestStats)
 	proj.Get("/:id/feedback", s.handleProjectFeedback)
 	proj.Get("/:id/events/:eventId/attachments", s.handleEventAttachments)
 	proj.Get("/:id/attachments/:attId", s.handleDownloadAttachment)
 	proj.Get("/:id/artifacts", s.handleListArtifacts)
-	proj.Post("/:id/artifacts", s.handleUploadArtifact)
+	proj.Post("/:id/artifacts", s.scope(auth.ScopeProjectReleases), s.handleUploadArtifact)
 
 	ss := api.Group("/saved-searches", s.requireAuth)
-	ss.Delete("/:id", s.handleDeleteSavedSearch)
+	ss.Delete("/:id", s.scope(auth.ScopeProjectWrite), s.handleDeleteSavedSearch)
 
-	rel := api.Group("/releases", s.requireAuth)
+	// Releases: reads project:read, writes (deploys/commits) project:releases —
+	// the canonical CI/automation surface.
+	rel := api.Group("/releases", s.requireAuth, s.scopeMethod(auth.ScopeProjectRead, auth.ScopeProjectReleases))
 	rel.Get("/:id", s.handleGetRelease)
 	rel.Get("/:id/deploys", s.handleListDeploys)
 	rel.Post("/:id/deploys", s.handleCreateDeploy)
 	rel.Post("/:id/commits", s.handleSetReleaseCommits)
 
-	iss := api.Group("/issues", s.requireAuth)
+	// Issues: reads event:read, mutations event:write (merge additionally event:admin).
+	iss := api.Group("/issues", s.requireAuth, s.scopeMethod(auth.ScopeEventRead, auth.ScopeEventWrite))
 	iss.Get("/:id", s.handleGetIssue)
 	iss.Get("/:id/events/latest", s.handleLatestEvent)
 	iss.Get("/:id/events/:eventId", s.handleIssueEvent)
@@ -149,7 +174,7 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	iss.Get("/:id/suspect-commits", s.handleSuspectCommits)
 	iss.Get("/:id/suspect-flags", s.handleSuspectFlags)
 	iss.Get("/:id/feedback", s.handleIssueFeedback)
-	iss.Post("/:id/merge", s.requireAdmin, s.handleMergeIssues)
+	iss.Post("/:id/merge", s.requireAdmin, s.scope(auth.ScopeEventAdmin), s.handleMergeIssues)
 	iss.Get("/:id/tags", s.handleIssueTags)
 	iss.Get("/:id/series", s.handleIssueSeries)
 	iss.Get("/:id/stats", s.handleIssueStats)

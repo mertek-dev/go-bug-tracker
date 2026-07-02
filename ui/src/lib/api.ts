@@ -12,9 +12,13 @@ export interface User {
 export interface ApiToken {
 	id: string;
 	name: string;
+	scopes: string[];
 	created_at: string;
 	last_used_at?: string;
 }
+
+/** Organization auth token (org-scoped, not tied to a user). */
+export type OrgToken = ApiToken;
 
 export interface ProjectKey {
 	id: string;
@@ -869,9 +873,20 @@ export const api = {
 			"/account/2fa/recovery-codes",
 		),
 	listTokens: () => request<ApiToken[]>("GET", "/account/tokens"),
-	createToken: (name: string) =>
-		request<ApiToken & { token: string }>("POST", "/account/tokens", { name }),
+	createToken: (name: string, scopes: string[]) =>
+		request<ApiToken & { token: string }>("POST", "/account/tokens", {
+			name,
+			scopes,
+		}),
 	revokeToken: (id: string) => request<void>("DELETE", `/account/tokens/${id}`),
+
+	listOrgTokens: () => request<OrgToken[]>("GET", "/org-tokens"),
+	createOrgToken: (name: string, scopes: string[]) =>
+		request<OrgToken & { token: string }>("POST", "/org-tokens", {
+			name,
+			scopes,
+		}),
+	revokeOrgToken: (id: string) => request<void>("DELETE", `/org-tokens/${id}`),
 
 	listMembers: () => request<Member[]>("GET", "/members/"),
 	inviteMember: (b: { email: string; role: string }) =>

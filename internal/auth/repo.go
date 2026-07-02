@@ -50,6 +50,11 @@ type Repository interface {
 	DeleteToken(ctx context.Context, id, userID string) error
 	UserByTokenHash(ctx context.Context, hash string) (*User, error)
 
+	CreateOrgToken(ctx context.Context, t OrgToken, hash string) error
+	ListOrgTokens(ctx context.Context) ([]OrgToken, error)
+	DeleteOrgToken(ctx context.Context, id string) error
+	OrgTokenByHash(ctx context.Context, hash string) (*OrgToken, error)
+
 	CreatePasswordResetToken(ctx context.Context, tokenHash, userID string, createdAt, expiresAt time.Time) error
 	GetPasswordResetToken(ctx context.Context, tokenHash string) (*PasswordResetToken, error)
 	DeletePasswordResetToken(ctx context.Context, tokenHash string) error
@@ -359,14 +364,14 @@ func (r *repo) ListSessions(ctx context.Context, userID string) ([]Session, erro
 
 func (r *repo) CreateToken(ctx context.Context, t APIToken, hash string) error {
 	_, err := r.db.ExecContext(ctx,
-		`INSERT INTO api_tokens (id, user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?, ?)`,
-		t.ID, t.UserID, t.Name, hash, t.CreatedAt.UnixMilli())
+		`INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		t.ID, t.UserID, t.Name, hash, joinScopes(t.Scopes), t.CreatedAt.UnixMilli())
 	return err
 }
 
 func (r *repo) ListTokens(ctx context.Context, userID string) ([]APIToken, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, user_id, name, created_at, last_used_at FROM api_tokens
+		`SELECT id, user_id, name, scopes, created_at, last_used_at FROM api_tokens
 		 WHERE user_id = ? ORDER BY created_at DESC`, userID)
 	if err != nil {
 		return nil, err
@@ -375,11 +380,13 @@ func (r *repo) ListTokens(ctx context.Context, userID string) ([]APIToken, error
 	var out []APIToken
 	for rows.Next() {
 		var t APIToken
+		var scopes string
 		var createdMS int64
 		var lastMS sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &createdMS, &lastMS); err != nil {
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &scopes, &createdMS, &lastMS); err != nil {
 			return nil, err
 		}
+		t.Scopes = splitScopes(scopes)
 		t.CreatedAt = time.UnixMilli(createdMS)
 		if lastMS.Valid {
 			ts := time.UnixMilli(lastMS.Int64)
@@ -402,12 +409,12 @@ func (r *repo) DeleteToken(ctx context.Context, id, userID string) error {
 	return nil
 }
 
-// UserByTokenHash resolves an active user from a token hash and stamps last_used_at.
+// UserByTokenHash resolves an active user from a token hash, attaches the
+// token's scopes to the returned principal, and stamps last_used_at.
 func (r *repo) UserByTokenHash(ctx context.Context, hash string) (*User, error) {
-	var tokenID string
-	var userID string
+	var tokenID, userID, scopes string
 	err := r.db.QueryRowContext(ctx,
-		`SELECT id, user_id FROM api_tokens WHERE token_hash = ?`, hash).Scan(&tokenID, &userID)
+		`SELECT id, user_id, scopes FROM api_tokens WHERE token_hash = ?`, hash).Scan(&tokenID, &userID, &scopes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrTokenNotFound
 	}
@@ -421,8 +428,75 @@ func (r *repo) UserByTokenHash(ctx context.Context, hash string) (*User, error) 
 	if !u.IsActive {
 		return nil, ErrUserInactive
 	}
+	u.Scopes = splitScopes(scopes)
 	_, _ = r.db.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = ? WHERE id = ?`, time.Now().UnixMilli(), tokenID)
 	return u, nil
+}
+
+func (r *repo) CreateOrgToken(ctx context.Context, t OrgToken, hash string) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO org_tokens (id, name, token_hash, scopes, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		t.ID, t.Name, hash, joinScopes(t.Scopes), nullIfEmpty(t.CreatedBy), t.CreatedAt.UnixMilli())
+	return err
+}
+
+func (r *repo) ListOrgTokens(ctx context.Context) ([]OrgToken, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id, name, scopes, COALESCE(created_by, ''), created_at, last_used_at FROM org_tokens
+		 ORDER BY created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []OrgToken
+	for rows.Next() {
+		var t OrgToken
+		var scopes string
+		var createdMS int64
+		var lastMS sql.NullInt64
+		if err := rows.Scan(&t.ID, &t.Name, &scopes, &t.CreatedBy, &createdMS, &lastMS); err != nil {
+			return nil, err
+		}
+		t.Scopes = splitScopes(scopes)
+		t.CreatedAt = time.UnixMilli(createdMS)
+		if lastMS.Valid {
+			ts := time.UnixMilli(lastMS.Int64)
+			t.LastUsedAt = &ts
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (r *repo) DeleteOrgToken(ctx context.Context, id string) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM org_tokens WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrTokenNotFound
+	}
+	return nil
+}
+
+// OrgTokenByHash resolves an org token from its hash and stamps last_used_at.
+func (r *repo) OrgTokenByHash(ctx context.Context, hash string) (*OrgToken, error) {
+	var t OrgToken
+	var scopes string
+	var createdMS int64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id, name, scopes, COALESCE(created_by, ''), created_at FROM org_tokens WHERE token_hash = ?`, hash).
+		Scan(&t.ID, &t.Name, &scopes, &t.CreatedBy, &createdMS)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrTokenNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	t.Scopes = splitScopes(scopes)
+	t.CreatedAt = time.UnixMilli(createdMS)
+	_, _ = r.db.ExecContext(ctx, `UPDATE org_tokens SET last_used_at = ? WHERE id = ?`, time.Now().UnixMilli(), t.ID)
+	return &t, nil
 }
 
 func (r *repo) CreateSession(ctx context.Context, s Session) error {

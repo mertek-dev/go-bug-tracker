@@ -20,10 +20,12 @@ import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects/index'
 import { Route as AppDashboardIndexRouteImport } from './routes/_app/dashboard/index'
+import { Route as AppSettingsTokensRouteImport } from './routes/_app/settings/tokens'
 import { Route as AppSettingsTeamsRouteImport } from './routes/_app/settings/teams'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings/security'
 import { Route as AppSettingsProfileRouteImport } from './routes/_app/settings/profile'
 import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/settings/organization'
+import { Route as AppSettingsOrgTokensRouteImport } from './routes/_app/settings/org-tokens'
 import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/members'
 import { Route as AppSettingsAuditRouteImport } from './routes/_app/settings/audit'
 import { Route as AppProjectsNewRouteImport } from './routes/_app/projects/new'
@@ -97,6 +99,11 @@ const AppDashboardIndexRoute = AppDashboardIndexRouteImport.update({
   path: '/dashboard/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsTokensRoute = AppSettingsTokensRouteImport.update({
+  id: '/tokens',
+  path: '/tokens',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
 const AppSettingsTeamsRoute = AppSettingsTeamsRouteImport.update({
   id: '/teams',
   path: '/teams',
@@ -115,6 +122,11 @@ const AppSettingsProfileRoute = AppSettingsProfileRouteImport.update({
 const AppSettingsOrganizationRoute = AppSettingsOrganizationRouteImport.update({
   id: '/organization',
   path: '/organization',
+  getParentRoute: () => AppSettingsRoute,
+} as any)
+const AppSettingsOrgTokensRoute = AppSettingsOrgTokensRouteImport.update({
+  id: '/org-tokens',
+  path: '/org-tokens',
   getParentRoute: () => AppSettingsRoute,
 } as any)
 const AppSettingsMembersRoute = AppSettingsMembersRouteImport.update({
@@ -234,10 +246,12 @@ export interface FileRoutesByFullPath {
   '/projects/new': typeof AppProjectsNewRoute
   '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/members': typeof AppSettingsMembersRoute
+  '/settings/org-tokens': typeof AppSettingsOrgTokensRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/settings/profile': typeof AppSettingsProfileRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/teams': typeof AppSettingsTeamsRoute
+  '/settings/tokens': typeof AppSettingsTokensRoute
   '/dashboard/': typeof AppDashboardIndexRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
@@ -267,10 +281,12 @@ export interface FileRoutesByTo {
   '/projects/new': typeof AppProjectsNewRoute
   '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/members': typeof AppSettingsMembersRoute
+  '/settings/org-tokens': typeof AppSettingsOrgTokensRoute
   '/settings/organization': typeof AppSettingsOrganizationRoute
   '/settings/profile': typeof AppSettingsProfileRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/settings/teams': typeof AppSettingsTeamsRoute
+  '/settings/tokens': typeof AppSettingsTokensRoute
   '/dashboard': typeof AppDashboardIndexRoute
   '/projects': typeof AppProjectsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
@@ -303,10 +319,12 @@ export interface FileRoutesById {
   '/_app/projects/new': typeof AppProjectsNewRoute
   '/_app/settings/audit': typeof AppSettingsAuditRoute
   '/_app/settings/members': typeof AppSettingsMembersRoute
+  '/_app/settings/org-tokens': typeof AppSettingsOrgTokensRoute
   '/_app/settings/organization': typeof AppSettingsOrganizationRoute
   '/_app/settings/profile': typeof AppSettingsProfileRoute
   '/_app/settings/security': typeof AppSettingsSecurityRoute
   '/_app/settings/teams': typeof AppSettingsTeamsRoute
+  '/_app/settings/tokens': typeof AppSettingsTokensRoute
   '/_app/dashboard/': typeof AppDashboardIndexRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
@@ -339,10 +357,12 @@ export interface FileRouteTypes {
     | '/projects/new'
     | '/settings/audit'
     | '/settings/members'
+    | '/settings/org-tokens'
     | '/settings/organization'
     | '/settings/profile'
     | '/settings/security'
     | '/settings/teams'
+    | '/settings/tokens'
     | '/dashboard/'
     | '/projects/'
     | '/settings/'
@@ -372,10 +392,12 @@ export interface FileRouteTypes {
     | '/projects/new'
     | '/settings/audit'
     | '/settings/members'
+    | '/settings/org-tokens'
     | '/settings/organization'
     | '/settings/profile'
     | '/settings/security'
     | '/settings/teams'
+    | '/settings/tokens'
     | '/dashboard'
     | '/projects'
     | '/settings'
@@ -407,10 +429,12 @@ export interface FileRouteTypes {
     | '/_app/projects/new'
     | '/_app/settings/audit'
     | '/_app/settings/members'
+    | '/_app/settings/org-tokens'
     | '/_app/settings/organization'
     | '/_app/settings/profile'
     | '/_app/settings/security'
     | '/_app/settings/teams'
+    | '/_app/settings/tokens'
     | '/_app/dashboard/'
     | '/_app/projects/'
     | '/_app/settings/'
@@ -519,6 +543,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDashboardIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/tokens': {
+      id: '/_app/settings/tokens'
+      path: '/tokens'
+      fullPath: '/settings/tokens'
+      preLoaderRoute: typeof AppSettingsTokensRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
     '/_app/settings/teams': {
       id: '/_app/settings/teams'
       path: '/teams'
@@ -545,6 +576,13 @@ declare module '@tanstack/react-router' {
       path: '/organization'
       fullPath: '/settings/organization'
       preLoaderRoute: typeof AppSettingsOrganizationRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/org-tokens': {
+      id: '/_app/settings/org-tokens'
+      path: '/org-tokens'
+      fullPath: '/settings/org-tokens'
+      preLoaderRoute: typeof AppSettingsOrgTokensRouteImport
       parentRoute: typeof AppSettingsRoute
     }
     '/_app/settings/members': {
@@ -679,20 +717,24 @@ declare module '@tanstack/react-router' {
 interface AppSettingsRouteChildren {
   AppSettingsAuditRoute: typeof AppSettingsAuditRoute
   AppSettingsMembersRoute: typeof AppSettingsMembersRoute
+  AppSettingsOrgTokensRoute: typeof AppSettingsOrgTokensRoute
   AppSettingsOrganizationRoute: typeof AppSettingsOrganizationRoute
   AppSettingsProfileRoute: typeof AppSettingsProfileRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
   AppSettingsTeamsRoute: typeof AppSettingsTeamsRoute
+  AppSettingsTokensRoute: typeof AppSettingsTokensRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
 }
 
 const AppSettingsRouteChildren: AppSettingsRouteChildren = {
   AppSettingsAuditRoute: AppSettingsAuditRoute,
   AppSettingsMembersRoute: AppSettingsMembersRoute,
+  AppSettingsOrgTokensRoute: AppSettingsOrgTokensRoute,
   AppSettingsOrganizationRoute: AppSettingsOrganizationRoute,
   AppSettingsProfileRoute: AppSettingsProfileRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
   AppSettingsTeamsRoute: AppSettingsTeamsRoute,
+  AppSettingsTokensRoute: AppSettingsTokensRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
 }
 

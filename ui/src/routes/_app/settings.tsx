@@ -41,8 +41,13 @@ function SettingsLayout() {
 					to="/settings/security"
 					label={m.settings_nav_security()}
 				/>
+				<SettingsTab to="/settings/tokens" label={m.settings_nav_tokens()} />
 				{isAdmin ? (
 					<>
+						<SettingsTab
+							to="/settings/org-tokens"
+							label={m.settings_nav_org_tokens()}
+						/>
 						<SettingsTab
 							to="/settings/members"
 							label={m.settings_nav_members()}

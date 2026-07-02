@@ -1,0 +1,11 @@
+-- Permission scopes for API tokens (personal + organization). Stored as a
+-- comma-separated list of Sentry-style scope strings (e.g. "event:read,
+-- project:releases"). An EMPTY string means "unrestricted" — this preserves the
+-- prior behavior for tokens minted before scopes existed, which acted as full
+-- (admin-equivalent for org tokens, user-equivalent for personal) principals.
+-- Scopes only ever narrow a bearer principal; session logins are governed by
+-- role, not scopes.
+--
+-- api_tokens already carries a `scopes` column (defined in 0001 but unused until
+-- now), so only org_tokens needs the new column here.
+ALTER TABLE org_tokens ADD COLUMN scopes TEXT NOT NULL DEFAULT '';

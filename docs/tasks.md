@@ -613,3 +613,50 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   The nav bar is a solid `bg-card` surface and the active chip a filled `bg-primary` pill for contrast
   against the gray canvas. New i18n (en/vi). Gates green; headless-verified desktop light+dark (full +
   scrolled/sticky, scroll-spy) + mobile.
+
+## Phase 17 — API token management pages (Personal + Organization) ☑
+- [x] **Personal tokens** page: promoted the personal access tokens (`api_tokens`, `/account/tokens`,
+  Bearer→user) out of the Security page into a dedicated `/settings/tokens` page — create (name) →
+  shown-once value with **copy-to-clipboard**, list (name, created, last used), revoke. Shared
+  `TokenManager` component powers both token pages.
+- [x] **Organization tokens** (NEW, admin-only): org-scoped tokens not tied to a user, for
+  CI/automation. Migration `0045_org_tokens` (id, name, token_hash UNIQUE, created_by, created_at,
+  last_used_at); `auth` gained `OrgToken` + `CreateOrgToken`/`ListOrgTokens`/`RevokeOrgToken`;
+  **`AuthenticateToken` now resolves personal → org tokens**: an org bearer token authenticates as a
+  synthetic admin principal (`User.ID = "orgtok:"+id`, audited by token id; a valid personal token for
+  an inactive user is still rejected rather than falling through). Admin-only routes `/org-tokens` +
+  `/settings/org-tokens` page + settings sub-nav tab (admin).
+- [x] **CSRF skip for Bearer**: the `/api/_` CSRF middleware now skips `Authorization: Bearer`
+  requests (header auth isn't CSRF-vulnerable) so token clients can POST/PATCH/DELETE — org tokens are
+  useless for CI otherwise.
+- [x] tests (auth service create/list/revoke + Bearer dual-resolution + inactive-user rejection) +
+  OpenAPI (`/org-tokens` + `OrgToken` schema) + i18n (en/vi). **E2E-verified**: org token → admin
+  `GET /members` 200; personal token → `GET /auth/me`; garbage → 401; both pages screenshot-verified.
+- [x] **CSRF skip for Bearer**: the `/api/_` CSRF middleware skips `Authorization: Bearer` requests
+  (header auth isn't CSRF-vulnerable) so token clients can POST/PATCH/DELETE.
+
+### Phase 17.1 — Token permission scopes + create dialog ☑
+- [x] **Scopes** (Sentry-style): both token types now carry permission scopes (migration
+  `0046_token_scopes` adds `org_tokens.scopes`; `api_tokens.scopes` already existed from 0001). Catalog
+  in `internal/auth/scopes.go`: `event:{read,write,admin}`, `project:{read,write,admin,releases}`,
+  `org:{read,write,admin}` with transitive implication (admin ⊃ write ⊃ read; project:write also grants
+  project:releases). `HasAnyScope` treats an **empty scope set as unrestricted** — legacy tokens and
+  session logins are unaffected (back-compat).
+- [x] **Enforcement is bearer-only** (`scope`/`scopeMethod` middleware; session/role governs cookie
+  auth). Reads gated at group level, writes per-route: `/issues` event:*, merge → event:admin;
+  `/projects` reads project:read + per-route writes (artifact upload → project:releases); `/releases`
+  writes → project:releases; `/org`,`/teams` org:*; `/members` org:read/org:admin. Scopes **only narrow**
+  — a token never exceeds its principal's role.
+- [x] **`denyBearer`**: account self-management (`/account/*`) and token administration (`/org-tokens`,
+  `/account/tokens`) are session-only, so a narrow token can't escalate by minting a broader one or
+  changing the owner's credentials.
+- [x] **Create dialog**: the inline create form became a modal `Dialog` with a grouped scope picker
+  (checkbox + verbatim scope string + description) and a name field; requires ≥1 scope. List rows show
+  scope `Badge`s (or "Full access" when unrestricted). Scopes plumbed through `api.ts`, `TokenManager`,
+  and a shared `tokenScopes.ts` catalog; OpenAPI gains a `TokenScope` enum + `scopes` on token schemas
+  and create bodies (token-mgmt paths marked session-only).
+- [x] tests (`scopes_test.go`: sanitize, hierarchy, round-trip persistence). **E2E-verified** (13
+  assertions): org:read reads members but can't write/read projects; project:read reads projects only;
+  org:admin implies org:read; empty scopes unrestricted; `denyBearer` blocks Bearer token-minting;
+  personal event:read hits `/auth/me` but is denied `/projects`; scopes persist in list payload; create
+  dialog + scope badges screenshot-verified (light).

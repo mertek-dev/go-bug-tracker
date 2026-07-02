@@ -146,14 +146,18 @@ func (s *Server) handleDisableTOTP(c *fiber.Ctx) error {
 // --- API tokens ---
 
 type tokenView struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	CreatedAt  string `json:"created_at"`
-	LastUsedAt string `json:"last_used_at,omitempty"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Scopes     []string `json:"scopes"`
+	CreatedAt  string   `json:"created_at"`
+	LastUsedAt string   `json:"last_used_at,omitempty"`
 }
 
 func toTokenView(t auth.APIToken) tokenView {
-	v := tokenView{ID: t.ID, Name: t.Name, CreatedAt: t.CreatedAt.UTC().Format(time.RFC3339)}
+	v := tokenView{ID: t.ID, Name: t.Name, Scopes: t.Scopes, CreatedAt: t.CreatedAt.UTC().Format(time.RFC3339)}
+	if v.Scopes == nil {
+		v.Scopes = []string{}
+	}
 	if t.LastUsedAt != nil {
 		v.LastUsedAt = t.LastUsedAt.UTC().Format(time.RFC3339)
 	}
@@ -174,12 +178,13 @@ func (s *Server) handleListTokens(c *fiber.Ctx) error {
 
 func (s *Server) handleCreateToken(c *fiber.Ctx) error {
 	var body struct {
-		Name string `json:"name"`
+		Name   string   `json:"name"`
+		Scopes []string `json:"scopes"`
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
 	}
-	raw, t, err := s.auth.CreateAPIToken(c.UserContext(), currentUser(c).ID, body.Name)
+	raw, t, err := s.auth.CreateAPIToken(c.UserContext(), currentUser(c).ID, body.Name, body.Scopes)
 	if err != nil {
 		return err
 	}
@@ -187,7 +192,7 @@ func (s *Server) handleCreateToken(c *fiber.Ctx) error {
 	v := toTokenView(*t)
 	s.recordAudit(c, "token.create", "api_token", v.ID, v.Name)
 	return created(c, fiber.Map{
-		"id": v.ID, "name": v.Name, "created_at": v.CreatedAt, "token": raw,
+		"id": v.ID, "name": v.Name, "scopes": v.Scopes, "created_at": v.CreatedAt, "token": raw,
 	})
 }
 

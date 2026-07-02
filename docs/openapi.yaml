@@ -413,7 +413,8 @@ paths:
     get:
       tags: [account]
       summary: List the current user's API tokens
-      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      description: Session-only — an API token cannot manage account tokens.
+      security: [{ sessionCookie: [] }]
       responses:
         "200":
           description: OK
@@ -426,11 +427,19 @@ paths:
     post:
       tags: [account]
       summary: Create an API token — returns the raw value once
-      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      description: Session-only — an API token cannot mint further tokens.
+      security: [{ sessionCookie: [] }]
       requestBody:
         content:
           application/json:
-            schema: { type: object, properties: { name: { type: string } } }
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                scopes:
+                  type: array
+                  items: { $ref: "#/components/schemas/TokenScope" }
+                  description: Permission scopes; empty/omitted means unrestricted.
       responses:
         "201":
           description: Created
@@ -450,10 +459,75 @@ paths:
     delete:
       tags: [account]
       summary: Revoke an API token
-      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      description: Session-only — an API token cannot manage account tokens.
+      security: [{ sessionCookie: [] }]
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
         "204": { description: Revoked }
+        "404": { $ref: "#/components/responses/Error" }
+
+  # ---------------- App API: organization auth tokens (admin) ----------------
+  /api/_/org-tokens:
+    get:
+      tags: [members]
+      summary: List organization auth tokens (admin)
+      description: >
+        Org-scoped bearer tokens for CI/automation, not tied to a user. Presented
+        as `Authorization: Bearer <token>` they authenticate as an admin-equivalent
+        principal, narrowed by their scopes. Token administration is session-only.
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/OrgToken" } }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [members]
+      summary: Create an organization auth token — returns the raw value once (admin)
+      description: Session-only — an API token cannot mint further tokens.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                scopes:
+                  type: array
+                  items: { $ref: "#/components/schemas/TokenScope" }
+                  description: Permission scopes; empty/omitted means unrestricted.
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - $ref: "#/components/schemas/OrgToken"
+                      - type: object
+                        properties:
+                          token: { type: string, description: "raw token, shown only once" }
+        "403": { $ref: "#/components/responses/Error" }
+
+  /api/_/org-tokens/{id}:
+    delete:
+      tags: [members]
+      summary: Revoke an organization auth token (admin)
+      description: Session-only — an API token cannot revoke tokens.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: Revoked }
+        "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
   # ---------------- App API: members + invitations (admin) ----------------
@@ -2510,11 +2584,40 @@ components:
         display_name: { type: string }
         role: { type: string, enum: [admin, member] }
         totp_enabled: { type: boolean }
+    TokenScope:
+      type: string
+      description: >
+        A permission scope restricting a bearer token. Higher scopes imply lower
+        ones (event:admin ⊃ event:write ⊃ event:read; project:admin ⊃
+        project:write ⊃ project:read; project:write also grants project:releases;
+        org:admin ⊃ org:write ⊃ org:read). An empty scope list means unrestricted
+        (equivalent to the owner). Scopes never elevate a principal beyond its role.
+      enum:
+        - event:read
+        - event:write
+        - event:admin
+        - project:read
+        - project:write
+        - project:admin
+        - project:releases
+        - org:read
+        - org:write
+        - org:admin
     APIToken:
       type: object
       properties:
         id: { type: string }
         name: { type: string }
+        scopes: { type: array, items: { $ref: "#/components/schemas/TokenScope" } }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time }
+    OrgToken:
+      type: object
+      description: An organization auth token (org-scoped, not tied to a user).
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scopes: { type: array, items: { $ref: "#/components/schemas/TokenScope" } }
         created_at: { type: string, format: date-time }
         last_used_at: { type: string, format: date-time }
     UserEnvelope:

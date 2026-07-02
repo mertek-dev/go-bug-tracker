@@ -345,99 +345,150 @@ func (s *Store) topIssues(ctx context.Context, projectID string, sinceMS, untilM
 	return out, rows.Err()
 }
 
+// topTxns returns the slowest transactions by p95 latency. Count and p95 are
+// computed in SQL via window functions, so we never materialize every duration
+// in Go memory (the previous version loaded the whole window into a map and
+// sorted it per render). The transactions table is already age-bounded by perf
+// retention. p95 uses the same linear interpolation as percentile(): with rank
+// r = 0.95·(cnt−1) over the sorted durations, it blends the two rows bracketing
+// r (rn = ⌊r⌋+1 and +2), which collapses to a single row when r is integral.
 func (s *Store) topTxns(ctx context.Context, projectID string, sinceMS int64, limit int) ([]TopTxn, error) {
 	c, a := projClause("project_id", projectID)
 	args := append([]any{}, a...)
-	args = append(args, float64(sinceMS))
+	args = append(args, float64(sinceMS), limit)
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT project_id, txn, COALESCE(op,''), duration_ms FROM transactions
-		 WHERE 1=1`+c+` AND start_ms >= ?`, args...)
+		`WITH ranked AS (
+			SELECT project_id, txn, COALESCE(op,'') AS op, duration_ms,
+			       ROW_NUMBER() OVER (PARTITION BY txn ORDER BY duration_ms) AS rn,
+			       COUNT(*)     OVER (PARTITION BY txn)                     AS cnt
+			FROM transactions
+			WHERE 1=1`+c+` AND start_ms >= ?
+		)
+		SELECT MIN(project_id) AS project_id, txn, MAX(op) AS op, cnt AS count,
+		       SUM(CASE WHEN rn = CAST(0.95*(cnt-1) AS INTEGER)+1
+		                THEN duration_ms * (1 - (0.95*(cnt-1) - CAST(0.95*(cnt-1) AS INTEGER))) ELSE 0 END)
+		     + SUM(CASE WHEN rn = CAST(0.95*(cnt-1) AS INTEGER)+2
+		                THEN duration_ms * (0.95*(cnt-1) - CAST(0.95*(cnt-1) AS INTEGER)) ELSE 0 END) AS p95
+		FROM ranked
+		GROUP BY txn, cnt
+		ORDER BY p95 DESC
+		LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	type acc struct {
-		project string
-		op      string
-		durs    []float64
-	}
-	byName := map[string]*acc{}
+	out := make([]TopTxn, 0, limit)
 	for rows.Next() {
-		var proj, name, op string
-		var dur float64
-		if err := rows.Scan(&proj, &name, &op, &dur); err != nil {
+		var t TopTxn
+		if err := rows.Scan(&t.ProjectID, &t.Transaction, &t.Op, &t.Count, &t.P95); err != nil {
 			return nil, err
 		}
-		a := byName[name]
-		if a == nil {
-			a = &acc{project: proj, op: op}
-			byName[name] = a
-		}
-		if op != "" {
-			a.op = op
-		}
-		a.durs = append(a.durs, dur)
+		out = append(out, t)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	out := make([]TopTxn, 0, len(byName))
-	for name, a := range byName {
-		sort.Float64s(a.durs)
-		out = append(out, TopTxn{
-			ProjectID: a.project, Transaction: name, Op: a.op,
-			Count: int64(len(a.durs)), P95: percentile(a.durs, 95),
-		})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].P95 > out[j].P95 })
-	if len(out) > limit {
-		out = out[:limit]
-	}
-	return out, nil
+	return out, rows.Err()
 }
 
+// perProject builds the global dashboard's per-project summary with a fixed
+// number of queries (one per aggregate table) rather than 3 queries per project
+// — the previous loop was O(projects) round-trips and dominated the overview at
+// scale. Each aggregate is grouped by project and merged into the ordered slice.
 func (s *Store) perProject(ctx context.Context, sinceMS, untilMS int64) ([]ProjectSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, name, slug FROM projects ORDER BY created_at ASC`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var metas []ProjectSummary
+	var out []ProjectSummary
 	for rows.Next() {
 		var ps ProjectSummary
 		if err := rows.Scan(&ps.ProjectID, &ps.Name, &ps.Slug); err != nil {
 			return nil, err
 		}
-		metas = append(metas, ps)
+		// Default to the "no session data" sentinel; the sessions query below
+		// overrides it for projects that have any.
+		ps.CrashFreeSessions = crashFreePct(0, 0)
+		out = append(out, ps)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	out := make([]ProjectSummary, 0, len(metas))
-	for _, ps := range metas {
-		id := ps.ProjectID
-		if err := s.db.QueryRowContext(ctx,
-			`SELECT COALESCE(SUM(count),0) FROM event_buckets
-			 WHERE scope='project' AND scope_id=? AND bucket_ts >= ? AND bucket_ts < ?`,
-			id, sinceMS, untilMS).Scan(&ps.Events); err != nil {
-			return nil, err
-		}
-		if err := s.db.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM issues WHERE project_id=? AND status='unresolved' AND last_seen >= ?`,
-			id, sinceMS).Scan(&ps.UnresolvedIssues); err != nil {
-			return nil, err
-		}
-		var sessions, crashed int64
-		if err := s.db.QueryRowContext(ctx,
-			`SELECT COALESCE(SUM(sessions),0), COALESCE(SUM(sessions_crashed),0)
-			 FROM session_aggregates WHERE project_id=? AND bucket_ts >= ? AND bucket_ts < ?`,
-			id, sinceMS/1000, untilMS/1000).Scan(&sessions, &crashed); err != nil {
-			return nil, err
-		}
-		ps.CrashFreeSessions = crashFreePct(sessions, crashed)
-		out = append(out, ps)
+	if len(out) == 0 {
+		return out, nil
+	}
+	idx := make(map[string]*ProjectSummary, len(out))
+	for i := range out {
+		idx[out[i].ProjectID] = &out[i]
+	}
+
+	// Events per project.
+	if err := s.groupRows(ctx,
+		`SELECT scope_id, COALESCE(SUM(count),0) FROM event_buckets
+		 WHERE scope='project' AND bucket_ts >= ? AND bucket_ts < ? GROUP BY scope_id`,
+		[]any{sinceMS, untilMS}, func(r *sql.Rows) error {
+			var id string
+			var n int64
+			if err := r.Scan(&id, &n); err != nil {
+				return err
+			}
+			if p := idx[id]; p != nil {
+				p.Events = n
+			}
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+
+	// Unresolved issues per project.
+	if err := s.groupRows(ctx,
+		`SELECT project_id, COUNT(*) FROM issues
+		 WHERE status='unresolved' AND last_seen >= ? GROUP BY project_id`,
+		[]any{sinceMS}, func(r *sql.Rows) error {
+			var id string
+			var n int64
+			if err := r.Scan(&id, &n); err != nil {
+				return err
+			}
+			if p := idx[id]; p != nil {
+				p.UnresolvedIssues = n
+			}
+			return nil
+		}); err != nil {
+		return nil, err
+	}
+
+	// Crash-free sessions per project (session_aggregates.bucket_ts is seconds).
+	if err := s.groupRows(ctx,
+		`SELECT project_id, COALESCE(SUM(sessions),0), COALESCE(SUM(sessions_crashed),0)
+		 FROM session_aggregates WHERE bucket_ts >= ? AND bucket_ts < ? GROUP BY project_id`,
+		[]any{sinceMS / 1000, untilMS / 1000}, func(r *sql.Rows) error {
+			var id string
+			var sessions, crashed int64
+			if err := r.Scan(&id, &sessions, &crashed); err != nil {
+				return err
+			}
+			if p := idx[id]; p != nil {
+				p.CrashFreeSessions = crashFreePct(sessions, crashed)
+			}
+			return nil
+		}); err != nil {
+		return nil, err
 	}
 	return out, nil
+}
+
+// groupRows runs a query and applies fn to each row, handling iteration cleanup.
+func (s *Store) groupRows(ctx context.Context, query string, args []any, fn func(*sql.Rows) error) error {
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := fn(rows); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
 
 // fillSlots turns a sparse {bucketStart: count} tally into a dense, ordered

@@ -77,10 +77,15 @@ These cause slow disk/query rot in any long-running install regardless of peak l
 - **`topTxns()` loads all rows + sorts p95 in memory** (no `LIMIT`). → pre-aggregate/bound.
 - **Issue table not virtualized** (`IssuesDataTable.tsx`) — renders every row; "Load more"
   accumulates unbounded DOM. → `@tanstack/react-virtual`.
-- **Issue alerts dispatched inline in digest** ([digest/job.go:92](../../internal/digest/job.go)) —
-  a slow SMTP send stalls the worker. → enqueue delivery (volume-spike alerts already are async).
-- **Missing composite indexes** for assignee/priority/substatus filters + the
-  `issue_tags`/`turning_points` EXISTS subqueries.
+- **Missing composite indexes** — mostly a non-issue on inspection: `issue_tags` EXISTS is already
+  covered by its PK `(issue_id, key, value)`, and adding `last_seen`-bearing filter indexes to
+  `issues` would amplify writes on the hottest table for marginal read gain. Only the
+  `turning_points (issue_id, kind, release)` index (regressed filter) was worth adding.
+
+Note: the earlier concern that **issue alerts block the digest on SMTP is inaccurate** —
+`alerts.Dispatch` enqueues a delivery *job* ([alerts.go:199](../../internal/alerts/alerts.go)); the
+digest only does bounded DB work for alerting issues, never a synchronous send. The real residual
+(a shared worker pool — see Tier 3) is milder.
 
 ---
 
@@ -91,6 +96,9 @@ These cause slow disk/query rot in any long-running install regardless of peak l
   (or Postgres partitions) decouples them from the metadata DB.
 - **Horizontal ingest + a real broker** — the DB-backed queue works single-node; multi-node needs a
   shared broker and stateless ingest.
+- **Kind-partitioned worker pools** — one pool + one mutex-serialized dequeue currently handles
+  digest/perf/profiles/monitors/deliveries together, so a run of slow external notification sends can
+  occupy slots that digest needs. Needs a kind-aware dequeue so notifications get their own pool.
 - **Per-project counter denormalization** — move the hot `projects` counters to bucketed rollups to
   kill the single-row write hotspot.
 
@@ -116,4 +124,12 @@ These cause slow disk/query rot in any long-running install regardless of peak l
   check with a 1h write grace); `sqlite.Open` enables incremental auto-vacuum on fresh DBs; new env
   knobs `HOUSEKEEPING_RETENTION_DAYS` / `BLOB_GC_INTERVAL_HOURS`. Covered by tests in
   `internal/retention` and `internal/storage/sqlite`.
-- Tier 2 / Tier 3: not started; Tier 3 tracked as the Postgres phase on the roadmap.
+- **Tier 2: largely done.** Global dashboard `perProject` is now a fixed number of grouped queries
+  (was 3×N round-trips); `topTxns` computes count + interpolated p95 in SQL via window functions (no
+  unbounded in-memory load/sort); the issue list uses **keyset pagination** for its stored-column
+  sorts (last_seen/first_seen/events/users), with offset retained for the computed sorts
+  (priority/trend); migration 0048 adds the `turning_points(issue_id, kind, release)` index. Issue
+  alerts were found already async (no change). **Remaining:** virtualize the issue-list table
+  (`@tanstack/react-virtual`) — deferred to a focused frontend pass; low urgency since the list is
+  paginated (50/page + load-more), so DOM growth is user-driven.
+- Tier 3: not started; tracked as the Postgres phase on the roadmap (+ kind-partitioned worker pools).

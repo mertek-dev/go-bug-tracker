@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS idx_turning_points_issue_kind_release;

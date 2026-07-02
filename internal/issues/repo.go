@@ -80,13 +80,27 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
+	// Stored-column sorts paginate by keyset (seek) so deep pages stay O(log n)
+	// instead of O(offset); the computed sorts (priority, trend) keep offset.
+	col := keysetCol(f.Sort)
+	useKeyset := col != ""
 	offset := 0
+	var seekVal int64
+	var seekID string
+	haveSeek := false
 	if f.Cursor != "" {
-		o, ok := decodeOffset(f.Cursor)
+		isKeyset, kv, kid, off, ok := decodeCursor(f.Cursor)
 		if !ok {
 			return nil, "", fmt.Errorf("invalid cursor")
 		}
-		offset = o
+		// Honor the cursor only when it matches the sort's pagination mode; a
+		// mismatch (sort changed mid-paging) safely restarts from the first page.
+		switch {
+		case useKeyset && isKeyset:
+			seekVal, seekID, haveSeek = kv, kid, true
+		case !useKeyset && !isKeyset:
+			offset = off
+		}
 	}
 
 	where := []string{"project_id = ?"}
@@ -146,13 +160,23 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 		}
 	}
 
+	// Keyset seek: rows strictly "after" the cursor row under `<col> DESC, id DESC`.
+	if haveSeek {
+		where = append(where, "("+col+" < ? OR ("+col+" = ? AND id < ?))")
+		args = append(args, seekVal, seekVal, seekID)
+	}
+
 	order := orderBy(f.Sort)
 	query := `SELECT ` + issueColumns + ` FROM issues WHERE ` + strings.Join(where, " AND ") +
-		` ORDER BY ` + order + ` LIMIT ? OFFSET ?`
+		` ORDER BY ` + order + ` LIMIT ?`
 	if f.Sort == SortTrend {
 		args = append(args, f.TrendWindowMS) // fills the `?` inside the ORDER BY subquery
 	}
-	args = append(args, limit+1, offset) // one extra row detects a next page
+	args = append(args, limit+1) // one extra row detects a next page
+	if !useKeyset {
+		query += ` OFFSET ?`
+		args = append(args, offset)
+	}
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -174,8 +198,13 @@ func (r *repo) List(ctx context.Context, projectID string, f ListFilter) ([]Issu
 
 	next := ""
 	if len(out) > limit {
-		next = encodeOffset(offset + limit)
 		out = out[:limit]
+		if useKeyset {
+			last := out[limit-1]
+			next = encodeKeyset(keyOf(last, col), last.ID)
+		} else {
+			next = encodeOffset(offset + limit)
+		}
 	}
 	return out, next, nil
 }
@@ -643,18 +672,70 @@ func sanitizeFTS(s string) string {
 	return b.String()
 }
 
+// keysetCol returns the stored int64 column a sort orders by (with `id` as the
+// unique tiebreaker), enabling keyset pagination. It returns "" for sorts whose
+// key isn't a plain stored column (priority's CASE rank, trend's subquery),
+// which fall back to offset pagination.
+func keysetCol(sort string) string {
+	switch sort {
+	case SortFirstSeen:
+		return "first_seen"
+	case SortEvents:
+		return "times_seen"
+	case SortUsers:
+		return "users_seen"
+	case SortTrend, SortPriority:
+		return ""
+	default:
+		return "last_seen"
+	}
+}
+
+// keyOf returns an issue's value for a keyset column (millis for time columns).
+func keyOf(i Issue, col string) int64 {
+	switch col {
+	case "first_seen":
+		return i.FirstSeen.UnixMilli()
+	case "times_seen":
+		return i.TimesSeen
+	case "users_seen":
+		return i.UsersSeen
+	default:
+		return i.LastSeen.UnixMilli()
+	}
+}
+
 func encodeOffset(offset int) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(offset)))
 }
 
-func decodeOffset(c string) (int, bool) {
+// encodeKeyset encodes a keyset cursor: the last row's sort-column value + id.
+func encodeKeyset(val int64, id string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte("k|" + strconv.FormatInt(val, 10) + "|" + id))
+}
+
+// decodeCursor decodes either cursor form. Returns (isKeyset, keyVal, keyID,
+// offset, ok). Keyset cursors are "k|<val>|<id>"; offset cursors are a number.
+func decodeCursor(c string) (bool, int64, string, int, bool) {
 	b, err := base64.RawURLEncoding.DecodeString(c)
 	if err != nil {
-		return 0, false
+		return false, 0, "", 0, false
 	}
-	n, err := strconv.Atoi(string(b))
+	s := string(b)
+	if rest, ok := strings.CutPrefix(s, "k|"); ok {
+		val, id, found := strings.Cut(rest, "|")
+		if !found {
+			return false, 0, "", 0, false
+		}
+		v, err := strconv.ParseInt(val, 10, 64)
+		if err != nil {
+			return false, 0, "", 0, false
+		}
+		return true, v, id, 0, true
+	}
+	n, err := strconv.Atoi(s)
 	if err != nil || n < 0 {
-		return 0, false
+		return false, 0, "", 0, false
 	}
-	return n, true
+	return false, 0, "", n, true
 }

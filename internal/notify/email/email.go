@@ -41,6 +41,7 @@ type Frame struct {
 // rendered output, so the same template serves a bare reset link and a
 // meta-rich issue alert alike.
 type Notification struct {
+	Locale      string    // message locale for static template labels (e.g. "vi")
 	Preheader   string    // hidden inbox-preview text
 	Heading     string    // card title, e.g. "Reset your password"
 	Body        string    // lead paragraph
@@ -64,11 +65,13 @@ var funcs = map[string]any{
 	"num":     formatInt,
 	"pct":     formatPct,
 	"ms":      formatMs,
+	"t":       T, // {{t $.Locale "key"}}
 }
 
 // Report is the content of a weekly digest email. Numbers cover the reported
 // week; CrashFree uses -1 for "no session data".
 type Report struct {
+	Locale    string // message locale for static template labels (e.g. "vi")
 	Preheader string
 	Heading   string
 	Period    string // human-readable range, e.g. "Jun 23 – Jun 30, 2026"

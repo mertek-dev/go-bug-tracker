@@ -1,23 +1,23 @@
 {{.Heading}}
 {{if .Period}}{{.Period}}
 {{end}}
-Errors:       {{num .Events}}
-Transactions: {{num .Transactions}}
-New issues:   {{num .NewIssues}}
-Unresolved:   {{num .Unresolved}}
-Crash-free:   {{pct .CrashFree}}
+{{t .Locale "report_errors"}}: {{num .Events}}
+{{t .Locale "report_transactions"}}: {{num .Transactions}}
+{{t .Locale "report_new_issues"}}: {{num .NewIssues}}
+{{t .Locale "report_unresolved_issues"}}: {{num .Unresolved}}
+{{t .Locale "report_crash_free"}}: {{pct .CrashFree}}
 {{if .Breakdown}}
-Issues breakdown:{{range .Breakdown}} {{.Label}}={{num .Count}} ({{.Pct}}%){{end}}
+{{t .Locale "report_issues_breakdown"}}:{{range .Breakdown}} {{.Label}}={{num .Count}} ({{.Pct}}%){{end}}
 {{end}}{{if .Volume}}
-Daily events:{{range .Volume}} {{.Label}}={{num .Count}}{{end}}
+{{t .Locale "report_daily_events"}}:{{range .Volume}} {{.Label}}={{num .Count}}{{end}}
 {{end}}{{if .Projects}}
-Projects:{{range .Projects}}
-  {{.Name}} — {{num .Events}} errors, {{num .Unresolved}} unresolved, {{pct .CrashFree}} crash-free{{end}}
+{{t .Locale "report_errors_by_project"}}:{{range .Projects}}
+  {{.Name}} — {{num .Events}} {{t $.Locale "report_legend_errors"}}, {{num .Unresolved}} {{t $.Locale "report_legend_unresolved"}}, {{pct .CrashFree}} {{t $.Locale "report_legend_crash_free"}}{{end}}
 {{end}}{{if .TopIssues}}
-Issues with the most errors:{{range .TopIssues}}
+{{t .Locale "report_top_issues"}}:{{range .TopIssues}}
   {{num .Count}}  {{.Title}}{{if .Level}} ({{.Level}}){{end}}{{end}}
 {{end}}{{if .TopTxns}}
-Slowest transactions (p95):{{range .TopTxns}}
+{{t .Locale "report_slowest_txns"}}:{{range .TopTxns}}
   {{ms .P95Ms}}  {{.Transaction}}{{if .Op}} ({{.Op}}){{end}}{{end}}
 {{end}}{{if .ButtonURL}}
 {{if .ButtonLabel}}{{.ButtonLabel}}: {{end}}{{.ButtonURL}}

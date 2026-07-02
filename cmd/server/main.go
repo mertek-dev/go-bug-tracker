@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -173,6 +174,27 @@ func run(args []string) error {
 		}
 		return emailsForUserIDs(ctx, ids)
 	}
+	// localesForEmails maps recipient emails to their preferred email language so
+	// alerts/reports/reset emails render per-recipient. Missing addresses (e.g. a
+	// channel targeting a non-member) are omitted → the default locale is used.
+	localesForEmails := func(ctx context.Context, emails []string) (map[string]string, error) {
+		users, err := authSvc.ListUsers(ctx)
+		if err != nil {
+			return nil, err
+		}
+		byEmail := make(map[string]string, len(users))
+		for _, u := range users {
+			byEmail[strings.ToLower(u.Email)] = u.Locale
+		}
+		out := make(map[string]string, len(emails))
+		for _, e := range emails {
+			key := strings.ToLower(e)
+			if l, ok := byEmail[key]; ok {
+				out[key] = l
+			}
+		}
+		return out, nil
+	}
 	alertProjectName := func(ctx context.Context, projectID string) (string, error) {
 		p, err := projectsSvc.Get(ctx, projectID)
 		if err != nil {
@@ -186,6 +208,7 @@ func run(args []string) error {
 		Sender:      alertSender,
 		BaseURL:     cfg.BaseURL,
 		ProjectName: alertProjectName,
+		Locales:     localesForEmails,
 		Logger:      logger,
 	})
 
@@ -209,6 +232,7 @@ func run(args []string) error {
 		UserEmails:          emailsForUserIDs,
 		TeamEmails:          emailsForTeamIDs,
 		ProjectName:         alertProjectName,
+		Locales:             localesForEmails,
 		SlackClientID:       cfg.SlackClientID,
 		SlackClientSecret:   cfg.SlackClientSecret,
 		SlackSigningSecret:  cfg.SlackSigningSecret,
@@ -308,6 +332,7 @@ func run(args []string) error {
 		Dashboards: dashboardsStore,
 		Sender:     alertSender,
 		Recipients: report.RecipientFunc(alertMembers),
+		Locales:    localesForEmails,
 		BaseURL:    cfg.BaseURL,
 		WeekStart:  cfg.ReportWeekStart,
 		Hour:       cfg.WeeklyReportHour,

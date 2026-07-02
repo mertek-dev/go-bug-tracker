@@ -14,12 +14,13 @@ type userView struct {
 	DisplayName string `json:"display_name"`
 	Role        string `json:"role"`
 	TOTPEnabled bool   `json:"totp_enabled"`
+	Locale      string `json:"locale"`
 }
 
 func toUserView(u *auth.User) userView {
 	return userView{
 		ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Role: u.Role,
-		TOTPEnabled: u.TOTPEnabled,
+		TOTPEnabled: u.TOTPEnabled, Locale: u.Locale,
 	}
 }
 
@@ -98,7 +99,7 @@ func (s *Server) handleForgotPassword(c *fiber.Ctx) error {
 		return err
 	}
 	if user != nil && token != "" {
-		s.notify.SendPasswordReset(c.UserContext(), user.Email, token)
+		s.notify.SendPasswordReset(c.UserContext(), user.Email, token, user.Locale)
 		s.recordAuditActor(c, user.ID, user.Email, "auth.password_reset_requested", "user", user.ID, "")
 	}
 	return ok(c, fiber.Map{"ok": true})

@@ -22,33 +22,33 @@
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
               <tr>
                 <td width="50%" style="padding:14px 16px;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:8px;vertical-align:top;">
-                  <div style="font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Errors</div>
+                  <div style="font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">{{t $.Locale "report_errors"}}</div>
                   <div style="font-size:26px;font-weight:700;color:#18181b;margin-top:2px;">{{num .Events}}</div>
                 </td>
                 <td width="8"></td>
                 <td width="50%" style="padding:14px 16px;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:8px;vertical-align:top;">
-                  <div style="font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Transactions</div>
+                  <div style="font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">{{t $.Locale "report_transactions"}}</div>
                   <div style="font-size:26px;font-weight:700;color:#18181b;margin-top:2px;">{{num .Transactions}}</div>
                 </td>
               </tr>
             </table>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">
               <tr>
-                <td style="padding:6px 0;font-size:13px;color:#71717a;">New issues</td>
+                <td style="padding:6px 0;font-size:13px;color:#71717a;">{{t $.Locale "report_new_issues"}}</td>
                 <td align="right" style="padding:6px 0;font-size:13px;color:#18181b;font-weight:600;">{{num .NewIssues}}</td>
               </tr>
               <tr>
-                <td style="padding:6px 0;font-size:13px;color:#71717a;border-top:1px solid #f4f4f5;">Unresolved issues</td>
+                <td style="padding:6px 0;font-size:13px;color:#71717a;border-top:1px solid #f4f4f5;">{{t $.Locale "report_unresolved_issues"}}</td>
                 <td align="right" style="padding:6px 0;font-size:13px;color:#18181b;font-weight:600;border-top:1px solid #f4f4f5;">{{num .Unresolved}}</td>
               </tr>
               <tr>
-                <td style="padding:6px 0;font-size:13px;color:#71717a;border-top:1px solid #f4f4f5;">Crash-free sessions</td>
+                <td style="padding:6px 0;font-size:13px;color:#71717a;border-top:1px solid #f4f4f5;">{{t $.Locale "report_crash_free"}}</td>
                 <td align="right" style="padding:6px 0;font-size:13px;color:#18181b;font-weight:600;border-top:1px solid #f4f4f5;">{{pct .CrashFree}}</td>
               </tr>
             </table>
 
             {{if .Breakdown}}
-            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Issues breakdown</div>
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">{{t $.Locale "report_issues_breakdown"}}</div>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;table-layout:fixed;border-radius:5px;overflow:hidden;">
               <tr>
                 {{range .Breakdown}}<td width="{{.Pct}}%" style="height:12px;background-color:{{.Color}};font-size:0;line-height:0;">&nbsp;</td>{{end}}
@@ -63,7 +63,7 @@
             {{end}}
 
             {{if .Volume}}
-            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Daily events</div>
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">{{t $.Locale "report_daily_events"}}</div>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;">
               <tr>
                 {{range .Volume}}<td valign="bottom" align="center" height="108" style="padding:0 3px;">
@@ -78,12 +78,12 @@
             {{end}}
 
             {{if .Projects}}
-            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Errors by project</div>
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">{{t $.Locale "report_errors_by_project"}}</div>
             {{range .Projects}}
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;font-size:13px;">
               <tr>
                 <td style="color:#18181b;">{{.Name}}</td>
-                <td align="right" style="color:#71717a;font-size:12px;">{{num .Events}} errors · {{num .Unresolved}} unresolved · {{pct .CrashFree}} crash-free</td>
+                <td align="right" style="color:#71717a;font-size:12px;">{{num .Events}} {{t $.Locale "report_legend_errors"}} · {{num .Unresolved}} {{t $.Locale "report_legend_unresolved"}} · {{pct .CrashFree}} {{t $.Locale "report_legend_crash_free"}}</td>
               </tr>
             </table>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:4px;"><tr>
@@ -97,7 +97,7 @@
             {{end}}
 
             {{if .TopIssues}}
-            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Issues with the most errors</div>
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">{{t $.Locale "report_top_issues"}}</div>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;font-size:13px;">
               {{range .TopIssues}}<tr>
                 <td style="padding:7px 0;border-top:1px solid #f4f4f5;">
@@ -110,7 +110,7 @@
             {{end}}
 
             {{if .TopTxns}}
-            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">Slowest transactions (p95)</div>
+            <div style="margin-top:24px;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:#71717a;font-weight:600;">{{t $.Locale "report_slowest_txns"}}</div>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;font-size:13px;">
               {{range .TopTxns}}<tr>
                 <td style="padding:7px 0;border-top:1px solid #f4f4f5;color:#18181b;">{{.Transaction}}{{if .Op}}<span style="color:#a1a1aa;"> · {{.Op}}</span>{{end}}</td>

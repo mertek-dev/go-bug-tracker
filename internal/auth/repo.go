@@ -26,7 +26,8 @@ type Repository interface {
 	GetUserByEmail(ctx context.Context, email string) (*User, error)
 	GetUserByID(ctx context.Context, id string) (*User, error)
 
-	UpdateProfile(ctx context.Context, id, displayName, email string) error
+	UpdateProfile(ctx context.Context, id, displayName, email, locale string) error
+	SetLocale(ctx context.Context, id, locale string) error
 	UpdatePassword(ctx context.Context, id, passwordHash string) error
 	SetTOTP(ctx context.Context, id, secret string, enabled bool) error
 	ReplaceRecoveryCodes(ctx context.Context, userID string, hashes []string) error
@@ -81,7 +82,7 @@ func (r *repo) CountUsers(ctx context.Context) (int, error) {
 
 func (r *repo) ListUsers(ctx context.Context) ([]User, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, email, password_hash, display_name, role, is_active, COALESCE(totp_secret, ''), totp_enabled, created_at
+		`SELECT id, email, password_hash, display_name, role, is_active, COALESCE(totp_secret, ''), totp_enabled, created_at, COALESCE(locale, 'en')
 		 FROM users WHERE is_active = 1 ORDER BY display_name, email`)
 	if err != nil {
 		return nil, err
@@ -92,7 +93,7 @@ func (r *repo) ListUsers(ctx context.Context) ([]User, error) {
 		var u User
 		var active, totpEnabled int
 		var createdMS int64
-		if err := rows.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.Role, &active, &u.TOTPSecret, &totpEnabled, &createdMS); err != nil {
+		if err := rows.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.Role, &active, &u.TOTPSecret, &totpEnabled, &createdMS, &u.Locale); err != nil {
 			return nil, err
 		}
 		u.IsActive = active != 0
@@ -113,13 +114,13 @@ func (r *repo) CreateUser(ctx context.Context, u User) error {
 
 func (r *repo) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	return r.scanUser(r.db.QueryRowContext(ctx,
-		`SELECT id, email, password_hash, display_name, role, is_active, COALESCE(totp_secret, ''), totp_enabled, created_at
+		`SELECT id, email, password_hash, display_name, role, is_active, COALESCE(totp_secret, ''), totp_enabled, created_at, COALESCE(locale, 'en')
 		 FROM users WHERE email = ?`, email))
 }
 
 func (r *repo) GetUserByID(ctx context.Context, id string) (*User, error) {
 	return r.scanUser(r.db.QueryRowContext(ctx,
-		`SELECT id, email, password_hash, display_name, role, is_active, COALESCE(totp_secret, ''), totp_enabled, created_at
+		`SELECT id, email, password_hash, display_name, role, is_active, COALESCE(totp_secret, ''), totp_enabled, created_at, COALESCE(locale, 'en')
 		 FROM users WHERE id = ?`, id))
 }
 
@@ -127,7 +128,7 @@ func (r *repo) scanUser(row *sql.Row) (*User, error) {
 	var u User
 	var active, totpEnabled int
 	var createdMS int64
-	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.Role, &active, &u.TOTPSecret, &totpEnabled, &createdMS)
+	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.Role, &active, &u.TOTPSecret, &totpEnabled, &createdMS, &u.Locale)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrUserNotFound
 	}
@@ -195,9 +196,20 @@ func (r *repo) DeleteRecoveryCodes(ctx context.Context, userID string) error {
 	return err
 }
 
-func (r *repo) UpdateProfile(ctx context.Context, id, displayName, email string) error {
+func (r *repo) SetLocale(ctx context.Context, id, locale string) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE users SET locale = ? WHERE id = ?`, locale, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrUserNotFound
+	}
+	return nil
+}
+
+func (r *repo) UpdateProfile(ctx context.Context, id, displayName, email, locale string) error {
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE users SET display_name = ?, email = ? WHERE id = ?`, displayName, email, id)
+		`UPDATE users SET display_name = ?, email = ?, locale = ? WHERE id = ?`, displayName, email, locale, id)
 	if err != nil {
 		return err
 	}

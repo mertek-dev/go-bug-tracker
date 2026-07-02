@@ -173,7 +173,7 @@ func (s *Service) sendSlack(ctx context.Context, ch Channel, ev Event) (string, 
 	}
 	payload := map[string]any{
 		"channel": cfg.ChannelID,
-		"text":    subjectFor(ev, s.projectNameOr(ctx, ev.ProjectID)),
+		"text":    subjectFor(ev, s.projectNameOr(ctx, ev.ProjectID), ""),
 		"blocks":  s.buildSlackBlocks(ev),
 	}
 	body, _ := json.Marshal(payload)
@@ -205,7 +205,7 @@ func (s *Service) sendSlack(ctx context.Context, ch Channel, ev Event) (string, 
 // buildSlackBlocks renders a Block Kit message. Issue triggers add an actions
 // block (Resolve / Ignore / View); the button value carries projectID|issueID.
 func (s *Service) buildSlackBlocks(ev Event) []map[string]any {
-	header := subjectFor(ev, s.projectNameOr(context.Background(), ev.ProjectID))
+	header := subjectFor(ev, s.projectNameOr(context.Background(), ev.ProjectID), "")
 	blocks := []map[string]any{
 		{
 			"type": "section",

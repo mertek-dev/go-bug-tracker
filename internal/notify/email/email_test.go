@@ -81,6 +81,46 @@ func TestRenderExceptionAndTags(t *testing.T) {
 	}
 }
 
+func TestRenderLocalizedVietnamese(t *testing.T) {
+	// Alert notification in Vietnamese: static template labels come from the catalog.
+	html, _, err := Render(Notification{
+		Locale:         "vi",
+		Heading:        "Sự cố mới trong Checkout",
+		Body:           "boom",
+		ExceptionType:  "KeyError",
+		Frames:         []Frame{{Function: "f", Location: "a.py:1", InApp: true}},
+		Tags:           []MetaRow{{Label: "region", Value: "eu"}},
+		ExceptionValue: "x",
+	})
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	for _, want := range []string{"Ngoại lệ", "Thẻ", "hệ thống tự lưu trữ"} { // exception, tags, footer
+		if !strings.Contains(html, want) {
+			t.Errorf("vi alert html missing %q", want)
+		}
+	}
+	if strings.Contains(html, "self-hosted error") { // English footer must not leak
+		t.Error("vi alert html still has English footer")
+	}
+
+	// Weekly report in Vietnamese.
+	rhtml, _, err := RenderReport(Report{
+		Locale: "vi", Heading: "Báo cáo hàng tuần", Events: 5, Transactions: 9,
+		Breakdown: []ReportSegment{{Label: "Mới", Count: 5, Pct: 100, Color: "#6366f1"}},
+		Volume:    []ReportBar{{Label: "Mon", Count: 5, HeightPx: 90, Color: "#6366f1"}},
+		Projects:  []ReportProject{{Name: "P", Events: 5, Unresolved: 1, CrashFree: 99, BarPct: 100, Color: "#6366f1"}},
+	})
+	if err != nil {
+		t.Fatalf("RenderReport: %v", err)
+	}
+	for _, want := range []string{"Lỗi", "Giao dịch", "Phân loại sự cố", "Sự kiện theo ngày", "Lỗi theo dự án"} {
+		if !strings.Contains(rhtml, want) {
+			t.Errorf("vi report html missing %q", want)
+		}
+	}
+}
+
 func TestRenderEscapesUserContent(t *testing.T) {
 	html, _, err := Render(Notification{
 		Heading: "Alert",
@@ -192,4 +232,39 @@ func TestRenderPreview(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "weekly_report.html"), []byte(reportHTML), 0o644); err != nil {
 		t.Fatalf("write report: %v", err)
 	}
+
+	// Vietnamese variants (localized labels + Go-built headings/segments).
+	viAlert, _, _ := Render(Notification{
+		Locale: "vi", Heading: "Sự cố mới trong Checkout Service",
+		Body:          "PaymentGatewayError: gateway 502 from stripe upstream",
+		Meta:          []MetaRow{{Label: T("vi", "meta_environment"), Value: "production"}, {Label: T("vi", "meta_level"), Value: "error"}, {Label: T("vi", "meta_user"), Value: "vip@example.com"}},
+		ExceptionType: "PaymentGatewayError", ExceptionValue: "gateway 502 from stripe upstream",
+		Frames:      []Frame{{Function: "charge", Location: "gateway/stripe.py:63", InApp: true}, {Function: "main", Location: "app.py:10"}},
+		Tags:        []MetaRow{{Label: "region", Value: "eu-west"}, {Label: "payment_provider", Value: "stripe"}},
+		ButtonLabel: T("vi", "btn_view_issue"), ButtonURL: "https://bt.example.com/i/1",
+	})
+	_ = os.WriteFile(filepath.Join(dir, "issue_alert_vi.html"), []byte(viAlert), 0o644)
+
+	viReport, _, _ := RenderReport(Report{
+		Locale: "vi", Heading: T("vi", "report_title"), Period: "Jun 23 – Jun 29, 2026",
+		Events: 1234, Transactions: 45678, NewIssues: 18, Unresolved: 42, CrashFree: 97.4,
+		Breakdown: []ReportSegment{
+			{Label: T("vi", "seg_new"), Count: 18, Pct: 9, Color: "#6366f1"},
+			{Label: T("vi", "seg_ongoing"), Count: 96, Pct: 48, Color: "#f59e0b"},
+			{Label: T("vi", "seg_resolved"), Count: 74, Pct: 37, Color: "#22c55e"},
+			{Label: T("vi", "seg_ignored"), Count: 12, Pct: 6, Color: "#a1a1aa"},
+		},
+		Volume: []ReportBar{
+			{Label: "Mon", Count: 120, HeightPx: 43, Color: "#6366f1"}, {Label: "Tue", Count: 250, HeightPx: 90, Color: "#8b5cf6"},
+			{Label: "Wed", Count: 90, HeightPx: 32, Color: "#0ea5e9"},
+		},
+		Projects: []ReportProject{
+			{Name: "Checkout Service", Events: 900, Unresolved: 20, CrashFree: 96.1, BarPct: 100, Color: "#6366f1"},
+			{Name: "Web App", Events: 300, Unresolved: 15, CrashFree: 99.2, BarPct: 33, Color: "#8b5cf6"},
+		},
+		TopIssues:   []ReportIssue{{Title: "KeyError: 'shipping_address'", Level: "error", Count: 412}},
+		TopTxns:     []ReportTxn{{Transaction: "GET /api/orders", Op: "http.server", P95Ms: 1240}},
+		ButtonLabel: T("vi", "btn_open_dashboard"), ButtonURL: "https://bt.example.com/dashboard",
+	})
+	_ = os.WriteFile(filepath.Join(dir, "weekly_report_vi.html"), []byte(viReport), 0o644)
 }

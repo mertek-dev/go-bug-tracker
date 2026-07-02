@@ -55,6 +55,7 @@ func (s *Server) registerAPIRoutes(app *fiber.App) {
 	// to change the owner's credentials/2FA or mint further tokens (escalation).
 	acct := api.Group("/account", s.requireAuth, s.denyBearer)
 	acct.Patch("/profile", s.handleUpdateProfile)
+	acct.Post("/locale", s.handleSetLocale)
 	acct.Post("/password", s.handleChangePassword)
 	acct.Get("/sessions", s.handleListSessions)
 	acct.Delete("/sessions/:id", s.handleRevokeSession)

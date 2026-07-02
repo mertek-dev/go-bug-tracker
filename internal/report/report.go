@@ -48,7 +48,7 @@ func paletteColor(i int) string {
 // nonzero buckets and normalizing their percentages to sum to exactly 100 (the
 // last kept segment absorbs any rounding remainder). Each bucket has a fixed,
 // semantic color. Returns nil when there are no issues in the window.
-func segments(bd dashboards.Breakdown) []email.ReportSegment {
+func segments(bd dashboards.Breakdown, locale string) []email.ReportSegment {
 	if bd.Total <= 0 {
 		return nil
 	}
@@ -57,10 +57,10 @@ func segments(bd dashboards.Breakdown) []email.ReportSegment {
 		count int64
 		color string
 	}{
-		{"New", bd.New, "#6366f1"},           // indigo
-		{"Ongoing", bd.Ongoing, "#f59e0b"},   // amber
-		{"Resolved", bd.Resolved, "#22c55e"}, // green
-		{"Ignored", bd.Ignored, "#a1a1aa"},   // gray
+		{email.T(locale, "seg_new"), bd.New, "#6366f1"},           // indigo
+		{email.T(locale, "seg_ongoing"), bd.Ongoing, "#f59e0b"},   // amber
+		{email.T(locale, "seg_resolved"), bd.Resolved, "#22c55e"}, // green
+		{email.T(locale, "seg_ignored"), bd.Ignored, "#a1a1aa"},   // gray
 	}
 	var out []email.ReportSegment
 	for _, d := range defs {
@@ -87,6 +87,10 @@ func segments(bd dashboards.Breakdown) []email.ReportSegment {
 // RecipientFunc resolves the addresses that receive the report (active members).
 type RecipientFunc func(ctx context.Context) ([]string, error)
 
+// LocaleFunc resolves the preferred email locale for a set of recipient emails
+// (lowercased email → locale). Nil → every recipient gets the default locale.
+type LocaleFunc func(ctx context.Context, emails []string) (map[string]string, error)
+
 // Overviewer computes the dashboard aggregates for a window. *dashboards.Store
 // satisfies it; the seam keeps the report logic unit-testable without a DB.
 type Overviewer interface {
@@ -100,6 +104,7 @@ type Config struct {
 	Dashboards Overviewer
 	Sender     notify.Sender
 	Recipients RecipientFunc
+	Locales    LocaleFunc
 	BaseURL    string
 	WeekStart  time.Weekday
 	Hour       int           // hour-of-day (0–23, server local) to send on the week-start day
@@ -114,6 +119,7 @@ type Service struct {
 	dash       Overviewer
 	sender     notify.Sender
 	recipients RecipientFunc
+	locales    LocaleFunc
 	baseURL    string
 	weekStart  time.Weekday
 	hour       int
@@ -138,7 +144,7 @@ func NewService(cfg Config) *Service {
 	}
 	return &Service{
 		db: cfg.DB, dash: cfg.Dashboards, sender: cfg.Sender, recipients: cfg.Recipients,
-		baseURL: cfg.BaseURL, weekStart: cfg.WeekStart, hour: hour,
+		locales: cfg.Locales, baseURL: cfg.BaseURL, weekStart: cfg.WeekStart, hour: hour,
 		enabled: cfg.Enabled, interval: interval, log: log,
 	}
 }
@@ -222,27 +228,44 @@ func (s *Service) BuildAndSend(ctx context.Context, start, end time.Time) (bool,
 		bd = dashboards.Breakdown{}
 	}
 
-	rep := s.buildReport(ov, bd, start, end)
-	html, text, err := email.RenderReport(rep)
-	if err != nil {
-		return false, err
+	// Localize per recipient: group by preferred language, render + send per group.
+	var localeByEmail map[string]string
+	if s.locales != nil {
+		if m, err := s.locales(ctx, to); err != nil {
+			s.log.Warn("report: locale lookup failed; using default", "err", err)
+		} else {
+			localeByEmail = m
+		}
 	}
-	subject := fmt.Sprintf("Weekly report — %s (%d errors)", rep.Period, ov.Summary.Events)
-	if err := s.sender.Send(ctx, to, notify.Message{Subject: subject, HTML: html, Text: text}); err != nil {
-		return false, err
+	period := periodLabel(start, end)
+	for locale, group := range email.GroupByLocale(to, localeByEmail) {
+		rep := s.buildReport(ov, bd, start, end, locale)
+		html, text, err := email.RenderReport(rep)
+		if err != nil {
+			return false, err
+		}
+		subject := email.Tf(locale, "subj_weekly", period, ov.Summary.Events)
+		if err := s.sender.Send(ctx, group, notify.Message{Subject: subject, HTML: html, Text: text}); err != nil {
+			return false, err
+		}
 	}
 	s.log.Info("report: weekly email sent", "recipients", len(to), "events", ov.Summary.Events)
 	return true, nil
 }
 
-// buildReport maps a dashboard Overview + issue breakdown onto the email report.
-func (s *Service) buildReport(ov *dashboards.Overview, bd dashboards.Breakdown, start, end time.Time) email.Report {
+// periodLabel renders the human-readable inclusive date range for the window.
+func periodLabel(start, end time.Time) string {
 	lastDay := end.AddDate(0, 0, -1)
-	period := fmt.Sprintf("%s – %s", start.Format("Jan 2"), lastDay.Format("Jan 2, 2006"))
+	return fmt.Sprintf("%s – %s", start.Format("Jan 2"), lastDay.Format("Jan 2, 2006"))
+}
+
+// buildReport maps a dashboard Overview + issue breakdown onto the email report.
+func (s *Service) buildReport(ov *dashboards.Overview, bd dashboards.Breakdown, start, end time.Time, locale string) email.Report {
 	rep := email.Report{
-		Preheader:    fmt.Sprintf("%d errors, %d transactions this week", ov.Summary.Events, ov.Summary.Transactions),
-		Heading:      "Weekly report",
-		Period:       period,
+		Locale:       locale,
+		Preheader:    email.Tf(locale, "subj_weekly", periodLabel(start, end), ov.Summary.Events),
+		Heading:      email.T(locale, "report_title"),
+		Period:       periodLabel(start, end),
 		Events:       ov.Summary.Events,
 		Transactions: ov.Summary.Transactions,
 		NewIssues:    ov.Summary.NewIssues,
@@ -251,7 +274,7 @@ func (s *Service) buildReport(ov *dashboards.Overview, bd dashboards.Breakdown, 
 	}
 	// Issue-status stacked bar. Segments with a nonzero count are kept and their
 	// percentages are normalized to sum to exactly 100 (the last takes the remainder).
-	rep.Breakdown = segments(bd)
+	rep.Breakdown = segments(bd, locale)
 
 	// Daily event-volume column bar chart (heights scaled to the busiest day).
 	var maxDay int64
@@ -302,7 +325,7 @@ func (s *Service) buildReport(ov *dashboards.Overview, bd dashboards.Breakdown, 
 		rep.TopTxns = append(rep.TopTxns, email.ReportTxn{Transaction: t.Transaction, Op: t.Op, P95Ms: t.P95})
 	}
 	if s.baseURL != "" {
-		rep.ButtonLabel = "Open dashboard"
+		rep.ButtonLabel = email.T(locale, "btn_open_dashboard")
 		rep.ButtonURL = s.baseURL + "/dashboard"
 	}
 	return rep

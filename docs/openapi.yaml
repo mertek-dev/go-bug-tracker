@@ -266,6 +266,9 @@ paths:
               properties:
                 display_name: { type: string }
                 email: { type: string, format: email }
+                locale:
+                  type: string
+                  description: Preferred email language (e.g. "en", "vi"); unsupported values fall back to "en". Omit to leave unchanged.
       responses:
         "200":
           description: OK
@@ -274,6 +277,28 @@ paths:
               schema: { $ref: "#/components/schemas/UserEnvelope" }
         "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+
+  /api/_/account/locale:
+    post:
+      tags: [account]
+      summary: Set the current user's preferred email language
+      description: Persists the locale used for server-rendered emails (alerts, weekly report, password reset).
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [locale]
+              properties:
+                locale: { type: string, enum: [en, vi] }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserEnvelope" }
 
   /api/_/account/password:
     post:
@@ -2729,6 +2754,7 @@ components:
         display_name: { type: string }
         role: { type: string, enum: [admin, member] }
         totp_enabled: { type: boolean }
+        locale: { type: string, description: Preferred email language, e.g. "en" or "vi". }
     TokenScope:
       type: string
       description: >

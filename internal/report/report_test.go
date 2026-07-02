@@ -125,6 +125,32 @@ func TestBuildAndSendRendersReport(t *testing.T) {
 	}
 }
 
+func TestBuildAndSendLocalized(t *testing.T) {
+	ov := &dashboards.Overview{Summary: dashboards.Summary{Events: 10, Transactions: 20}}
+	bd := dashboards.Breakdown{New: 5, Total: 5}
+	sender := &capSender{}
+	svc := NewService(Config{
+		Dashboards: fakeOverview{ov: ov, bd: bd}, Sender: sender, Recipients: recipients("v@example.com"),
+		Locales: func(context.Context, []string) (map[string]string, error) {
+			return map[string]string{"v@example.com": "vi"}, nil
+		},
+		BaseURL: "https://bt.example.com", WeekStart: time.Monday, Hour: 9, Enabled: true,
+	})
+	sent, err := svc.BuildAndSend(context.Background(),
+		time.Date(2026, 6, 23, 0, 0, 0, 0, time.UTC), time.Date(2026, 6, 30, 0, 0, 0, 0, time.UTC))
+	if err != nil || !sent || sender.calls != 1 {
+		t.Fatalf("send: sent=%v calls=%d err=%v", sent, sender.calls, err)
+	}
+	if !strings.Contains(sender.msg.Subject, "Báo cáo hàng tuần —") {
+		t.Errorf("subject not localized: %q", sender.msg.Subject)
+	}
+	for _, want := range []string{"Báo cáo hàng tuần", "Lỗi", "Phân loại sự cố", "Mới"} {
+		if !strings.Contains(sender.msg.HTML, want) {
+			t.Errorf("vi report missing %q", want)
+		}
+	}
+}
+
 func TestWeekStartOnOrBefore(t *testing.T) {
 	// Wed 2026-07-01.
 	wed := time.Date(2026, 7, 1, 15, 0, 0, 0, time.UTC)

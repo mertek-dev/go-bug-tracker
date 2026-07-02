@@ -90,12 +90,17 @@ type RecipientFunc func(ctx context.Context) ([]string, error)
 // ProjectNameFunc resolves a project's display name for the message subject.
 type ProjectNameFunc func(ctx context.Context, projectID string) (string, error)
 
+// LocaleFunc resolves the preferred email locale for a set of recipient emails
+// (lowercased email → locale). Nil → every recipient gets the default locale.
+type LocaleFunc func(ctx context.Context, emails []string) (map[string]string, error)
+
 // Config wires a Service.
 type Config struct {
 	Sender      Sender
 	BaseURL     string
 	Recipients  RecipientFunc
 	ProjectName ProjectNameFunc
+	Locales     LocaleFunc
 	Logger      *slog.Logger
 }
 
@@ -105,6 +110,7 @@ type Service struct {
 	baseURL     string
 	recipients  RecipientFunc
 	projectName ProjectNameFunc
+	locales     LocaleFunc
 	log         *slog.Logger
 }
 
@@ -119,6 +125,7 @@ func NewService(cfg Config) *Service {
 		baseURL:     strings.TrimRight(cfg.BaseURL, "/"),
 		recipients:  cfg.Recipients,
 		projectName: cfg.ProjectName,
+		locales:     cfg.Locales,
 		log:         log,
 	}
 }
@@ -127,18 +134,19 @@ func NewService(cfg Config) *Service {
 // is transactional (one recipient) and best-effort: a delivery failure is logged
 // but never propagated. When no SMTP is configured the Sender logs the link,
 // which is the intended dev/self-hosted fallback.
-func (s *Service) SendPasswordReset(ctx context.Context, addr, token string) {
+func (s *Service) SendPasswordReset(ctx context.Context, addr, token, locale string) {
 	if s.sender == nil {
 		return
 	}
 	link := s.baseURL + "/reset-password?token=" + url.QueryEscape(token)
-	s.send(ctx, []string{addr}, "Reset your password", "password reset", email.Notification{
-		Preheader:   "Reset your password — the link expires in 1 hour.",
-		Heading:     "Reset your password",
-		Body:        "We received a request to reset the password for your account. Choose a new password using the button below.",
-		ButtonLabel: "Reset password",
+	s.send(ctx, []string{addr}, email.T(locale, "pwreset_subject"), "password reset", email.Notification{
+		Locale:      locale,
+		Preheader:   email.T(locale, "pwreset_preheader"),
+		Heading:     email.T(locale, "pwreset_heading"),
+		Body:        email.T(locale, "pwreset_body"),
+		ButtonLabel: email.T(locale, "btn_reset_password"),
 		ButtonURL:   link,
-		Footnote:    "This link expires in 1 hour and can be used once. If you didn't request a password reset, you can safely ignore this email.",
+		Footnote:    email.T(locale, "pwreset_footnote"),
 	})
 }
 
@@ -229,21 +237,28 @@ func (s *Service) MentionAlert(ctx context.Context, to []string, a Alert, byName
 	}
 	project := s.projectDisplay(ctx, a.ProjectID)
 	title := titleOr(a.Title)
-	who := byName
-	if who == "" {
-		who = "Someone"
+	var localeByEmail map[string]string
+	if s.locales != nil {
+		localeByEmail, _ = s.locales(ctx, to)
 	}
-	n := email.Notification{
-		Preheader: who + " mentioned you in " + project,
-		Heading:   who + " mentioned you",
-		Body:      title,
-		Meta:      []email.MetaRow{{Label: "Project", Value: project}},
+	for locale, group := range email.GroupByLocale(to, localeByEmail) {
+		who := byName
+		if who == "" {
+			who = email.T(locale, "mention_someone")
+		}
+		n := email.Notification{
+			Locale:    locale,
+			Preheader: email.Tf(locale, "fmt_mention_pre", who, project),
+			Heading:   email.Tf(locale, "fmt_mention_heading", who),
+			Body:      title,
+			Meta:      []email.MetaRow{{Label: email.T(locale, "meta_project"), Value: project}},
+		}
+		if a.IssueID != "" && s.baseURL != "" {
+			n.ButtonLabel = email.T(locale, "btn_view_issue")
+			n.ButtonURL = fmt.Sprintf("%s/projects/%s/issues/%s", s.baseURL, a.ProjectID, a.IssueID)
+		}
+		s.send(ctx, group, "["+project+"] "+email.Tf(locale, "fmt_mention_subject", who, title), "mention", n)
 	}
-	if a.IssueID != "" && s.baseURL != "" {
-		n.ButtonLabel = "View issue"
-		n.ButtonURL = fmt.Sprintf("%s/projects/%s/issues/%s", s.baseURL, a.ProjectID, a.IssueID)
-	}
-	s.send(ctx, to, fmt.Sprintf("[%s] %s mentioned you: %s", project, who, title), "mention", n)
 }
 
 // MonitorAlert formats and sends a monitor notification. Errors are logged, not returned.

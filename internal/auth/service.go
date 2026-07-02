@@ -124,8 +124,16 @@ func (s *Service) GetUser(ctx context.Context, id string) (*User, error) {
 	return s.repo.GetUserByID(ctx, id)
 }
 
-// UpdateProfile changes a user's display name and email.
-func (s *Service) UpdateProfile(ctx context.Context, id, displayName, email string) (*User, error) {
+// SetLocale changes only the user's preferred email language.
+func (s *Service) SetLocale(ctx context.Context, id, locale string) (*User, error) {
+	if err := s.repo.SetLocale(ctx, id, NormalizeLocale(locale)); err != nil {
+		return nil, err
+	}
+	return s.repo.GetUserByID(ctx, id)
+}
+
+// UpdateProfile changes a user's display name, email and preferred email language.
+func (s *Service) UpdateProfile(ctx context.Context, id, displayName, email, locale string) (*User, error) {
 	email = strings.TrimSpace(strings.ToLower(email))
 	if !strings.Contains(email, "@") {
 		return nil, ErrInvalidEmail
@@ -134,7 +142,8 @@ func (s *Service) UpdateProfile(ctx context.Context, id, displayName, email stri
 	if displayName == "" {
 		displayName = email
 	}
-	if err := s.repo.UpdateProfile(ctx, id, displayName, email); err != nil {
+	locale = NormalizeLocale(locale)
+	if err := s.repo.UpdateProfile(ctx, id, displayName, email, locale); err != nil {
 		if isUniqueViolation(err) {
 			return nil, ErrEmailTaken
 		}

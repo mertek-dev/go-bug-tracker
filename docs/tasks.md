@@ -741,3 +741,20 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   full content, per-bar colors), `weekStartOnOrBefore` (Monday/Sunday/boundary). **Verified**: the
   enriched alert email delivered through the live pipeline to Mailpit; report + alert emails rendered
   and screenshotted (light).
+
+## Phase 21 — Per-user email language (i18n emails) ☑
+- [x] Persist `users.locale` (migration 0051, default 'en'); `auth.NormalizeLocale` +
+  `SupportedLocales` (en, vi). Profile update carries an optional `locale` (pointer → omit leaves it
+  unchanged); new `POST /api/_/account/locale` sets it standalone. `toUserView` + OpenAPI updated.
+- [x] Server-side email catalog `internal/notify/email/i18n.go` (en + vi) with `T`/`Tf` + a `t`
+  template func and `GroupByLocale`. All email templates (notification + report + shared partials)
+  and every Go-built string (alert verbs/headings/meta/subjects, report title/segments/subject,
+  password-reset, mentions) are localized. Footer note removed; "Sentry" dropped from the footer.
+- [x] Emails render per recipient: alerts, weekly report, mentions group recipients by their stored
+  locale (`LocaleFunc` resolver wired from `cmd/server` via `ListUsers`) and render + send once per
+  language; password reset uses the target user's locale. Unknown/non-member addresses → default.
+- [x] UI: the language switcher now also persists the choice to the account (`api.setLocale`) so the
+  UI language and email language stay in sync.
+- [x] Tests: catalog fallback + vi rendering (alert + report templates), alerts `notification`/
+  `subjectFor` vi, report per-locale send (vi subject + body), `NormalizeLocale`. Verified: vi alert
+  + vi weekly-report emails rendered and screenshotted; migrations apply clean (schema v51).

@@ -93,13 +93,26 @@ func (s *Service) sendEmail(ctx context.Context, ch Channel, ev Event) (string, 
 		return target, errors.New("no recipients")
 	}
 	project := s.projectNameOr(ctx, ev.ProjectID)
-	subject := subjectFor(ev, project)
-	html, text, err := email.Render(s.notification(ev, project))
-	if err != nil {
-		return target, err
+
+	// Localize per recipient: group by each recipient's preferred language and
+	// render + send once per locale group.
+	var localeByEmail map[string]string
+	if s.locales != nil {
+		if m, err := s.locales(ctx, to); err != nil {
+			s.log.Warn("alerts: locale lookup failed; using default", "err", err)
+		} else {
+			localeByEmail = m
+		}
 	}
-	if err := s.sender.Send(ctx, to, notify.Message{Subject: subject, HTML: html, Text: text}); err != nil {
-		return target, err
+	for locale, group := range email.GroupByLocale(to, localeByEmail) {
+		subject := subjectFor(ev, project, locale)
+		html, text, err := email.Render(s.notification(ev, project, locale))
+		if err != nil {
+			return target, err
+		}
+		if err := s.sender.Send(ctx, group, notify.Message{Subject: subject, HTML: html, Text: text}); err != nil {
+			return target, err
+		}
 	}
 	return target, nil
 }
@@ -251,52 +264,52 @@ func (s *Service) sentryPayload(ev Event) map[string]any {
 // bodyText is the plain-text email body.
 // notification maps an alert Event onto the shared email component. The button
 // is dropped when no link can be built (e.g. no BASE_URL).
-func (s *Service) notification(ev Event, project string) email.Notification {
-	var n email.Notification
+func (s *Service) notification(ev Event, project, locale string) email.Notification {
+	n := email.Notification{Locale: locale}
 	switch ev.Trigger {
 	case TriggerMonitorFail:
 		name := ev.MonitorName
 		if name == "" {
 			name = ev.MonitorSlug
 		}
-		n.Heading = "Monitor alert in " + project
+		n.Heading = email.Tf(locale, "fmt_monitor_in", project)
 		n.Body = name
 		if ev.Detail != "" {
-			n.Meta = append(n.Meta, email.MetaRow{Label: "Detail", Value: ev.Detail})
+			n.Meta = append(n.Meta, email.MetaRow{Label: email.T(locale, "meta_detail"), Value: ev.Detail})
 		}
-		n.ButtonLabel = "View monitor"
+		n.ButtonLabel = email.T(locale, "btn_view_monitor")
 	case TriggerVolumeSpike:
-		n.Heading = "Volume spike in " + project
+		n.Heading = email.Tf(locale, "fmt_volume_spike_in", project)
 		n.Body = ev.Detail
 		if ev.Count > 0 {
-			n.Meta = append(n.Meta, email.MetaRow{Label: "Events", Value: fmt.Sprintf("%d", ev.Count)})
+			n.Meta = append(n.Meta, email.MetaRow{Label: email.T(locale, "meta_events"), Value: fmt.Sprintf("%d", ev.Count)})
 		}
-		n.ButtonLabel = "View project"
+		n.ButtonLabel = email.T(locale, "btn_view_project")
 	default:
 		verb := map[string]string{
-			TriggerNewIssue:   "New issue",
-			TriggerRegression: "Regression",
-			TriggerUnmute:     "Unmuted",
+			TriggerNewIssue:   email.T(locale, "verb_new_issue"),
+			TriggerRegression: email.T(locale, "verb_regression"),
+			TriggerUnmute:     email.T(locale, "verb_unmuted"),
 		}[ev.Trigger]
 		if verb == "" {
-			verb = "Alert"
+			verb = email.T(locale, "verb_alert")
 		}
-		n.Heading = verb + " in " + project
+		n.Heading = email.Tf(locale, "fmt_in", verb, project)
 		n.Body = titleOr(ev.Title)
 		if ev.Environment != "" {
-			n.Meta = append(n.Meta, email.MetaRow{Label: "Environment", Value: ev.Environment})
+			n.Meta = append(n.Meta, email.MetaRow{Label: email.T(locale, "meta_environment"), Value: ev.Environment})
 		}
 		if ev.Culprit != "" {
-			n.Meta = append(n.Meta, email.MetaRow{Label: "Culprit", Value: ev.Culprit})
+			n.Meta = append(n.Meta, email.MetaRow{Label: email.T(locale, "meta_culprit"), Value: ev.Culprit})
 		}
 		if ev.Level != "" {
-			n.Meta = append(n.Meta, email.MetaRow{Label: "Level", Value: ev.Level})
+			n.Meta = append(n.Meta, email.MetaRow{Label: email.T(locale, "meta_level"), Value: ev.Level})
 		}
 		if u := userDisplay(ev); u != "" {
-			n.Meta = append(n.Meta, email.MetaRow{Label: "User", Value: u})
+			n.Meta = append(n.Meta, email.MetaRow{Label: email.T(locale, "meta_user"), Value: u})
 		}
 		if !ev.OccurredAt.IsZero() {
-			n.Meta = append(n.Meta, email.MetaRow{Label: "When", Value: ev.OccurredAt.UTC().Format("2006-01-02 15:04 MST")})
+			n.Meta = append(n.Meta, email.MetaRow{Label: email.T(locale, "meta_when"), Value: ev.OccurredAt.UTC().Format("2006-01-02 15:04 MST")})
 		}
 		// Exception detail + tags (Sentry-style).
 		n.ExceptionType = ev.ExcType
@@ -307,7 +320,7 @@ func (s *Service) notification(ev Event, project string) email.Notification {
 		for _, t := range ev.Tags {
 			n.Tags = append(n.Tags, email.MetaRow{Label: t.Key, Value: t.Value})
 		}
-		n.ButtonLabel = "View issue"
+		n.ButtonLabel = email.T(locale, "btn_view_issue")
 	}
 	n.Preheader = n.Heading
 	if url := s.issueURL(ev); url != "" {

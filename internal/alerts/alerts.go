@@ -20,6 +20,7 @@ import (
 	"go-bug-tracker/internal/ids"
 	"go-bug-tracker/internal/netguard"
 	"go-bug-tracker/internal/notify"
+	"go-bug-tracker/internal/notify/email"
 )
 
 // Enqueuer is the durable-job seam (satisfied by *jobs.Queue).
@@ -37,6 +38,11 @@ type EmailsByIDsFunc func(ctx context.Context, ids []string) ([]string, error)
 // ProjectNameFunc resolves a project's display name for message subjects.
 type ProjectNameFunc func(ctx context.Context, projectID string) (string, error)
 
+// LocaleFunc resolves the preferred email locale for a set of recipient emails
+// (lowercased email → locale). Missing entries fall back to the default. Nil →
+// every recipient gets the default locale.
+type LocaleFunc func(ctx context.Context, emails []string) (map[string]string, error)
+
 // Config wires a Service.
 type Config struct {
 	DB      *sql.DB
@@ -49,6 +55,7 @@ type Config struct {
 	UserEmails         EmailsByIDsFunc
 	TeamEmails         EmailsByIDsFunc
 	ProjectName        ProjectNameFunc
+	Locales            LocaleFunc
 	SlackClientID      string
 	SlackClientSecret  string
 	SlackSigningSecret string
@@ -68,6 +75,7 @@ type Service struct {
 	userEmails  EmailsByIDsFunc
 	teamEmails  EmailsByIDsFunc
 	projectName ProjectNameFunc
+	locales     LocaleFunc
 	slackID     string
 	slackSecret string
 	slackSign   string
@@ -92,6 +100,7 @@ func NewService(cfg Config) *Service {
 		userEmails:  cfg.UserEmails,
 		teamEmails:  cfg.TeamEmails,
 		projectName: cfg.ProjectName,
+		locales:     cfg.Locales,
 		slackID:     cfg.SlackClientID,
 		slackSecret: cfg.SlackClientSecret,
 		slackSign:   cfg.SlackSigningSecret,
@@ -275,7 +284,9 @@ func (s *Service) enqueueDelivery(ctx context.Context, r Rule, ch Channel, ev Ev
 		return err
 	}
 	id := ids.New()
-	subject := subjectFor(ev, s.projectNameOr(ctx, ev.ProjectID))
+	// Stored for the deliveries list; the sent email's subject is localized
+	// per-recipient at send time.
+	subject := subjectFor(ev, s.projectNameOr(ctx, ev.ProjectID), email.DefaultLocale)
 	if _, err := s.db.ExecContext(ctx,
 		`INSERT INTO alert_deliveries
 			(id, project_id, rule_id, channel_id, channel_type, trigger, dedup_key, target, subject, payload, status, created_at)
@@ -300,24 +311,24 @@ func (s *Service) projectNameOr(ctx context.Context, projectID string) string {
 	return projectID
 }
 
-func subjectFor(ev Event, project string) string {
+func subjectFor(ev Event, project, locale string) string {
 	switch ev.Trigger {
 	case TriggerNewIssue:
-		return fmt.Sprintf("[%s] New issue: %s", project, titleOr(ev.Title))
+		return fmt.Sprintf("[%s] %s: %s", project, email.T(locale, "verb_new_issue"), titleOr(ev.Title))
 	case TriggerRegression:
-		return fmt.Sprintf("[%s] Regression: %s", project, titleOr(ev.Title))
+		return fmt.Sprintf("[%s] %s: %s", project, email.T(locale, "verb_regression"), titleOr(ev.Title))
 	case TriggerUnmute:
-		return fmt.Sprintf("[%s] Unmuted: %s", project, titleOr(ev.Title))
+		return fmt.Sprintf("[%s] %s: %s", project, email.T(locale, "verb_unmuted"), titleOr(ev.Title))
 	case TriggerVolumeSpike:
-		return fmt.Sprintf("[%s] Volume spike: %d events", project, ev.Count)
+		return fmt.Sprintf("[%s] %s: %d %s", project, email.T(locale, "verb_volume_spike"), ev.Count, email.T(locale, "meta_events"))
 	case TriggerMonitorFail:
 		name := ev.MonitorName
 		if name == "" {
 			name = ev.MonitorSlug
 		}
-		return fmt.Sprintf("[%s] Monitor: %s", project, name)
+		return fmt.Sprintf("[%s] %s: %s", project, email.T(locale, "verb_monitor"), name)
 	default:
-		return fmt.Sprintf("[%s] Alert", project)
+		return fmt.Sprintf("[%s] %s", project, email.T(locale, "verb_alert"))
 	}
 }
 

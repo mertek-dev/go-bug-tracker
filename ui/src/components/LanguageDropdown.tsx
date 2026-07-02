@@ -3,6 +3,7 @@ import VN from "country-flag-icons/react/3x2/VN";
 import { Check, ChevronDown } from "lucide-react";
 import type { ComponentType } from "react";
 import { useEffect, useRef, useState } from "react";
+import { api } from "#/lib/api";
 import { getLocale, locales, setLocale } from "#/translate/runtime.js";
 
 type FlagComponent = ComponentType<{ className?: string; title?: string }>;
@@ -79,7 +80,16 @@ export function LanguageDropdown() {
 									type="button"
 									role="option"
 									aria-selected={selected}
-									onClick={() => (selected ? setOpen(false) : setLocale(l))}
+									onClick={async () => {
+										if (selected) {
+											setOpen(false);
+											return;
+										}
+										// Persist to the account so emails use the same language
+										// (best-effort: ignored when signed out). setLocale reloads.
+										await api.setLocale(l).catch(() => {});
+										setLocale(l);
+									}}
 									className="flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left text-foreground text-sm hover:bg-accent"
 								>
 									<Flag className={FLAG_CLASS} />

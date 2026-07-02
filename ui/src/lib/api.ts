@@ -7,6 +7,7 @@ export interface User {
 	display_name: string;
 	role: "admin" | "member";
 	totp_enabled?: boolean;
+	locale?: string;
 }
 
 export interface ApiToken {
@@ -859,6 +860,8 @@ export const api = {
 
 	updateProfile: (b: { display_name: string; email: string }) =>
 		request<User>("PATCH", "/account/profile", b),
+	setLocale: (locale: string) =>
+		request<User>("POST", "/account/locale", { locale }),
 	changePassword: (b: { current_password: string; new_password: string }) =>
 		request<void>("POST", "/account/password", b),
 	listSessions: () => request<Session[]>("GET", "/account/sessions"),

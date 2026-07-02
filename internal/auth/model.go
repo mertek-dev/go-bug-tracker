@@ -1,12 +1,31 @@
 package auth
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Roles. Single-tenant: a user's role is global.
 const (
 	RoleAdmin  = "admin"
 	RoleMember = "member"
 )
+
+// SupportedLocales are the languages available for server-rendered emails,
+// mirroring the frontend message catalogs. The first entry is the default.
+var SupportedLocales = []string{"en", "vi"}
+
+// NormalizeLocale lowercases/trims a locale and returns it if supported,
+// otherwise the default ("en").
+func NormalizeLocale(l string) string {
+	l = strings.ToLower(strings.TrimSpace(l))
+	for _, s := range SupportedLocales {
+		if l == s {
+			return l
+		}
+	}
+	return SupportedLocales[0]
+}
 
 // User is an account that can sign in to the dashboard.
 //
@@ -24,6 +43,7 @@ type User struct {
 	TOTPEnabled  bool
 	CreatedAt    time.Time
 	Scopes       []string
+	Locale       string // preferred email language (e.g. "en", "vi"); empty = default
 }
 
 // APIToken is a personal access token. Only its SHA-256 hash is stored; the raw

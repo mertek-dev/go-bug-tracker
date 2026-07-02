@@ -11,15 +11,22 @@ func TestUpdateProfile(t *testing.T) {
 	s := newService(t)
 	u, _ := s.Setup(ctx, "admin@example.com", "supersecret", "Boss")
 
-	updated, err := s.UpdateProfile(ctx, u.ID, "New Name", "New@Example.com")
+	updated, err := s.UpdateProfile(ctx, u.ID, "New Name", "New@Example.com", "vi")
 	if err != nil {
 		t.Fatalf("UpdateProfile: %v", err)
 	}
 	if updated.DisplayName != "New Name" || updated.Email != "new@example.com" {
 		t.Fatalf("profile = %+v, want New Name / lowercased email", updated)
 	}
+	if updated.Locale != "vi" {
+		t.Fatalf("locale = %q, want vi", updated.Locale)
+	}
+	// An unsupported locale falls back to the default.
+	if again, err := s.UpdateProfile(ctx, u.ID, "New Name", "new@example.com", "xx"); err != nil || again.Locale != "en" {
+		t.Fatalf("locale fallback = %q (err %v), want en", again.Locale, err)
+	}
 
-	if _, err := s.UpdateProfile(ctx, u.ID, "x", "bademail"); !errors.Is(err, ErrInvalidEmail) {
+	if _, err := s.UpdateProfile(ctx, u.ID, "x", "bademail", "en"); !errors.Is(err, ErrInvalidEmail) {
 		t.Errorf("bad email err = %v, want ErrInvalidEmail", err)
 	}
 }
@@ -33,7 +40,7 @@ func TestUpdateProfileEmailTaken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create second: %v", err)
 	}
-	if _, err := s.UpdateProfile(ctx, second.ID, "Dev", "admin@example.com"); !errors.Is(err, ErrEmailTaken) {
+	if _, err := s.UpdateProfile(ctx, second.ID, "Dev", "admin@example.com", "en"); !errors.Is(err, ErrEmailTaken) {
 		t.Fatalf("err = %v, want ErrEmailTaken", err)
 	}
 	_ = admin

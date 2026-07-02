@@ -331,3 +331,27 @@ func TestCRUDValidation(t *testing.T) {
 		t.Errorf("bad trigger err = %v, want ErrInvalid", err)
 	}
 }
+
+func TestLocalizedAlertVietnamese(t *testing.T) {
+	s := &Service{baseURL: "https://bt.example.com"}
+	ev := Event{
+		Trigger: TriggerNewIssue, ProjectID: "p1", IssueID: "i1", Title: "boom",
+		Environment: "production", Level: "error", ExcType: "KeyError",
+	}
+	n := s.notification(ev, "Checkout", "vi")
+	if n.Heading != "Sự cố mới trong Checkout" {
+		t.Errorf("heading = %q, want localized", n.Heading)
+	}
+	var hasEnvVi bool
+	for _, m := range n.Meta {
+		if m.Label == "Môi trường" {
+			hasEnvVi = true
+		}
+	}
+	if !hasEnvVi {
+		t.Errorf("meta labels not localized: %+v", n.Meta)
+	}
+	if got := subjectFor(ev, "Checkout", "vi"); got != "[Checkout] Sự cố mới: boom" {
+		t.Errorf("subject = %q, want localized", got)
+	}
+}

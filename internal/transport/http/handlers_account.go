@@ -13,13 +13,33 @@ import (
 
 func (s *Server) handleUpdateProfile(c *fiber.Ctx) error {
 	var body struct {
-		DisplayName string `json:"display_name"`
-		Email       string `json:"email"`
+		DisplayName string  `json:"display_name"`
+		Email       string  `json:"email"`
+		Locale      *string `json:"locale"` // pointer so an omitted field leaves the locale unchanged
 	}
 	if err := c.BodyParser(&body); err != nil {
 		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
 	}
-	u, err := s.auth.UpdateProfile(c.UserContext(), currentUser(c).ID, body.DisplayName, body.Email)
+	cu := currentUser(c)
+	locale := cu.Locale
+	if body.Locale != nil {
+		locale = *body.Locale
+	}
+	u, err := s.auth.UpdateProfile(c.UserContext(), cu.ID, body.DisplayName, body.Email, locale)
+	if err != nil {
+		return mapAccountError(err)
+	}
+	return ok(c, toUserView(u))
+}
+
+func (s *Server) handleSetLocale(c *fiber.Ctx) error {
+	var body struct {
+		Locale string `json:"locale"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apiErr(fiber.StatusBadRequest, "bad_request", "invalid JSON body")
+	}
+	u, err := s.auth.SetLocale(c.UserContext(), currentUser(c).ID, body.Locale)
 	if err != nil {
 		return mapAccountError(err)
 	}

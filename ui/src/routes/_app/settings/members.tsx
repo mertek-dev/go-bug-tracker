@@ -97,65 +97,72 @@ function MembersPage() {
 					{members.map((u) => {
 						const isSelf = u.id === meId;
 						return (
-							<li key={u.id} className="flex items-center gap-3 py-3">
-								<UserAvatar name={u.display_name || u.email} size={32} />
-								<div className="min-w-0 flex-1">
-									<div className="flex items-center gap-2">
-										<span className="truncate font-medium text-sm">
-											{u.display_name}
-										</span>
-										{isSelf ? (
-											<span className="text-muted-foreground text-xs">
-												({m.members_you()})
+							<li
+								key={u.id}
+								className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center"
+							>
+								<div className="flex min-w-0 flex-1 items-center gap-3">
+									<UserAvatar name={u.display_name || u.email} size={32} />
+									<div className="min-w-0 flex-1">
+										<div className="flex items-center gap-2">
+											<span className="truncate font-medium text-sm">
+												{u.display_name}
 											</span>
-										) : null}
-										{!u.is_active ? (
-											<span className="rounded-sm bg-accent px-1.5 py-0.5 text-[10px] text-muted-foreground uppercase">
-												{m.members_status_inactive()}
-											</span>
-										) : null}
-									</div>
-									<div className="truncate text-muted-foreground text-xs">
-										{u.email}
+											{isSelf ? (
+												<span className="text-muted-foreground text-xs">
+													({m.members_you()})
+												</span>
+											) : null}
+											{!u.is_active ? (
+												<span className="rounded-sm bg-accent px-1.5 py-0.5 text-[10px] text-muted-foreground uppercase">
+													{m.members_status_inactive()}
+												</span>
+											) : null}
+										</div>
+										<div className="truncate text-muted-foreground text-xs">
+											{u.email}
+										</div>
 									</div>
 								</div>
-								<Select
-									aria-label={m.members_invite_role()}
-									className="w-32"
-									value={u.role}
-									disabled={isSelf || busy === u.id}
-									onChange={(e) =>
-										act(u.id, () =>
-											api.updateMember(u.id, { role: e.target.value }),
-										)
-									}
-								>
-									<option value="admin">{m.members_role_admin()}</option>
-									<option value="member">{m.members_role_member()}</option>
-								</Select>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={isSelf || busy === u.id}
-									onClick={() =>
-										act(u.id, () =>
-											api.updateMember(u.id, { is_active: !u.is_active }),
-										)
-									}
-								>
-									{u.is_active ? m.members_deactivate() : m.members_activate()}
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									disabled={isSelf || busy === u.id}
-									onClick={() => {
-										if (confirm(m.members_confirm_remove()))
-											act(u.id, () => api.removeMember(u.id));
-									}}
-								>
-									{m.members_remove()}
-								</Button>
+								<div className="flex flex-wrap items-center gap-2 pl-11 sm:shrink-0 sm:pl-0">
+									<Select
+										aria-label={m.members_invite_role()}
+										className="w-32"
+										value={u.role}
+										disabled={isSelf || busy === u.id}
+										onChange={(e) =>
+											act(u.id, () =>
+												api.updateMember(u.id, { role: e.target.value }),
+											)
+										}
+									>
+										<option value="admin">{m.members_role_admin()}</option>
+										<option value="member">{m.members_role_member()}</option>
+									</Select>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={isSelf || busy === u.id}
+										onClick={() =>
+											act(u.id, () =>
+												api.updateMember(u.id, { is_active: !u.is_active }),
+											)
+										}
+									>
+										{u.is_active ? m.members_deactivate() : m.members_activate()}
+									</Button>
+									<Button
+										variant="ghost"
+										size="sm"
+										disabled={isSelf || busy === u.id}
+										onClick={() => {
+											if (confirm(m.members_confirm_remove()))
+												act(u.id, () => api.removeMember(u.id));
+										}}
+									>
+										{m.members_remove()}
+									</Button>
+								</div>
 							</li>
 						);
 					})}

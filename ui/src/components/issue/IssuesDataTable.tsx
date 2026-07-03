@@ -118,7 +118,7 @@ export function IssuesDataTable({
 									"shrink-0",
 									row.getIsSelected()
 										? "visible"
-										: "invisible group-hover:visible",
+										: "visible sm:invisible sm:group-hover:visible",
 								)}
 							/>
 						</div>
@@ -180,9 +180,8 @@ export function IssuesDataTable({
 			{
 				id: "last_seen",
 				meta: {
-					cellClass:
-						"hidden w-20 text-center text-muted-foreground text-xs sm:table-cell",
-					headClass: "hidden w-20 text-center sm:table-cell",
+					cellClass: "w-20 text-center text-muted-foreground text-xs",
+					headClass: "w-20 text-center",
 				} satisfies ColMeta,
 				header: () => m.issue_col_last_seen(),
 				cell: ({ row }) => relativeTime(row.original.last_seen),
@@ -190,9 +189,8 @@ export function IssuesDataTable({
 			{
 				id: "age",
 				meta: {
-					cellClass:
-						"hidden w-12 text-center text-muted-foreground text-xs md:table-cell",
-					headClass: "hidden w-12 text-center md:table-cell",
+					cellClass: "w-12 text-center text-muted-foreground text-xs",
+					headClass: "w-12 text-center",
 				} satisfies ColMeta,
 				header: () => m.issue_col_age(),
 				cell: ({ row }) => shortAge(row.original.first_seen),
@@ -200,8 +198,8 @@ export function IssuesDataTable({
 			{
 				id: "trend",
 				meta: {
-					cellClass: "hidden w-28 lg:table-cell",
-					headClass: "hidden w-28 lg:table-cell",
+					cellClass: "w-28",
+					headClass: "w-28",
 				} satisfies ColMeta,
 				header: () => (
 					<div className="flex items-center justify-center gap-2">
@@ -237,8 +235,8 @@ export function IssuesDataTable({
 			{
 				id: "users",
 				meta: {
-					cellClass: "hidden w-14 text-center sm:table-cell",
-					headClass: "hidden w-14 text-center sm:table-cell",
+					cellClass: "w-14 text-center",
+					headClass: "w-14 text-center",
 				} satisfies ColMeta,
 				header: () => m.issue_col_users(),
 				cell: ({ row }) => (
@@ -334,7 +332,7 @@ export function IssuesDataTable({
 			ref={containerRef}
 			className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
 		>
-			<Table>
+			<Table className="min-w-[840px]">
 				<TableHeader>
 					<TableRow className="bg-accent/40 hover:bg-accent/40">
 						{selectedCount > 0 ? (

@@ -761,6 +761,25 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   `subjectFor` vi, report per-locale send (vi subject + body), `NormalizeLocale`. Verified: vi alert
   + vi weekly-report emails rendered and screenshotted; migrations apply clean (schema v51).
 
+## Branding, config & delivery polish
+- [x] **Mascot everywhere**: favicon pack (`ui/public/favicon-*` + `site.webmanifest`) wired in
+  `index.html`; shared `Logo` component replaces the lucide-`Bug` brand mark in the sidebar header +
+  auth cover panel; email header shows the hosted mascot via `email.SetLogoURL` (falls back to a text
+  badge when unset — clients strip `data:` URIs so it must be hosted). Headless-verified.
+- [x] **Responsive settings**: the account-settings tab bar (8 tabs when admin) now scrolls
+  horizontally instead of overflowing the page (`overflow-x-auto`, edge-bleed padding, `whitespace-
+  nowrap`/`shrink-0` tabs). Verified at 390px: nav scrolls (720→390) with 0 px page overflow. Project
+  settings + sub-pages already use `min-w-0`/`truncate` (no tables).
+- [x] **Configurable site title**: removed the hardcoded `<title>`; the tab name comes from runtime
+  config `SITE_TITLE` (→ `window.__ENV__.VITE_SITE_TITLE`, surfaced by `cmd/run`; `clientEnv.siteTitle`
+  + `useDocumentTitle` default "Go Bug Tracker"). Verified: `SITE_TITLE=Acme Error Tracker` → tab +
+  per-route titles. Documented in `.env.example`.
+- [x] **SMTP via `wneessen/go-mail`**: replaced hand-rolled `net/smtp` + MIME builder with go-mail
+  (`buildMsg` → multipart/alternative). New `SMTP_USE_SSL` env → implicit TLS (SMTPS/465); otherwise
+  opportunistic STARTTLS (upgrade if offered, else plaintext for local mailpit). Auth auto-negotiated
+  when a username is set. Tests: `buildMsg` MIME (text-only vs multipart) via `WriteTo`, sender
+  selection. Live-verified: ingest → alert email delivered to mailpit (HTML+text, mascot logo).
+
 ## CI / release
 - [x] GitHub Actions: push to `main` → `nightly` when `cmd/`, `internal/`, `migrations/`, `ui/`,
   Go modules, or Docker files change (doc-only commits skipped); semver tag `v*` → `:latest` +

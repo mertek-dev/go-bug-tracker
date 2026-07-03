@@ -61,88 +61,94 @@ export function IssuesToolbar({
 		SORTS.find((s) => s.value === state.sort)?.label() ?? m.sort_last_seen();
 
 	return (
-		<div className="mb-4 flex flex-wrap items-center gap-2">
-			{/* Environment */}
-			<Menu trigger={<Trigger label={state.environment || m.env_all()} />}>
-				<DropdownMenuItem onSelect={() => onChange({ environment: "" })}>
-					{m.env_all()}
-				</DropdownMenuItem>
-				{environments.map((e) => (
-					<DropdownMenuItem
-						key={e}
-						onSelect={() => onChange({ environment: e })}
-					>
-						{e}
+		<div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+			<div className="order-2 flex items-center gap-2 overflow-x-auto sm:order-1 sm:overflow-visible [-ms-overflow-style:none] [scrollbar-width:none] [&>*]:shrink-0 [&::-webkit-scrollbar]:hidden">
+				{/* Environment */}
+				<Menu trigger={<Trigger label={state.environment || m.env_all()} />}>
+					<DropdownMenuItem onSelect={() => onChange({ environment: "" })}>
+						{m.env_all()}
 					</DropdownMenuItem>
-				))}
-			</Menu>
+					{environments.map((e) => (
+						<DropdownMenuItem
+							key={e}
+							onSelect={() => onChange({ environment: e })}
+						>
+							{e}
+						</DropdownMenuItem>
+					))}
+				</Menu>
 
-			{/* Priority */}
-			<Menu
-				trigger={
-					<Trigger
-						label={
-							PRIORITIES.find((p) => p.value === state.priority)?.label() ??
-							m.priority_all()
-						}
-					/>
-				}
-			>
-				<DropdownMenuItem onSelect={() => onChange({ priority: "" })}>
-					{m.priority_all()}
-				</DropdownMenuItem>
-				{PRIORITIES.map((p) => (
-					<DropdownMenuItem
-						key={p.value}
-						onSelect={() => onChange({ priority: p.value })}
-						className={
-							p.value === state.priority
-								? "text-foreground"
-								: "text-muted-foreground"
-						}
-					>
-						{p.label()}
+				{/* Priority */}
+				<Menu
+					trigger={
+						<Trigger
+							label={
+								PRIORITIES.find((p) => p.value === state.priority)?.label() ??
+								m.priority_all()
+							}
+						/>
+					}
+				>
+					<DropdownMenuItem onSelect={() => onChange({ priority: "" })}>
+						{m.priority_all()}
 					</DropdownMenuItem>
-				))}
-			</Menu>
+					{PRIORITIES.map((p) => (
+						<DropdownMenuItem
+							key={p.value}
+							onSelect={() => onChange({ priority: p.value })}
+							className={
+								p.value === state.priority
+									? "text-foreground"
+									: "text-muted-foreground"
+							}
+						>
+							{p.label()}
+						</DropdownMenuItem>
+					))}
+				</Menu>
 
-			{/* Date range */}
-			<DateRangeMenu
-				value={state.timeRange}
-				onChange={(timeRange) => onChange({ timeRange })}
-			/>
+				{/* Date range */}
+				<DateRangeMenu
+					value={state.timeRange}
+					onChange={(timeRange) => onChange({ timeRange })}
+				/>
+			</div>
 
-			{/* Query builder */}
-			<QueryInput
-				tokens={state.tokens}
-				onChange={(tokens) => onChange({ tokens })}
-				projectId={projectId}
-			/>
+			{/* Query builder: full width + first on mobile, flexible inline on desktop. */}
+			<div className="order-1 flex w-full sm:order-2 sm:w-auto sm:flex-1">
+				<QueryInput
+					tokens={state.tokens}
+					onChange={(tokens) => onChange({ tokens })}
+					projectId={projectId}
+				/>
+			</div>
 
-			{/* Sort */}
-			<Menu align="end" trigger={<Trigger label={sortLabel} />}>
-				<DropdownMenuLabel>{m.sort_by()}</DropdownMenuLabel>
-				{SORTS.map((s) => (
-					<DropdownMenuItem
-						key={s.value}
-						onSelect={() => onChange({ sort: s.value })}
-						className={
-							s.value === state.sort
-								? "text-foreground"
-								: "text-muted-foreground"
-						}
-					>
-						{s.label()}
-					</DropdownMenuItem>
-				))}
-			</Menu>
+			{/* Sort + Save */}
+			<div className="order-3 flex items-center gap-2">
+				<Menu align="end" trigger={<Trigger label={sortLabel} />}>
+					<DropdownMenuLabel>{m.sort_by()}</DropdownMenuLabel>
+					{SORTS.map((s) => (
+						<DropdownMenuItem
+							key={s.value}
+							onSelect={() => onChange({ sort: s.value })}
+							className={
+								s.value === state.sort
+									? "text-foreground"
+									: "text-muted-foreground"
+							}
+						>
+							{s.label()}
+						</DropdownMenuItem>
+					))}
+				</Menu>
 
-			<SaveAs
-				savedSearches={savedSearches}
-				onSave={onSave}
-				onApply={onApply}
-				onDelete={onDelete}
-			/>
+				<SaveAs
+					savedSearches={savedSearches}
+					onSave={onSave}
+					onApply={onApply}
+					onDelete={onDelete}
+				/>
+			</div>
 		</div>
 	);
 }
@@ -178,8 +184,6 @@ function Menu({
 	);
 }
 
-// Save-as: a custom popover (so it can host a text input) with a name field +
-// the list of saved searches (apply by click, delete by trash).
 function SaveAs({
 	savedSearches,
 	onSave,

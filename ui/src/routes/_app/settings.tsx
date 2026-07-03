@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_app/settings")({
 });
 
 const tabClass =
-	"cursor-pointer border-b-2 px-3 py-2 font-medium text-sm transition-colors";
+	"shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-2 font-medium text-sm transition-colors";
 
 function SettingsTab({ to, label }: { to: string; label: string }) {
 	return (
@@ -32,10 +32,8 @@ function SettingsLayout() {
 	useDocumentTitle(m.settings_title());
 	return (
 		<div className="p-3 sm:p-4">
-			<div className="mb-5">
-				<Breadcrumbs items={[{ label: m.settings_title() }]} />
-			</div>
-			<nav className="mb-6 flex gap-1 border-border border-b">
+			<Breadcrumbs items={[{ label: m.settings_title() }]} />
+			<nav className="-mx-3 sm:-mx-4 mb-6 flex gap-1 overflow-x-auto border-border border-b px-3 sm:px-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 				<SettingsTab to="/settings/profile" label={m.settings_nav_profile()} />
 				<SettingsTab
 					to="/settings/security"

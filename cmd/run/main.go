@@ -71,6 +71,13 @@ func collectViteEnv() map[string]string {
 			out[k] = v
 		}
 	}
+	// SITE_TITLE is a friendlier alias for the browser-tab product name; surface
+	// it to the SPA as VITE_SITE_TITLE (an explicit VITE_SITE_TITLE still wins).
+	if t := strings.TrimSpace(os.Getenv("SITE_TITLE")); t != "" {
+		if _, ok := out["VITE_SITE_TITLE"]; !ok {
+			out["VITE_SITE_TITLE"] = t
+		}
+	}
 	return out
 }
 

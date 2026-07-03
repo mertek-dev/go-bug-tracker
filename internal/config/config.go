@@ -74,6 +74,7 @@ type Config struct {
 	SMTPUsername string
 	SMTPPassword string
 	SMTPFrom     string
+	SMTPUseSSL   bool // implicit TLS (SMTPS, e.g. port 465); else opportunistic STARTTLS
 
 	// Slack alerting integration (OAuth app). Empty client id disables it.
 	SlackClientID      string
@@ -143,6 +144,7 @@ func Load() (*Config, error) {
 		SMTPUsername: getStr("SMTP_USERNAME", ""),
 		SMTPPassword: getStr("SMTP_PASSWORD", ""),
 		SMTPFrom:     getStr("SMTP_FROM", "alerts@bugtracker.local"),
+		SMTPUseSSL:   getBool("SMTP_USE_SSL", false),
 
 		SlackClientID:      getStr("SLACK_CLIENT_ID", ""),
 		SlackClientSecret:  getStr("SLACK_CLIENT_SECRET", ""),

@@ -33,13 +33,10 @@ unchanged: you only swap the DSN.
   client reports and user feedback all flow through the SDKs you already use.
 - **Lightweight** — cgo-free SQLite (WAL), a streaming envelope parser, and an async digest worker.
   No external services required.
-- **Complete surface, not an MVP** — issues, performance, profiling, releases, source maps,
+- **Complete surface** — issues, performance, profiling, releases, source maps,
   monitors, alerts, feedback, dashboards, teams and scoped API tokens all ship.
 
 ## Screenshots
-
-Every screenshot below is real data produced by pointing `@sentry/nextjs` at a local instance
-and exercising each feature end-to-end.
 
 |  |  |
 |---|---|
@@ -55,12 +52,6 @@ and exercising each feature end-to-end.
 | <img src="docs/screenshots/10-source-maps.png" width="420"/> | <img src="docs/screenshots/11-feedback.png" width="420"/> |
 
 ### Email notifications
-
-Transactional and digest emails are rendered server-side as multipart HTML + text (no JavaScript),
-so they display consistently across mail clients. Alert emails carry the exception, the key stack
-frames, tags and the affected user; the weekly report summarizes the past week with CSS-only charts
-(a daily-events bar chart, an issue-breakdown stacked bar, and per-project bars) and is skipped
-automatically when there were no events.
 
 |  |  |
 |---|---|
@@ -104,11 +95,6 @@ automatically when there were no events.
 | Frontend | React 19 + Vite + [TanStack Router](https://tanstack.com/router), Tailwind v4, shadcn/ui (`ui/`) |
 | Serving | SPA served as **static files** from `DIST_DIR` (never `go:embed`-ed); runtime env injected at container boot |
 | Migrations | [golang-migrate](https://github.com/golang-migrate/migrate) (`migrations/`) |
-
-**Ingest ≠ digest.** The HTTP ingest path only authenticates, enforces quota, parses the envelope,
-and persists raw items — then returns fast. Grouping, storage and alerting happen asynchronously in
-the digest worker, so a traffic spike never blocks intake. The SPA is served as plain files so a
-frontend change never recompiles the Go binary.
 
 ## Quick start
 
@@ -164,14 +150,6 @@ Sentry.init({
   release: "my-app@1.0.0",
   environment: "production",
 });
-```
-
-**Any language, via curl** — the raw envelope protocol:
-
-```bash
-curl -X POST "http://localhost:8080/api/<project_number>/envelope/" \
-  -H "X-Sentry-Auth: Sentry sentry_version=7, sentry_key=<public_key>" \
-  --data-binary $'{"dsn":"http://<public_key>@localhost:8080/<project_number>"}\n{"type":"event"}\n{"level":"error","exception":{"values":[{"type":"Error","value":"boom"}]}}'
 ```
 
 ## Ingest protocol

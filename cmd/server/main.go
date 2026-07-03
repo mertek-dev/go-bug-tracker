@@ -300,6 +300,7 @@ func run(args []string) error {
 
 	// Retention eviction sweeper (background): errors by cap + perf/profiles by age.
 	sweeper := retention.NewSweeper(db, cfg.RetentionMaxEvents, cfg.RetentionSweepInterval, logger)
+	sweeper.SetMaxEventAge(cfg.MaxEventAgeDays)
 	sweeper.SetPerf(perfStore, cfg.PerfRetentionDays)
 	sweeper.SetProfiles(profileStore, cfg.ProfileRetentionDays)
 	sweeper.SetHousekeeping(cfg.HousekeepingRetentionDays)

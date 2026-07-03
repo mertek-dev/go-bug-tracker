@@ -31,6 +31,8 @@ type Sweeper struct {
 	log       *slog.Logger
 	now       func() time.Time
 
+	maxEventAgeDays int // delete error events older than N days (0 = disabled)
+
 	perf     PerfEvictor // optional: transactions/spans eviction
 	perfDays int         // perf_retention_days
 
@@ -48,6 +50,10 @@ type Sweeper struct {
 // SetProjectPurger enables purging of soft-deleted projects past their grace
 // period on the retention sweep clock.
 func (s *Sweeper) SetProjectPurger(p ProjectPurger) { s.projectPurger = p }
+
+// SetMaxEventAge enables age-based error-event eviction: any event older than
+// `days` is deleted on the sweep clock (0 disables). Complements the count cap.
+func (s *Sweeper) SetMaxEventAge(days int) { s.maxEventAgeDays = days }
 
 // SetPerf enables performance-data eviction on the same sweep clock, keeping
 // transactions/spans bounded independently of error retention.
@@ -149,22 +155,84 @@ func (s *Sweeper) SweepProject(ctx context.Context, projectID string) (int, erro
 	if n == 0 {
 		return 0, nil
 	}
+	if err := s.repairCounts(ctx, projectID); err != nil {
+		return int(n), err
+	}
+	return int(n), nil
+}
 
-	// Repair denormalized stored-event counts (times_seen is untouched — it counts
-	// all events ever seen, not just those still stored).
+// repairCounts recomputes the denormalized stored-event counts for a project's
+// issues and the project itself after events are deleted (times_seen is
+// untouched — it counts all events ever seen, not just those still stored).
+func (s *Sweeper) repairCounts(ctx context.Context, projectID string) error {
 	if _, err := s.db.ExecContext(ctx,
 		`UPDATE issues SET stored_event_count = (
 			SELECT COUNT(*) FROM events WHERE events.issue_id = issues.id
 		) WHERE project_id = ?`, projectID); err != nil {
-		return int(n), err
+		return err
 	}
 	if _, err := s.db.ExecContext(ctx,
 		`UPDATE projects SET stored_event_count = (
 			SELECT COUNT(*) FROM events WHERE events.project_id = ?
 		) WHERE id = ?`, projectID, projectID); err != nil {
+		return err
+	}
+	return nil
+}
+
+// SweepAgeProject deletes a project's non-protected events older than the
+// max-event-age cutoff, then repairs its counters. Returns the number deleted.
+func (s *Sweeper) SweepAgeProject(ctx context.Context, projectID string, cutoffMS int64) (int, error) {
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM events WHERE project_id = ? AND never_evict = 0 AND received_at < ?`,
+		projectID, cutoffMS)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return 0, nil
+	}
+	if err := s.repairCounts(ctx, projectID); err != nil {
 		return int(n), err
 	}
 	return int(n), nil
+}
+
+// SweepAgeAll deletes error events older than max_event_age_days across every
+// project. First-seen/regression marker events (never_evict) are preserved.
+func (s *Sweeper) SweepAgeAll(ctx context.Context) (int, error) {
+	if s.maxEventAgeDays <= 0 {
+		return 0, nil
+	}
+	cutoff := s.now().Add(-time.Duration(s.maxEventAgeDays) * 24 * time.Hour).UnixMilli()
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM projects`)
+	if err != nil {
+		return 0, err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, id := range ids {
+		n, err := s.SweepAgeProject(ctx, id, cutoff)
+		if err != nil {
+			s.log.Warn("retention: age sweep failed", "project_id", id, "err", err)
+			continue
+		}
+		total += n
+	}
+	return total, nil
 }
 
 // SweepAll evicts across every project currently over the cap. Returns total deleted.
@@ -208,7 +276,8 @@ func (s *Sweeper) Run(ctx context.Context) {
 	perfOff := s.perf == nil || s.perfDays <= 0
 	profilesOff := s.profiles == nil || s.profilesDays <= 0
 	houseOff := s.housekeepingDays <= 0
-	if s.interval <= 0 || (s.maxEvents <= 0 && perfOff && profilesOff && houseOff && s.projectPurger == nil) {
+	ageOff := s.maxEventAgeDays <= 0
+	if s.interval <= 0 || (s.maxEvents <= 0 && ageOff && perfOff && profilesOff && houseOff && s.projectPurger == nil) {
 		s.log.Info("retention: sweeper disabled", "max_events", s.maxEvents)
 		return
 	}
@@ -225,6 +294,11 @@ func (s *Sweeper) Run(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("retention: evicted events", "deleted", n)
 				}
+			}
+			if n, err := s.SweepAgeAll(ctx); err != nil {
+				s.log.Warn("retention: age sweep failed", "err", err)
+			} else if n > 0 {
+				s.log.Info("retention: evicted aged events", "deleted", n)
 			}
 			if n, err := s.SweepPerfAll(ctx); err != nil {
 				s.log.Warn("retention: perf sweep failed", "err", err)

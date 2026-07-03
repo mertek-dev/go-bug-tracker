@@ -107,6 +107,50 @@ func TestSweepProjectEvictsOldestKeepsProtected(t *testing.T) {
 	}
 }
 
+func TestSweepAgeAll(t *testing.T) {
+	db := newDB(t)
+	seedProjectIssue(t, db, "p1", "i1", 1, 3)
+	const day = int64(24 * 60 * 60 * 1000)
+	now := int64(1_700_000_000_000)
+	// e1: old + evictable → deleted. e2: old but protected → kept. e3: recent → kept.
+	seedEvent(t, db, "e1", "p1", "i1", now-40*day, 0)
+	seedEvent(t, db, "e2", "p1", "i1", now-40*day, 1)
+	seedEvent(t, db, "e3", "p1", "i1", now-10*day, 0)
+
+	s := NewSweeper(db, 0, time.Minute, nil) // count cap off; isolate age sweep
+	s.SetMaxEventAge(30)
+	s.now = func() time.Time { return time.UnixMilli(now) }
+
+	deleted, err := s.SweepAgeAll(context.Background())
+	if err != nil {
+		t.Fatalf("SweepAgeAll: %v", err)
+	}
+	if deleted != 1 {
+		t.Fatalf("deleted = %d, want 1", deleted)
+	}
+	if eventExists(t, db, "e1") {
+		t.Fatal("aged evictable event e1 should be deleted")
+	}
+	if !eventExists(t, db, "e2") {
+		t.Fatal("protected event e2 should be kept despite age")
+	}
+	if !eventExists(t, db, "e3") {
+		t.Fatal("recent event e3 should be kept")
+	}
+	var issueCount, projCount int
+	_ = db.QueryRow(`SELECT stored_event_count FROM issues WHERE id='i1'`).Scan(&issueCount)
+	_ = db.QueryRow(`SELECT stored_event_count FROM projects WHERE id='p1'`).Scan(&projCount)
+	if issueCount != 2 || projCount != 2 {
+		t.Fatalf("counters issue=%d proj=%d, want 2/2", issueCount, projCount)
+	}
+
+	// Disabled (0 days) is a no-op.
+	s.SetMaxEventAge(0)
+	if n, err := s.SweepAgeAll(context.Background()); err != nil || n != 0 {
+		t.Fatalf("disabled age sweep: n=%d err=%v", n, err)
+	}
+}
+
 func TestSweepProjectUnderCapNoop(t *testing.T) {
 	db := newDB(t)
 	seedProjectIssue(t, db, "p1", "i1", 1, 2)

@@ -22,6 +22,14 @@ type Config struct {
 	LogLevel      string
 	DistDir       string // built SPA directory served in production (empty/missing in dev)
 
+	// Reverse-proxy client-IP resolution. When TrustProxyHeaders is set, c.IP()
+	// (used for geo-IP, audit/login IP, affected-user IP) reads ProxyHeader
+	// instead of the socket peer. TrustedProxies (CIDRs/IPs) restricts which
+	// upstream peers are trusted to set it; empty ⇒ trust unconditionally.
+	TrustProxyHeaders bool
+	ProxyHeader       string
+	TrustedProxies    []string
+
 	// Ingestion limits (decompression-bomb guard enforces both envelope caps).
 	MaxEnvelopeCompressedBytes int64
 	MaxEnvelopeBytes           int64
@@ -41,6 +49,7 @@ type Config struct {
 
 	// Retention.
 	RetentionMaxEvents        int
+	MaxEventAgeDays           int // delete error events older than N days (0 = disabled)
 	RetentionSweepInterval    time.Duration
 	PerfRetentionDays         int
 	ProfileRetentionDays      int
@@ -106,6 +115,10 @@ func Load() (*Config, error) {
 		LogLevel:      getStr("LOG_LEVEL", "info"),
 		DistDir:       getStr("DIST_DIR", "./dist"),
 
+		TrustProxyHeaders: getBool("TRUST_PROXY_HEADERS", false),
+		ProxyHeader:       proxyHeader(getStr("PROXY_HEADER", "X-Forwarded-For")),
+		TrustedProxies:    splitList(getStr("TRUSTED_PROXIES", "")),
+
 		MaxEnvelopeCompressedBytes: getInt64("MAX_ENVELOPE_COMPRESSED_BYTES", 20<<20),
 		MaxEnvelopeBytes:           getInt64("MAX_ENVELOPE_BYTES", 100<<20),
 		MaxEventBytes:              getInt64("MAX_EVENT_BYTES", 1<<20),
@@ -121,6 +134,7 @@ func Load() (*Config, error) {
 		MaxEventsGlobalPerMonth: getInt("MAX_EVENTS_GLOBAL_PER_MONTH", 10000000),
 
 		RetentionMaxEvents:        getInt("RETENTION_MAX_EVENTS_PER_PROJECT", 10000),
+		MaxEventAgeDays:           getInt("MAX_EVENT_AGE_DAYS", 0),
 		RetentionSweepInterval:    time.Duration(getInt("RETENTION_SWEEP_INTERVAL_SECONDS", 600)) * time.Second,
 		PerfRetentionDays:         getInt("PERF_RETENTION_DAYS", 7),
 		ProfileRetentionDays:      getInt("PROFILE_RETENTION_DAYS", 7),
@@ -229,6 +243,29 @@ func parseWeekday(v string) time.Weekday {
 		return time.Saturday
 	default:
 		return time.Monday
+	}
+}
+
+// splitList parses a comma-separated env value into trimmed, non-empty items.
+func splitList(v string) []string {
+	var out []string
+	for _, part := range strings.Split(v, ",") {
+		if p := strings.TrimSpace(part); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// proxyHeader normalizes the configured client-IP header to a value Fiber
+// understands, accepting X-Forwarded-For or X-Real-IP (case-insensitive) and
+// defaulting to X-Forwarded-For.
+func proxyHeader(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "x-real-ip":
+		return "X-Real-IP"
+	default:
+		return "X-Forwarded-For"
 	}
 }
 

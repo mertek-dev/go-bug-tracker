@@ -136,12 +136,23 @@ func New(p Params) *Server {
 		secureCookies: strings.EqualFold(p.Config.Env, "production"),
 	}
 
-	app := fiber.New(fiber.Config{
+	fcfg := fiber.Config{
 		AppName:               "go-bug-tracker",
 		DisableStartupMessage: true,
 		ErrorHandler:          errorHandler,
 		BodyLimit:             int(p.Config.MaxEnvelopeCompressedBytes),
-	})
+	}
+	// Behind a reverse proxy, resolve the real client IP from a forwarded header
+	// (else c.IP() records the proxy). TrustedProxies (when set) restricts which
+	// upstream peers may set it; empty ⇒ trust the header unconditionally.
+	if p.Config.TrustProxyHeaders {
+		fcfg.ProxyHeader = p.Config.ProxyHeader
+		if len(p.Config.TrustedProxies) > 0 {
+			fcfg.EnableTrustedProxyCheck = true
+			fcfg.TrustedProxies = p.Config.TrustedProxies
+		}
+	}
+	app := fiber.New(fcfg)
 	app.Use(requestid.New())
 	app.Use(recover.New())
 	app.Use(logger.New())

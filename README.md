@@ -131,6 +131,20 @@ make build                        # builds ui/dist + the `server` and `run` bina
 docker build -t go-bug-tracker .  # or build the container image
 ```
 
+Every push to `main` builds and publishes a container image to GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/mertek-dev/go-bug-tracker:latest
+docker run --rm -p 8080:8080 \
+  -e SESSION_SECRET='change-me-please-32-bytes-minimum-required' \
+  -e BASE_URL='http://localhost:8080' \
+  -v gobugtracker-data:/app/data \
+  ghcr.io/mertek-dev/go-bug-tracker:latest
+```
+
+Tags: `latest` (tip of `main`), the branch name (`main`), and the commit SHA. For a private repo,
+`docker login ghcr.io` with a GitHub PAT that has `read:packages`.
+
 `server` serves the built SPA from `DIST_DIR` (default `./dist`) as static files. In a container the
 `run` entrypoint injects `VITE_*` env into `dist/env.js` (`window.__ENV__`) at boot — runtime
 reconfiguration without a rebuild — then execs `server`.

@@ -760,3 +760,7 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
 - [x] Tests: catalog fallback + vi rendering (alert + report templates), alerts `notification`/
   `subjectFor` vi, report per-locale send (vi subject + body), `NormalizeLocale`. Verified: vi alert
   + vi weekly-report emails rendered and screenshotted; migrations apply clean (schema v51).
+
+## CI / release
+- [x] GitHub Actions: on push to `main`, build the Dockerfile and push to
+  `ghcr.io/mertek-dev/go-bug-tracker` (`latest`, branch, SHA tags). Manual `workflow_dispatch` too.

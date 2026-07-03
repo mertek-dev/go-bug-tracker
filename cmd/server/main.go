@@ -286,6 +286,12 @@ func run(args []string) error {
 	if gerr != nil {
 		logger.Warn("geoip csv load failed; public-IP geo disabled", "path", cfg.GeoIPCSV, "err", gerr)
 	}
+	// With an Atlas sidecar configured, prefer it (public IPv4+IPv6 via MaxMind)
+	// and fall back to the CSV (which also labels private/local IPs).
+	if cfg.AtlasURL != "" {
+		logger.Info("geoip: using Atlas sidecar with CSV fallback", "atlas_url", cfg.AtlasURL)
+		geoResolver = geoip.Chain(geoip.NewAtlasResolver(cfg.AtlasURL), geoResolver)
+	}
 	digestStore.SetGeoEnricher(geoip.NewEnricher(geoResolver))
 	profileStore := profiles.NewStore(db, blobStore)
 	monitorStore := monitors.NewStore(db)
@@ -300,6 +306,7 @@ func run(args []string) error {
 
 	// Retention eviction sweeper (background): errors by cap + perf/profiles by age.
 	sweeper := retention.NewSweeper(db, cfg.RetentionMaxEvents, cfg.RetentionSweepInterval, logger)
+	sweeper.SetMaxEventAge(cfg.MaxEventAgeDays)
 	sweeper.SetPerf(perfStore, cfg.PerfRetentionDays)
 	sweeper.SetProfiles(profileStore, cfg.ProfileRetentionDays)
 	sweeper.SetHousekeeping(cfg.HousekeepingRetentionDays)

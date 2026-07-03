@@ -13,9 +13,14 @@ services:
   #     DATA_DIR: /app/data
   #     BOOTSTRAP_ADMIN_EMAIL: admin@example.com
   #     BOOTSTRAP_ADMIN_PASSWORD: change-me-too
+  #     # Optional GeoIP sidecar (see the `atlas` service below). Preferred for
+  #     # IP → location; falls back to GEOIP_CSV.
+  #     ATLAS_URL: http://atlas:8080
   #   volumes:
   #     - gobugtracker-data:/app/data
   #   restart: unless-stopped
+  #   depends_on:
+  #     - atlas
 
   # Optional: a local SMTP catcher to test email alerts in dev (http://localhost:8025).
   mailpit:
@@ -27,6 +32,33 @@ services:
     volumes:
       - mailpit-data:/data
 
+  # Optional: Atlas — a self-hosted, MaxMind-backed GeoIP HTTP sidecar
+  # (https://github.com/alisinabh/atlas). When the app's ATLAS_URL points here it
+  # is preferred for IP → location lookups (public IPv4 AND IPv6), falling back to
+  # GEOIP_CSV; private/local IPs are still labeled without either.
+  #
+  # ⚠️ Requires a FREE MaxMind account + license key (Atlas downloads and
+  #    auto-updates the GeoLite2 database on your behalf):
+  #      1. Sign up:        https://www.maxmind.com/en/geolite2/signup
+  #      2. Create a key:   https://www.maxmind.com/en/accounts/current/license-key
+  #      3. Put the values in a `.env` file next to this compose file:
+  #           MAXMIND_ACCOUNT_ID=...
+  #           MAXMIND_LICENSE_KEY=...
+  #      4. Uncomment this service, then set ATLAS_URL=http://atlas:8080 on the app.
+  # atlas:
+  #   image: alisinabh/atlas:latest
+  #   container_name: atlas
+  #   environment:
+  #     MAXMIND_ACCOUNT_ID: ${MAXMIND_ACCOUNT_ID}
+  #     MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY}
+  #     MAXMIND_DB_VARIANT: GeoLite2-City   # City edition → country + region + city
+  #   ports:
+  #     - "8090:8080"
+  #   volumes:
+  #     - atlas-db:/opt/atlas/db
+  #   restart: unless-stopped
+
 volumes:
   # gobugtracker-data:
   mailpit-data:
+  # atlas-db:

@@ -16,7 +16,8 @@ export type SearchGroup =
 	| "geo"
 	| "stack"
 	| "sdk"
-	| "trace";
+	| "trace"
+	| "tag"; // custom project tags discovered from real data (not in the static catalog)
 
 export interface SearchKey {
 	key: string;

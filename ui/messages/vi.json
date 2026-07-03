@@ -538,6 +538,8 @@
   "search_group_stack": "Stack trace",
   "search_group_sdk": "SDK",
   "search_group_trace": "Trace",
+  "search_group_tag": "Thẻ",
+  "search_no_values": "Chưa có giá trị — nhập rồi nhấn Enter",
   "trace_view_full": "Xem toàn bộ trace →",
   "issues_view_monitors": "Giám sát",
   "monitors_title": "Giám sát",

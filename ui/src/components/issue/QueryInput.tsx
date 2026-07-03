@@ -30,6 +30,7 @@ const GROUP_LABEL: Record<SearchGroup, () => string> = {
 	stack: () => m.search_group_stack(),
 	sdk: () => m.search_group_sdk(),
 	trace: () => m.search_group_trace(),
+	tag: () => m.search_group_tag(),
 };
 
 // Short descriptions for the non-obvious filter keys (shown in the dropdown).
@@ -82,8 +83,24 @@ export function QueryInput({
 		key: "",
 		values: [],
 	});
+	// The project's actual tag keys (custom tags + promoted context tags), so the
+	// key dropdown suggests what's really filterable, not just the static catalog.
+	const [projectKeys, setProjectKeys] = useState<string[]>([]);
 	const ref = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
+
+	// Fetch the project's tag keys once per project (filtered client-side by the
+	// typed prefix). Cheap: a single small list of key names.
+	useEffect(() => {
+		if (!projectId) {
+			setProjectKeys([]);
+			return;
+		}
+		api
+			.tagKeys(projectId)
+			.then((ks) => setProjectKeys(ks ?? []))
+			.catch(() => {});
+	}, [projectId]);
 
 	// The token under the caret (bounded by spaces/parens) so suggestions are
 	// caret-aware in a multi-term boolean query, not just for the trailing text.
@@ -131,11 +148,24 @@ export function QueryInput({
 			// Contextually skip keys already used as a chip (a second is:/level: etc.
 			// would just AND to nothing).
 			const used = new Set(tokens.map((t) => keyOf(t)).filter(Boolean));
-			const keys: Suggestion[] = SEARCH_KEYS.filter(
+			const catalog: Suggestion[] = SEARCH_KEYS.filter(
 				(sk) => !used.has(sk.key) && sk.key.toLowerCase().includes(q),
 			)
-				.slice(0, 60)
+				.slice(0, 50)
 				.map((sk) => ({ kind: "key", sk }));
+			// Custom project tags not in the static catalog (region, scenario, …),
+			// grouped under "Tags" so they autosuggest from real data too.
+			const known = new Set(SEARCH_KEYS.map((s) => s.key.toLowerCase()));
+			const custom: Suggestion[] = projectKeys
+				.filter(
+					(k) =>
+						!known.has(k.toLowerCase()) &&
+						!used.has(k) &&
+						k.toLowerCase().includes(q),
+				)
+				.slice(0, 25)
+				.map((k) => ({ kind: "key", sk: { key: k, group: "tag" } }));
+			const keys = [...catalog, ...custom];
 			// Offer a free-text/message search of the whole input.
 			return text.trim()
 				? [{ kind: "text", value: text.trim() }, ...keys]
@@ -180,7 +210,7 @@ export function QueryInput({
 				key: curKey,
 				value: val,
 			}));
-	}, [bare, colon, curKey, valPrefix, dynamic, tokens, text]);
+	}, [bare, colon, curKey, valPrefix, dynamic, tokens, text, projectKeys]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -188,8 +218,14 @@ export function QueryInput({
 			if (ref.current && !ref.current.contains(e.target as Node))
 				setOpen(false);
 		}
-		document.addEventListener("mousedown", onDoc);
-		return () => document.removeEventListener("mousedown", onDoc);
+		// Capture phase: accepting a suggestion re-renders the panel synchronously
+		// (mousedown is a discrete event → React flushes before the event reaches
+		// document), replacing the clicked button. A bubble-phase listener would
+		// then see a detached target, think the click was "outside", and close the
+		// panel. Capturing runs before that re-render, while the target is still in
+		// the tree, so an inside click keeps the panel open (e.g. is: → values).
+		document.addEventListener("mousedown", onDoc, true);
+		return () => document.removeEventListener("mousedown", onDoc, true);
 	}, [open]);
 
 	function commit(raw: string) {
@@ -271,6 +307,10 @@ export function QueryInput({
 		}
 	}
 
+	// A selected key with no completions (no indexed values yet, or a free-text
+	// key) still opens the panel with a hint, so it never looks broken/empty.
+	const showHint = open && colon >= 0 && !!curKey && suggestions.length === 0;
+
 	return (
 		<div ref={ref} className="relative flex flex-1">
 			<div className="flex flex-1 items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 focus-within:ring-2 focus-within:ring-ring/50">
@@ -318,8 +358,13 @@ export function QueryInput({
 				) : null}
 			</div>
 
-			{open && suggestions.length > 0 ? (
+			{open && (suggestions.length > 0 || showHint) ? (
 				<ul className="absolute top-full left-0 z-30 mt-1 max-h-80 w-full min-w-[18rem] overflow-auto rounded-md border border-border bg-card p-1 shadow-lg">
+					{showHint ? (
+						<li className="px-2 py-1.5 text-muted-foreground text-xs">
+							{m.search_no_values()}
+						</li>
+					) : null}
 					{suggestions.map((s, i) => {
 						// Section header before the first key of each group.
 						const header =

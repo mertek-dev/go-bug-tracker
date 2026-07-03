@@ -1286,6 +1286,11 @@ export const api = {
 				q ? `?q=${encodeURIComponent(q)}` : ""
 			}`,
 		),
+	tagKeys: (projectID: string, q = "") =>
+		request<string[]>(
+			"GET",
+			`/projects/${projectID}/tags${q ? `?q=${encodeURIComponent(q)}` : ""}`,
+		),
 	issuePeople: (id: string) =>
 		request<IssuePeople>("GET", `/issues/${id}/participants`),
 	markIssueSeen: (id: string) =>

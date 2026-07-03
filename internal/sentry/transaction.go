@@ -5,11 +5,45 @@ import (
 	"time"
 )
 
-// Contexts holds the structured context objects on an event. Only the trace
-// context is typed (for performance + error↔trace linking); the rest of the
-// contexts stay in the raw JSON.
+// Contexts holds the structured context objects on an event. The trace context
+// drives performance + error↔trace linking; the browser/os/runtime/device
+// contexts are decoded so they can be promoted to searchable tags (see
+// Event.DerivedTags). Anything else stays in the raw JSON, discarded.
 type Contexts struct {
-	Trace *TraceContext `json:"trace"`
+	Trace   *TraceContext   `json:"trace"`
+	Browser *VersionContext `json:"browser"`
+	OS      *VersionContext `json:"os"`
+	Runtime *VersionContext `json:"runtime"`
+	Device  *DeviceContext  `json:"device"`
+}
+
+// VersionContext is a named+versioned context (browser, os, runtime). Sentry
+// promotes both a bare tag ("Chrome 120.0") and a ".name" tag ("Chrome").
+type VersionContext struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// Label renders the "Name Version" tag value (just the name when unversioned).
+func (v *VersionContext) Label() string {
+	if v == nil {
+		return ""
+	}
+	if v.Version == "" {
+		return v.Name
+	}
+	if v.Name == "" {
+		return v.Version
+	}
+	return v.Name + " " + v.Version
+}
+
+// DeviceContext is the device hardware context, promoted to device.* tags.
+type DeviceContext struct {
+	Family string `json:"family"`
+	Model  string `json:"model"`
+	Brand  string `json:"brand"`
+	Arch   string `json:"arch"`
 }
 
 // TraceContext links an event or transaction into a distributed trace.

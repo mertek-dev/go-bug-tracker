@@ -538,6 +538,8 @@
   "search_group_stack": "Stack trace",
   "search_group_sdk": "SDK",
   "search_group_trace": "Trace",
+  "search_group_tag": "Tags",
+  "search_no_values": "No values yet — type one and press Enter",
   "trace_view_full": "View full trace →",
   "issues_view_monitors": "Monitors",
   "monitors_title": "Monitors",

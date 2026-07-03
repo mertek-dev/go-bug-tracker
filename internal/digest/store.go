@@ -253,11 +253,15 @@ func (s *Store) Persist(ctx context.Context, in PersistInput) (Result, error) {
 		}
 	}
 
-	// Tags: per-event rows + per-issue rollup. Environment/release/level are added
-	// as synthetic tags so they're filterable like any other.
-	tags := map[string]string{}
+	// Tags: per-event rows + per-issue rollup. Start from tags promoted out of the
+	// event's contexts/fields (browser, os, device, transaction, url, user.*, …),
+	// let explicit SDK-supplied tags win, then add synthetic environment/release/
+	// level so they're filterable like any other. Powers the search autosuggest.
+	tags := e.DerivedTags()
 	for k, v := range e.Tags {
-		tags[k] = v
+		if v != "" {
+			tags[k] = v
+		}
 	}
 	for _, syn := range [][2]string{{"environment", e.Environment}, {"release", e.Release}, {"level", levelOf(e)}} {
 		if syn[1] != "" {

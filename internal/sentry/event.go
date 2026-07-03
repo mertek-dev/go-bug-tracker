@@ -139,6 +139,58 @@ func tagString(v any) string {
 	}
 }
 
+// DerivedTags returns Sentry-style "promoted" tags synthesized from the event's
+// structured fields and contexts (transaction, url, server_name, http.method,
+// sdk.*, browser(.name), os(.name), runtime(.name), device(.family/brand/arch),
+// user.email/id/username). These make the well-known search keys filterable even
+// when the SDK didn't send them as explicit tags. Only non-empty values are
+// included. Explicit event tags take precedence over these (applied by the
+// caller); the map is safe to mutate.
+func (e *Event) DerivedTags() map[string]string {
+	tags := map[string]string{}
+	set := func(k, v string) {
+		if v != "" {
+			tags[k] = v
+		}
+	}
+	set("transaction", e.Transaction)
+	set("server_name", e.ServerName)
+	if e.Request != nil {
+		set("url", e.Request.URL)
+		set("http.method", e.Request.Method)
+	}
+	if e.SDK != nil {
+		set("sdk.name", e.SDK.Name)
+		set("sdk.version", e.SDK.Version)
+	}
+	if e.User != nil {
+		set("user.id", e.User.ID)
+		set("user.email", e.User.Email)
+		set("user.username", e.User.Username)
+	}
+	if c := e.Contexts; c != nil {
+		if b := c.Browser; b != nil {
+			set("browser", b.Label())
+			set("browser.name", b.Name)
+		}
+		if o := c.OS; o != nil {
+			set("os", o.Label())
+			set("os.name", o.Name)
+		}
+		if r := c.Runtime; r != nil {
+			set("runtime", r.Label())
+			set("runtime.name", r.Name)
+		}
+		if d := c.Device; d != nil {
+			set("device", d.Model)
+			set("device.family", d.Family)
+			set("device.brand", d.Brand)
+			set("device.arch", d.Arch)
+		}
+	}
+	return tags
+}
+
 // LogEntry is a structured log message (preferred over the legacy `message`).
 type LogEntry struct {
 	Message   string `json:"message"`

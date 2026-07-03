@@ -37,6 +37,7 @@ type Repository interface {
 	EnvironmentsFor(ctx context.Context, projectID string) ([]string, error)
 	LatestRelease(ctx context.Context, projectID string) (string, error)
 	TagValues(ctx context.Context, projectID, key, prefix string, limit int) ([]string, error)
+	TagKeys(ctx context.Context, projectID, prefix string, limit int) ([]string, error)
 	TagDistribution(ctx context.Context, issueID string, top int) ([]TagKey, error)
 	Series(ctx context.Context, issueID string, sinceMS, untilMS, stepMS int64) ([]SeriesPoint, error)
 	Similar(ctx context.Context, issueID string, limit int) ([]Issue, error)
@@ -270,6 +271,37 @@ func (r *repo) TagValues(ctx context.Context, projectID, key, prefix string, lim
 			return nil, err
 		}
 		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// TagKeys returns the distinct tag keys actually present for a project, most-
+// frequent first, optionally filtered by a key prefix — the data-backed key
+// completions for the search box (so custom tags like `region:` autosuggest
+// alongside the static catalog). Capped at limit.
+func (r *repo) TagKeys(ctx context.Context, projectID, prefix string, limit int) ([]string, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT it.key, SUM(it.times_seen) AS n FROM issue_tags it
+		 JOIN issues i ON i.id = it.issue_id
+		 WHERE i.project_id = ? AND it.value != ''
+		   AND (? = '' OR it.key LIKE ? ESCAPE '\')
+		 GROUP BY it.key ORDER BY n DESC, it.key ASC LIMIT ?`,
+		projectID, prefix, likePrefix(prefix), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var k string
+		var n int64
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
+		out = append(out, k)
 	}
 	return out, rows.Err()
 }

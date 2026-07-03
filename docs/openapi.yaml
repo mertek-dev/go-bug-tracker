@@ -1118,6 +1118,25 @@ paths:
                 type: object
                 properties: { data: { type: array, items: { type: string } } }
 
+  /api/_/projects/{id}/tags:
+    get:
+      tags: [issues]
+      summary: Distinct tag keys present for a project (search-box key completion)
+      description: "Most-frequent first. Includes custom tags alongside promoted ones (browser, os, transaction, …); merged with the static filter catalog in the UI."
+      security: [{ sessionCookie: [] }, { bearerToken: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - { in: query, name: q, schema: { type: string }, description: "key prefix filter" }
+        - { in: query, name: limit, schema: { type: integer, default: 200, maximum: 500 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { type: array, items: { type: string } } }
+
   /api/_/projects/{id}/tags/{key}/values:
     get:
       tags: [issues]

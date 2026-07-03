@@ -43,6 +43,12 @@ func (s *Service) TagValues(ctx context.Context, projectID, key, prefix string, 
 	return s.repo.TagValues(ctx, projectID, key, prefix, limit)
 }
 
+// TagKeys lists the distinct tag keys present for a project (search-box key
+// completion), most-frequent first, optionally prefix-filtered.
+func (s *Service) TagKeys(ctx context.Context, projectID, prefix string, limit int) ([]string, error) {
+	return s.repo.TagKeys(ctx, projectID, prefix, limit)
+}
+
 // Get returns one issue, or ErrIssueNotFound.
 func (s *Service) Get(ctx context.Context, id string) (*Issue, error) {
 	return s.repo.Get(ctx, id)

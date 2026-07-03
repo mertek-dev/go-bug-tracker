@@ -379,6 +379,20 @@ func (s *Server) handleListTagValues(c *fiber.Ctx) error {
 	return ok(c, vals)
 }
 
+// handleListTagKeys returns the distinct tag keys present for a project
+// (search-box key completion). Optional ?q= prefix-filters; ?limit= caps.
+func (s *Server) handleListTagKeys(c *fiber.Ctx) error {
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	keys, err := s.issues.TagKeys(c.UserContext(), c.Params("id"), c.Query("q"), limit)
+	if err != nil {
+		return err
+	}
+	if keys == nil {
+		keys = []string{}
+	}
+	return ok(c, keys)
+}
+
 func (s *Server) handleSetPriority(c *fiber.Ctx) error {
 	var body struct {
 		Priority string `json:"priority"`

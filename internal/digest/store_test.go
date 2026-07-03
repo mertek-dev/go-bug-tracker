@@ -327,6 +327,65 @@ func TestTagsBucketsAndSearch(t *testing.T) {
 	check("nonexistentword", 0)
 }
 
+func TestDerivedTagsIndexed(t *testing.T) {
+	s, db, pid := setup(t)
+	ctx := context.Background()
+
+	e := evt("e1", "TypeError", "boom")
+	e.Transaction = "GET /api/orders"
+	e.ServerName = "web-01"
+	e.Request = &sentry.Request{URL: "https://shop.example.com/checkout", Method: "POST"}
+	e.SDK = &sentry.SDK{Name: "sentry.javascript.nextjs", Version: "10.1.0"}
+	e.Contexts = &sentry.Contexts{
+		Browser: &sentry.VersionContext{Name: "Chrome", Version: "120.0"},
+		OS:      &sentry.VersionContext{Name: "Mac OS X", Version: "14.5"},
+		Device:  &sentry.DeviceContext{Family: "Apple", Model: "MacBookPro18,1"},
+	}
+	// An explicit SDK tag must win over the value promoted from contexts.
+	e.Tags = sentry.Tags{"browser.name": "Chromium"}
+
+	if _, err := s.Persist(ctx, PersistInput{
+		ProjectID: pid, Event: e, Grouping: issues.ComputeGrouping(e), Raw: "{}", ReceivedAt: time.Now(),
+	}); err != nil {
+		t.Fatalf("persist: %v", err)
+	}
+
+	has := func(key, val string) {
+		t.Helper()
+		if got := scanInt(t, db, `SELECT COUNT(*) FROM issue_tags WHERE key=? AND value=?`, key, val); got != 1 {
+			t.Errorf("issue_tags %s=%q count = %d, want 1", key, val, got)
+		}
+	}
+	has("transaction", "GET /api/orders")
+	has("server_name", "web-01")
+	has("url", "https://shop.example.com/checkout")
+	has("http.method", "POST")
+	has("sdk.name", "sentry.javascript.nextjs")
+	has("browser", "Chrome 120.0")
+	has("os.name", "Mac OS X")
+	has("device", "MacBookPro18,1")
+	has("device.family", "Apple")
+	has("browser.name", "Chromium") // explicit tag beat the derived "Chrome"
+
+	repo := issues.NewRepository(db)
+	keys, err := repo.TagKeys(ctx, pid, "", 100)
+	if err != nil {
+		t.Fatalf("TagKeys: %v", err)
+	}
+	for _, want := range []string{"transaction", "url", "browser", "os.name", "device"} {
+		found := false
+		for _, k := range keys {
+			if k == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("TagKeys missing %q; got %v", want, keys)
+		}
+	}
+}
+
 func TestDuplicateEventIgnored(t *testing.T) {
 	s, db, pid := setup(t)
 	r1 := persist(t, s, pid, evt("dup", "ValueError", "boom"))

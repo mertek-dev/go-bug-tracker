@@ -137,6 +137,7 @@ func run(args []string) error {
 		Username: cfg.SMTPUsername,
 		Password: cfg.SMTPPassword,
 		From:     cfg.SMTPFrom,
+		UseSSL:   cfg.SMTPUseSSL,
 	}, logger)
 	alertMembers := func(ctx context.Context) ([]string, error) {
 		users, err := authSvc.ListUsers(ctx)

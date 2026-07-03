@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/wneessen/go-mail"
 )
 
 type fakeSender struct {
@@ -90,16 +92,30 @@ func TestIssueAlertNilSenderSkips(t *testing.T) {
 	s.IssueAlert(context.Background(), Alert{Kind: KindNew, Title: "x"})
 }
 
-func TestBuildMessageHeaders(t *testing.T) {
-	// Text-only message → single text/plain part.
-	txt := string(buildMessage("from@x.com", []string{"a@x.com", "b@x.com"},
-		Message{Subject: "Subj", Text: "line1\nline2"}))
+// render writes a built message's MIME to a string for assertions.
+func render(t *testing.T, m *mail.Msg) string {
+	t.Helper()
+	var b strings.Builder
+	if _, err := m.WriteTo(&b); err != nil {
+		t.Fatalf("WriteTo: %v", err)
+	}
+	return b.String()
+}
+
+func TestBuildMsgHeaders(t *testing.T) {
+	// Text-only message → single text/plain part, no multipart.
+	m, err := buildMsg("from@x.com", []string{"a@x.com", "b@x.com"},
+		Message{Subject: "Subj", Text: "line1\nline2"})
+	if err != nil {
+		t.Fatalf("buildMsg: %v", err)
+	}
+	txt := render(t, m)
 	for _, want := range []string{
-		"From: from@x.com\r\n",
-		"To: a@x.com, b@x.com\r\n",
-		"Subject: Subj\r\n",
-		"Content-Type: text/plain; charset=utf-8\r\n",
-		"line1\r\nline2",
+		"from@x.com",
+		"a@x.com",
+		"b@x.com",
+		"Subject: Subj",
+		"text/plain",
 	} {
 		if !strings.Contains(txt, want) {
 			t.Fatalf("text message missing %q:\n%s", want, txt)
@@ -110,17 +126,28 @@ func TestBuildMessageHeaders(t *testing.T) {
 	}
 
 	// With HTML → multipart/alternative carrying both parts.
-	mp := string(buildMessage("from@x.com", []string{"a@x.com"},
-		Message{Subject: "S", Text: "hello", HTML: "<p>hi</p>"}))
+	m, err = buildMsg("from@x.com", []string{"a@x.com"},
+		Message{Subject: "S", Text: "hello", HTML: "<p>hi</p>"})
+	if err != nil {
+		t.Fatalf("buildMsg: %v", err)
+	}
+	mp := render(t, m)
 	for _, want := range []string{
-		"Content-Type: multipart/alternative; boundary=",
-		"Content-Type: text/plain; charset=utf-8",
-		"Content-Type: text/html; charset=utf-8",
-		"<p>hi</p>",
-		"hello",
+		"multipart/alternative",
+		"text/plain",
+		"text/html",
 	} {
 		if !strings.Contains(mp, want) {
 			t.Fatalf("multipart message missing %q:\n%s", want, mp)
 		}
+	}
+}
+
+func TestNewSenderSelectsImplementation(t *testing.T) {
+	if _, ok := NewSender(SMTPConfig{}, nil).(logSender); !ok {
+		t.Fatal("empty host should yield the log-only sender")
+	}
+	if _, ok := NewSender(SMTPConfig{Host: "smtp.example.com"}, nil).(smtpSender); !ok {
+		t.Fatal("configured host should yield the smtp sender")
 	}
 }

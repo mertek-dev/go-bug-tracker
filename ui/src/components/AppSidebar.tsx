@@ -336,24 +336,17 @@ export function AppSidebar() {
 						</SidebarGroupContent>
 					</SidebarGroup>
 				) : null}
-
-				<SidebarGroup className="mt-auto">
-					<SidebarGroupContent>
-						<SidebarMenu>
-							<NavItem
-								to="/settings"
-								icon={Settings}
-								label={m.nav_settings()}
-								active={active.accountSettings}
-								onNavigate={onNavigate}
-							/>
-						</SidebarMenu>
-					</SidebarGroupContent>
-				</SidebarGroup>
 			</SidebarContent>
 
 			<SidebarFooter>
 				<SidebarMenu>
+					<NavItem
+						to="/settings"
+						icon={Settings}
+						label={m.nav_settings()}
+						active={active.accountSettings}
+						onNavigate={onNavigate}
+					/>
 					<SidebarMenuItem>
 						<DropdownMenu>
 							<DropdownMenuTrigger asChild>

@@ -45,6 +45,24 @@ function ProjectsPage() {
 
 	useEffect(reload, [reload]);
 
+	const [restoringId, setRestoringId] = useState("");
+	const restore = useCallback(
+		async (id: string) => {
+			setRestoringId(id);
+			setError("");
+			try {
+				await api.restoreProject(id);
+				invalidateProject(id);
+				reload();
+			} catch (e) {
+				setError(e instanceof ApiError ? e.message : m.common_error_network());
+			} finally {
+				setRestoringId("");
+			}
+		},
+		[reload],
+	);
+
 	return (
 		<div className="p-3 sm:p-4">
 			<header className="mb-6 flex items-start justify-between">
@@ -117,40 +135,46 @@ function ProjectsPage() {
 						{m.projects_pending_delete_title()}
 					</h2>
 					<ul className="space-y-2">
-						{pending.map((p) => (
-							<li key={p.id}>
-								<Card className="flex items-center gap-3 px-4 py-3">
-									<span className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-background text-muted-foreground">
-										<Trash2 size={16} />
-									</span>
-									<div className="min-w-0 flex-1">
-										<div className="truncate font-medium text-muted-foreground">
-											{p.name}
+						{pending.map((p) => {
+							const busy = restoringId === p.id;
+							return (
+								<li key={p.id}>
+									<Card className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+										<div className="flex min-w-0 flex-1 items-center gap-3">
+											<span className="grid size-9 shrink-0 place-items-center rounded-md border border-border bg-background text-muted-foreground">
+												<Trash2 size={16} />
+											</span>
+											<div className="min-w-0">
+												<div className="truncate font-medium text-muted-foreground">
+													{p.name}
+												</div>
+												<div className="text-muted-foreground text-xs">
+													{p.purge_at
+														? m.projects_pending_delete_when({
+																when: relativeTime(p.purge_at),
+															})
+														: null}
+												</div>
+											</div>
 										</div>
-										<div className="text-muted-foreground text-xs">
-											{p.purge_at
-												? m.projects_pending_delete_when({
-														when: relativeTime(p.purge_at),
-													})
-												: null}
-										</div>
-									</div>
-									<Button
-										variant="secondary"
-										size="sm"
-										onClick={() =>
-											api.restoreProject(p.id).then(() => {
-												invalidateProject(p.id);
-												reload();
-											})
-										}
-									>
-										<RotateCcw className="size-4" />
-										{m.project_restore()}
-									</Button>
-								</Card>
-							</li>
-						))}
+										<Button
+											variant="secondary"
+											size="sm"
+											disabled={busy}
+											onClick={() => restore(p.id)}
+											className="shrink-0 max-sm:w-full"
+										>
+											{busy ? (
+												<Spinner className="size-4" />
+											) : (
+												<RotateCcw className="size-4" />
+											)}
+											{m.project_restore()}
+										</Button>
+									</Card>
+								</li>
+							);
+						})}
 					</ul>
 				</section>
 			) : null}

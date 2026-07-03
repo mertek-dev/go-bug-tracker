@@ -22,4 +22,7 @@ export function readEnv(key: string): string {
  */
 export const clientEnv = {
 	apiBaseUrl: readEnv("VITE_API_BASE_URL"),
+	// Product name shown in the browser tab. Configured at deploy time via
+	// SITE_TITLE (→ window.__ENV__.VITE_SITE_TITLE, injected by cmd/run).
+	siteTitle: readEnv("VITE_SITE_TITLE") || "Go Bug Tracker",
 } as const;

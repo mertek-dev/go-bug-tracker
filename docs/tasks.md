@@ -792,6 +792,18 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   first-seen/regression markers (`never_evict`) and repairing denormalized counts.
   Complements the per-project count cap. Unit test (`TestSweepAgeAll`) + `.env.example`.
 
+## Geo-IP: Atlas sidecar
+- [x] **Atlas geo sidecar** (github.com/alisinabh/atlas): optional `ATLAS_URL` →
+  `geoip.NewAtlasResolver` queries `GET /geoip/lookup/City/{ip}` and parses the
+  GeoIP2 City payload (country iso/name, top subdivision, city). `geoip.Chain`
+  prefers Atlas for public IPs (IPv4 **and** IPv6), falling back to the CSV
+  resolver (which still labels private/local IPs); private/unparseable IPs
+  short-circuit with no network call. Tests: httptest parse + not-found +
+  private-skip + transport-error miss + chain ordering/fallback. `.env.example`
+  + a commented, MaxMind-instructed `atlas` service in `docker-compose.yaml`.
+  Live-verified: ingest with a public IP → digest queried Atlas → stored event
+  user geo = the Atlas response.
+
 ## CI / release
 - [x] GitHub Actions: push to `main` → `nightly` when `cmd/`, `internal/`, `migrations/`, `ui/`,
   Go modules, or Docker files change (doc-only commits skipped); semver tag `v*` → `:latest` +

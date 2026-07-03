@@ -76,6 +76,10 @@ type Config struct {
 	// [,country_name[,region[,city]]]). Empty disables public-IP geo (private IPs
 	// are still labeled).
 	GeoIPCSV string
+	// Optional Atlas sidecar (github.com/alisinabh/atlas) base URL, e.g.
+	// http://atlas:8080. When set, it's consulted first for public IPs (IPv4 +
+	// IPv6), falling back to the CSV.
+	AtlasURL string
 
 	// Email (SMTP) for alerts.
 	SMTPHost     string
@@ -152,6 +156,7 @@ func Load() (*Config, error) {
 		MaxSourcemapBytes: getInt64("MAX_SOURCEMAP_BYTES", 50<<20),
 
 		GeoIPCSV: getStr("GEOIP_CSV", ""),
+		AtlasURL: strings.TrimRight(getStr("ATLAS_URL", ""), "/"),
 
 		SMTPHost:     getStr("SMTP_HOST", ""),
 		SMTPPort:     getInt("SMTP_PORT", 1025),

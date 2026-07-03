@@ -762,5 +762,6 @@ full-DataTable (user-confirmed). Verified per phase with gates + headless screen
   + vi weekly-report emails rendered and screenshotted; migrations apply clean (schema v51).
 
 ## CI / release
-- [x] GitHub Actions: on push to `main`, build the Dockerfile and push to
-  `ghcr.io/mertek-dev/go-bug-tracker` (`latest`, branch, SHA tags). Manual `workflow_dispatch` too.
+- [x] GitHub Actions: push to `main` → `nightly` when `cmd/`, `internal/`, `migrations/`, `ui/`,
+  Go modules, or Docker files change (doc-only commits skipped); semver tag `v*` → `:latest` +
+  `:{{version}}`; manual `workflow_dispatch` requires an explicit image tag and publishes that tag.

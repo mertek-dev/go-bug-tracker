@@ -1,14 +1,57 @@
+# Version control & CI (not used in the image)
 .git
+.gitignore
 .github
+
+# Docker / local dev tooling
+Dockerfile*
+docker-compose*
+.dockerignore
+.air.toml
+Makefile
+concurrently.yaml
+
+# Secrets & local env (never bake into build context)
+.env
+.env.*
+
+# Runtime data & local build outputs
 /data
 /tmp
 /dist
 *.bin
 /server
 /run
+coverage.*
+*.test
+*.out
+*.log
+
+# Documentation & repo metadata (large screenshots under docs/)
+docs
+README.md
+LICENSE
+CLAUDE.md
+
+# Editor & AI assistant configs
+.cursor
+.claude
+.agents
+.vscode
+.idea
+**/.DS_Store
+Thumbs.db
+
+# Go tests (not compiled into release binaries)
+**/*_test.go
+
+# Frontend: install & build happen inside the ui stage
 ui/node_modules
 ui/dist
+ui/dist-ssr
 ui/.tanstack
-.env
-.env.local
-docs
+ui/coverage
+ui/src/translate
+ui/todos.json
+ui/**/*.test.ts
+ui/**/*.test.tsx

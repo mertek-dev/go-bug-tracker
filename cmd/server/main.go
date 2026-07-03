@@ -37,6 +37,7 @@ import (
 	applog "go-bug-tracker/internal/log"
 	"go-bug-tracker/internal/monitors"
 	"go-bug-tracker/internal/notify"
+	"go-bug-tracker/internal/notify/email"
 	"go-bug-tracker/internal/org"
 	"go-bug-tracker/internal/participants"
 	"go-bug-tracker/internal/perf"
@@ -72,6 +73,10 @@ func run(args []string) error {
 
 	logger := applog.New(cfg.LogLevel, cfg.Env)
 	slog.SetDefault(logger)
+
+	// Point transactional emails at the hosted mascot (served from the SPA's
+	// static assets); email clients strip data: URIs so the logo must be hosted.
+	email.SetLogoURL(cfg.BaseURL + "/favicon-192.png")
 
 	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
 		return err

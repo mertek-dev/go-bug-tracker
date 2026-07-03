@@ -6,19 +6,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Apply the saved theme before first paint (no flash of the wrong theme). -->
     <script>
-      (function () {
+      (() => {
         try {
-          var t = localStorage.getItem("theme") || "system";
-          var dark =
+          const t = localStorage.getItem("theme") || "system";
+          const dark =
             t === "system"
               ? matchMedia("(prefers-color-scheme: dark)").matches
               : t === "dark";
           document.documentElement.dataset.theme = dark ? "dark" : "light";
-        } catch (e) {}
+        } catch {}
       })();
     </script>
     <!-- Runtime config injected at container boot by cmd/run (window.__ENV__). -->
     <script src="/env.js"></script>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicon-180.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#111111" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

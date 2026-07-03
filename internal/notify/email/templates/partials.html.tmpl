@@ -6,7 +6,11 @@
 <tr>
   <td style="padding:0 4px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
     <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      {{if logoURL}}
+      <td style="width:32px;height:32px;vertical-align:middle;"><img src="{{logoURL}}" width="32" height="32" alt="{{appName}}" style="display:block;border:0;outline:none;text-decoration:none;"></td>
+      {{else}}
       <td style="width:32px;height:32px;background-color:#18181b;border-radius:8px;text-align:center;vertical-align:middle;color:#fafafa;font-size:16px;font-weight:700;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">B</td>
+      {{end}}
       <td style="padding-left:10px;font-size:16px;font-weight:600;color:#18181b;">{{appName}}</td>
     </tr></table>
   </td>

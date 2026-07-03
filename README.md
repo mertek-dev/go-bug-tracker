@@ -7,15 +7,15 @@ Point any Sentry SDK at it — just change the DSN — and get issues, stack tra
 traces, profiling, release health, cron/uptime monitors, and alerting. All from a single Go
 service backed by one SQLite file.
 
+<br/>
+
+<img src="docs/screenshots/banner.png" alt="Global dashboard" width="90%"/>
+
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
 [![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)](https://sqlite.org)
 [![Sentry compatible](https://img.shields.io/badge/Sentry_SDK-compatible-362D59?logo=sentry&logoColor=white)](https://develop.sentry.dev/sdk/envelopes/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-
-<br/>
-
-<img src="docs/screenshots/12-dashboard.png" alt="Global dashboard" width="90%"/>
 
 </div>
 

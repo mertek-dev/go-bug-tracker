@@ -147,6 +147,28 @@ func TestRenderOmitsButtonWithoutURL(t *testing.T) {
 	}
 }
 
+func TestRenderHeaderLogo(t *testing.T) {
+	// Default (no logo URL configured): header falls back to the text badge.
+	html, _, err := Render(Notification{Heading: "H", Body: "B"})
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	if strings.Contains(html, "<img") {
+		t.Fatalf("expected text-badge fallback when logo URL unset:\n%s", html)
+	}
+
+	// With a hosted logo, the header renders an <img> pointing at it.
+	SetLogoURL("https://bugs.example.com/favicon-192.png")
+	defer SetLogoURL("")
+	html, _, err = Render(Notification{Heading: "H", Body: "B"})
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	if !strings.Contains(html, `src="https://bugs.example.com/favicon-192.png"`) {
+		t.Fatalf("hosted logo not rendered in header:\n%s", html)
+	}
+}
+
 // TestRenderPreview dumps sample HTML to EMAIL_PREVIEW_DIR (when set) for manual
 // / headless visual review. It is a no-op in normal test runs.
 func TestRenderPreview(t *testing.T) {

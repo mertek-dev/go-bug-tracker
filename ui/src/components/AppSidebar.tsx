@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { type ComponentType, useEffect, useState } from "react";
 import { PlatformBadge } from "#/components/issue/PlatformBadge";
+import { Logo } from "#/components/Logo";
 import { UserAvatar } from "#/components/UserAvatar";
 import {
 	DropdownMenu,
@@ -170,9 +171,7 @@ export function AppSidebar() {
 					<SidebarMenuItem>
 						<SidebarMenuButton asChild size="lg" tooltip="Go Bug Tracker">
 							<Link to="/dashboard" onClick={onNavigate}>
-								<div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-									<Bug className="size-4" />
-								</div>
+								<Logo className="size-8 shrink-0 object-contain" />
 								<div className="grid flex-1 text-left text-sm leading-tight">
 									<span className="truncate font-semibold">Go Bug Tracker</span>
 								</div>

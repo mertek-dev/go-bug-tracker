@@ -23,6 +23,18 @@ var files embed.FS
 // templates need no per-render branding data.
 const AppName = "Go Bug Tracker"
 
+// logoURLValue is the absolute URL of the mascot shown in the email header. Set
+// once at startup (SetLogoURL) from the app's public base URL. Email clients
+// strip data: URIs, so the logo must be hosted; when unset the header falls back
+// to a text badge.
+var logoURLValue string
+
+// SetLogoURL points the email header at the hosted mascot (e.g.
+// "https://bugs.example.com/favicon-192.png"). Call once at startup.
+func SetLogoURL(u string) { logoURLValue = u }
+
+func logoURL() string { return logoURLValue }
+
 // MetaRow is an optional label/value line shown under the body (e.g. "Culprit").
 type MetaRow struct {
 	Label string
@@ -62,6 +74,7 @@ type Notification struct {
 // number/percent/duration formatters used by the weekly report.
 var funcs = map[string]any{
 	"appName": appName,
+	"logoURL": logoURL,
 	"num":     formatInt,
 	"pct":     formatPct,
 	"ms":      formatMs,
